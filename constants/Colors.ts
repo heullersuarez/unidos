@@ -1,19 +1,36 @@
-const tintColorLight = '#2f95dc';
-const tintColorDark = '#fff';
+const primaryColor = '#7de5fb';
+const backgroundColor = '#0a0a0a';
+const surfaceColor = '#1a1a1a';
+const cardColor = '#2a2a2a';
 
 export default {
+  primary: primaryColor,
+  secondary: '#5bb8d4',
+  accent: '#4ea8c7',
+  background: backgroundColor,
+  surface: surfaceColor,
+  card: cardColor,
+  text: '#ffffff',
+  textSecondary: '#b0b0b0',
+  textMuted: '#808080',
+  border: '#333333',
+  error: '#ff4444',
+  success: '#00c851',
+  warning: '#ffbb33',
+  info: primaryColor,
+  
   light: {
-    text: '#000',
-    background: '#fff',
-    tint: tintColorLight,
-    tabIconDefault: '#ccc',
-    tabIconSelected: tintColorLight,
+    text: '#ffffff',
+    background: backgroundColor,
+    tint: primaryColor,
+    tabIconDefault: '#666666',
+    tabIconSelected: primaryColor,
   },
   dark: {
-    text: '#fff',
-    background: '#000',
-    tint: tintColorDark,
-    tabIconDefault: '#ccc',
-    tabIconSelected: tintColorDark,
+    text: '#ffffff',
+    background: backgroundColor,
+    tint: primaryColor,
+    tabIconDefault: '#666666',
+    tabIconSelected: primaryColor,
   },
 };
