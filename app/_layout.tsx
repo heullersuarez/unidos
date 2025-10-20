@@ -3,7 +3,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as ExpoSplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
@@ -28,6 +28,13 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
   const { user, loading } = useApp();
   const segments = useSegments();
   const router = useRouter();
+  const MIN_SPLASH_MS = 1800; // mínimo para ver a animação
+  const [minTimeDone, setMinTimeDone] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setMinTimeDone(true), MIN_SPLASH_MS);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -41,7 +48,7 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
     }
   }, [user, segments, loading]);
 
-  if (loading) {
+  if (loading || !minTimeDone) {
     return <CustomSplashScreen />;
   }
 

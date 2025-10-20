@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View, Text, RefreshControl } from 'react-native';
+import { ScrollView, View, Text, RefreshControl, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useApp } from '@/contexts/AppContext';
 import { getBirthdaysThisWeek } from '@/utils/birthdays';
@@ -33,21 +33,30 @@ export default function FeedScreen() {
           paddingHorizontal: 16,
           paddingBottom: 16,
           backgroundColor: Colors.surface,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
         }}>
-          <Text style={{
-            fontSize: 24,
-            fontWeight: 'bold',
-            color: Colors.text,
-            marginBottom: 4,
-          }}>
-            Unidos FC
-          </Text>
-          <Text style={{
-            fontSize: 16,
-            color: Colors.textSecondary,
-          }}>
-            Olá, {user?.fullName.split(' ')[0]}!
-          </Text>
+          <View>
+            <Text style={{
+              fontSize: 24,
+              fontWeight: 'bold',
+              color: Colors.text,
+              marginBottom: 4,
+            }}>
+              Unidos FC
+            </Text>
+            <Text style={{
+              fontSize: 16,
+              color: Colors.textSecondary,
+            }}>
+              Olá, {user?.fullName?.split(' ')[0] ?? ''}!
+            </Text>
+          </View>
+          <Image
+            source={require('@/assets/images/logo.png')}
+            style={{ width: 50, height: 50, resizeMode: 'contain' }}
+          />
         </View>
 
         <ScrollView
