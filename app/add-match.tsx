@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import Colors from '@/constants/Colors';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Card from '@/components/ui/Card';
+import Dialog from '@/components/ui/Dialog';
 
 export default function AddMatchScreen() {
   const { user, players, addMatch } = useApp();
@@ -31,6 +32,7 @@ export default function AddMatchScreen() {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -73,18 +75,19 @@ export default function AddMatchScreen() {
         lineup,
       });
 
-      Alert.alert(
-        'Sucesso',
-        'Súmula registrada com sucesso!',
-        [
-          {
-            text: 'OK',
-            onPress: () => router.back(),
-          },
-        ]
-      );
+      setDialog({
+        visible: true,
+        title: 'Sucesso',
+        message: 'Súmula registrada com sucesso!',
+        variant: 'success',
+        single: true,
+        onConfirm: () => {
+          setDialog({ visible: false, title: '' });
+          router.back();
+        },
+      });
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível registrar a súmula');
+      setDialog({ visible: true, title: 'Erro', message: 'Não foi possível registrar a súmula', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setLoading(false);
     }
@@ -220,6 +223,17 @@ export default function AddMatchScreen() {
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           keyboardShouldPersistTaps="handled"
         >
+          <Dialog
+            visible={dialog.visible}
+            title={dialog.title}
+            message={dialog.message}
+            variant={dialog.variant}
+            confirmText={dialog.single ? 'OK' : 'Confirmar'}
+            cancelText="Cancelar"
+            singleButton={dialog.single}
+            onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
+            onCancel={() => setDialog({ visible: false, title: '' })}
+          />
           <Card style={{ marginBottom: 16 }}>
             <Text style={{
               fontSize: 18,

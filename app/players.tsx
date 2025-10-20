@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Alert, Image } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,37 +7,32 @@ import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
+import Dialog from '@/components/ui/Dialog';
 
 export default function PlayersScreen() {
   const { players, user, deletePlayer } = useApp();
   const [loading, setLoading] = useState(false);
+  const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
   const handleDeletePlayer = (playerId: string, playerName: string) => {
-    Alert.alert(
-      'Excluir Jogador',
-      `Tem certeza que deseja excluir ${playerName}?`,
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: async () => {
-            setLoading(true);
-            try {
-              await deletePlayer(playerId);
-              Alert.alert('Sucesso', 'Jogador excluído com sucesso');
-            } catch (error) {
-              Alert.alert('Erro', 'Não foi possível excluir o jogador');
-            } finally {
-              setLoading(false);
-            }
-          },
-        },
-      ]
-    );
+    setDialog({
+      visible: true,
+      title: 'Excluir Jogador',
+      message: `Tem certeza que deseja excluir ${playerName}?`,
+      variant: 'destructive',
+      onConfirm: async () => {
+        setDialog({ visible: false, title: '' });
+        setLoading(true);
+        try {
+          await deletePlayer(playerId);
+          setDialog({ visible: true, title: 'Sucesso', message: 'Jogador excluído com sucesso', variant: 'success', single: true });
+        } catch (error) {
+          setDialog({ visible: true, title: 'Erro', message: 'Não foi possível excluir o jogador', variant: 'destructive', single: true });
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
   };
 
   const renderPlayerAvatar = (player: any, size: number = 50) => (
@@ -136,7 +131,7 @@ export default function PlayersScreen() {
               fontWeight: 'bold',
               color: Colors.text,
             }}>
-              Gerenciar Jogadores
+              Gerenciar jogadores
             </Text>
           </View>
           
@@ -159,6 +154,17 @@ export default function PlayersScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
+            <Dialog
+              visible={dialog.visible}
+              title={dialog.title}
+              message={dialog.message}
+              variant={dialog.variant}
+              confirmText={dialog.single ? 'OK' : 'Excluir'}
+              cancelText="Cancelar"
+              singleButton={dialog.single}
+              onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
+              onCancel={() => setDialog({ visible: false, title: '' })}
+            />
           <Card style={{ marginBottom: 16 }}>
             <Text style={{
               fontSize: 16,
@@ -179,60 +185,50 @@ export default function PlayersScreen() {
                   borderBottomColor: Colors.border,
                 }}
               >
-                {renderPlayerAvatar(player)}
-
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={{
-                      fontSize: 16,
-                      fontWeight: '600',
-                      color: Colors.text,
-                      marginBottom: 2,
-                    }}>
-                      {player.fullName}
-                    </Text>
-                    {player.isAdmin && (
-                      <View style={{
-                        backgroundColor: Colors.primary,
-                        paddingHorizontal: 6,
-                        paddingVertical: 2,
-                        borderRadius: 8,
-                        marginLeft: 8,
+                <TouchableOpacity
+                  onPress={() => router.push(`/player-details?id=${player.id}`)}
+                  style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
+                  activeOpacity={0.7}
+                >
+                  {renderPlayerAvatar(player)}
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Text style={{
+                        fontSize: 16,
+                        fontWeight: '600',
+                        color: Colors.text,
+                        marginBottom: 2,
                       }}>
-                        <Text style={{
-                          fontSize: 10,
-                          fontWeight: '600',
-                          color: Colors.background,
+                        {player.fullName}
+                      </Text>
+                      {player.isAdmin && (
+                        <View style={{
+                          backgroundColor: Colors.primary,
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                          borderRadius: 8,
+                          marginLeft: 8,
                         }}>
-                          ADMIN
-                        </Text>
-                      </View>
-                    )}
+                          <Text style={{
+                            fontSize: 10,
+                            fontWeight: '600',
+                            color: Colors.background,
+                          }}>
+                            ADMIN
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={{
+                      fontSize: 14,
+                      color: Colors.textSecondary,
+                    }}>
+                      {player.position || 'Posição não definida'} • CPF: {player.cpf}
+                    </Text>
                   </View>
-                  <Text style={{
-                    fontSize: 14,
-                    color: Colors.textSecondary,
-                  }}>
-                    {player.position || 'Posição não definida'} • CPF: {player.cpf}
-                  </Text>
-                </View>
+                </TouchableOpacity>
 
                 <View style={{ flexDirection: 'row' }}>
-                  <TouchableOpacity
-                    onPress={() => router.push(`/player-details?id=${player.id}`)}
-                    style={{
-                      backgroundColor: Colors.surface,
-                      borderRadius: 20,
-                      width: 36,
-                      height: 36,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginRight: 8,
-                    }}
-                  >
-                    <Ionicons name="eye" size={18} color={Colors.primary} />
-                  </TouchableOpacity>
-
                   <TouchableOpacity
                     onPress={() => router.push(`/edit-player?id=${player.id}`)}
                     style={{
@@ -268,12 +264,6 @@ export default function PlayersScreen() {
               </View>
             ))}
           </Card>
-
-          <Button
-            title="Adicionar Novo Jogador"
-            onPress={() => router.push('/add-player')}
-            style={{ marginBottom: 16 }}
-          />
         </ScrollView>
       </View>
     </>

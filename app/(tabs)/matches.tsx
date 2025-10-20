@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,37 +8,32 @@ import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
+import Dialog from '@/components/ui/Dialog';
 
 export default function MatchesScreen() {
   const { matches, user, deleteMatch } = useApp();
   const [loading, setLoading] = useState(false);
+  const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
   const handleDeleteMatch = (matchId: string, opponents: string) => {
-    Alert.alert(
-      'Excluir Súmula',
-      `Tem certeza que deseja excluir a súmula contra ${opponents}?`,
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: async () => {
-            setLoading(true);
-            try {
-              await deleteMatch(matchId);
-              Alert.alert('Sucesso', 'Súmula excluída com sucesso');
-            } catch (error) {
-              Alert.alert('Erro', 'Não foi possível excluir a súmula');
-            } finally {
-              setLoading(false);
-            }
-          },
-        },
-      ]
-    );
+    setDialog({
+      visible: true,
+      title: 'Excluir Súmula',
+      message: `Tem certeza que deseja excluir a súmula contra ${opponents}?`,
+      variant: 'destructive',
+      onConfirm: async () => {
+        setDialog({ visible: false, title: '' });
+        setLoading(true);
+        try {
+          await deleteMatch(matchId);
+          setDialog({ visible: true, title: 'Sucesso', message: 'Súmula excluída com sucesso', variant: 'success', single: true });
+        } catch (error) {
+          setDialog({ visible: true, title: 'Erro', message: 'Não foi possível excluir a súmula', variant: 'destructive', single: true });
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
   };
 
   const getResultColor = (result: string) => {
@@ -110,6 +105,17 @@ export default function MatchesScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
+          <Dialog
+            visible={dialog.visible}
+            title={dialog.title}
+            message={dialog.message}
+            variant={dialog.variant}
+            confirmText={dialog.single ? 'OK' : 'Excluir'}
+            cancelText="Cancelar"
+            singleButton={dialog.single}
+            onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
+            onCancel={() => setDialog({ visible: false, title: '' })}
+          />
           {matches.length > 0 ? (
             <>
               <Card style={{ marginBottom: 16 }}>
@@ -271,7 +277,7 @@ export default function MatchesScreen() {
                       {user?.isAdmin && (
                         <View style={{ flexDirection: 'row' }}>
                           <TouchableOpacity
-                            onPress={() => router.push(`/match-details?id=${match.id}`)}
+                            onPress={() => setDialog({ visible: true, title: 'Detalhes', message: 'Tela de detalhes da súmula em breve.', variant: 'info', single: true })}
                             style={{
                               backgroundColor: Colors.surface,
                               borderRadius: 16,
@@ -286,7 +292,7 @@ export default function MatchesScreen() {
                           </TouchableOpacity>
 
                           <TouchableOpacity
-                            onPress={() => router.push(`/edit-match?id=${match.id}`)}
+                            onPress={() => setDialog({ visible: true, title: 'Editar Súmula', message: 'Edição da súmula em breve.', variant: 'info', single: true })}
                             style={{
                               backgroundColor: Colors.surface,
                               borderRadius: 16,

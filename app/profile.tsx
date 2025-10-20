@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,7 @@ import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import Dialog from '@/components/ui/Dialog';
 
 export default function ProfileScreen() {
   const { user, players, ranking, updatePlayer } = useApp();
@@ -22,28 +23,29 @@ export default function ProfileScreen() {
   });
   const [loading, setLoading] = useState(false);
   const [photoLoading, setPhotoLoading] = useState(false);
+  const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean; actions?: Array<{ label: string; onPress: () => void; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info' }> }>({ visible: false, title: '' });
 
   const player = players.find(p => p.id === user?.id);
   const playerRanking = ranking.find(r => r.playerId === user?.id);
 
   const handleChangePassword = async () => {
     if (!passwords.current || !passwords.new || !passwords.confirm) {
-      Alert.alert('Erro', 'Preencha todos os campos');
+      setDialog({ visible: true, title: 'Erro', message: 'Preencha todos os campos', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       return;
     }
 
     if (passwords.new !== passwords.confirm) {
-      Alert.alert('Erro', 'Nova senha e confirmação não coincidem');
+      setDialog({ visible: true, title: 'Erro', message: 'Nova senha e confirmação não coincidem', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       return;
     }
 
     if (passwords.new.length < 6) {
-      Alert.alert('Erro', 'Nova senha deve ter pelo menos 6 caracteres');
+      setDialog({ visible: true, title: 'Erro', message: 'Nova senha deve ter pelo menos 6 caracteres', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       return;
     }
 
     if (!player || player.password !== passwords.current) {
-      Alert.alert('Erro', 'Senha atual incorreta');
+      setDialog({ visible: true, title: 'Erro', message: 'Senha atual incorreta', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       return;
     }
 
@@ -51,14 +53,14 @@ export default function ProfileScreen() {
     try {
       const success = await AuthService.changePassword(player.id, passwords.new);
       if (success) {
-        Alert.alert('Sucesso', 'Senha alterada com sucesso');
+        setDialog({ visible: true, title: 'Sucesso', message: 'Senha alterada com sucesso', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
         setPasswords({ current: '', new: '', confirm: '' });
         setShowPasswordChange(false);
       } else {
-        Alert.alert('Erro', 'Não foi possível alterar a senha');
+        setDialog({ visible: true, title: 'Erro', message: 'Não foi possível alterar a senha', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       }
     } catch (error) {
-      Alert.alert('Erro', 'Ocorreu um erro ao alterar a senha');
+      setDialog({ visible: true, title: 'Erro', message: 'Ocorreu um erro ao alterar a senha', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setLoading(false);
     }
@@ -66,30 +68,16 @@ export default function ProfileScreen() {
 
   const handleSelectProfilePhoto = () => {
     console.log('🔥 FOTO CLICADA NO PERFIL - Abrindo opções de foto');
-    Alert.alert(
-      'Foto de Perfil',
-      'Escolha uma opção',
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Câmera',
-          onPress: () => {
-            console.log('Câmera selecionada');
-            openImagePicker('camera');
-          },
-        },
-        {
-          text: 'Galeria',
-          onPress: () => {
-            console.log('Galeria selecionada');
-            openImagePicker('library');
-          },
-        },
-      ]
-    );
+    setDialog({
+      visible: true,
+      title: 'Foto de Perfil',
+      message: 'Escolha uma opção',
+      actions: [
+        { label: 'Câmera', onPress: () => { setDialog({ visible: false, title: '' }); openImagePicker('camera'); }, variant: 'info' },
+        { label: 'Galeria', onPress: () => { setDialog({ visible: false, title: '' }); openImagePicker('library'); }, variant: 'default' },
+      ],
+      onConfirm: () => setDialog({ visible: false, title: '' }),
+    });
   };
 
   const openImagePicker = async (source: 'camera' | 'library') => {
@@ -102,10 +90,7 @@ export default function ProfileScreen() {
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
         
       if (status !== 'granted') {
-        Alert.alert(
-          'Permissão necessária',
-          `Precisamos de permissão para acessar ${source === 'camera' ? 'a câmera' : 'a galeria'}`
-        );
+        setDialog({ visible: true, title: 'Permissão necessária', message: `Precisamos de permissão para acessar ${source === 'camera' ? 'a câmera' : 'a galeria'}`, variant: 'warning', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
         return;
       }
 
@@ -127,10 +112,10 @@ export default function ProfileScreen() {
         await updatePlayer(player.id, {
           profilePhoto: result.assets[0].uri,
         });
-        Alert.alert('Sucesso', 'Foto de perfil atualizada!');
+        setDialog({ visible: true, title: 'Sucesso', message: 'Foto de perfil atualizada!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       }
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível atualizar a foto de perfil');
+      setDialog({ visible: true, title: 'Erro', message: 'Não foi possível atualizar a foto de perfil', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setPhotoLoading(false);
     }
@@ -188,7 +173,7 @@ export default function ProfileScreen() {
             fontWeight: 'bold',
             color: Colors.text,
           }}>
-            Meu Perfil
+            Meu perfil
           </Text>
         </View>
 
@@ -196,13 +181,22 @@ export default function ProfileScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
+          <Dialog
+            visible={dialog.visible}
+            title={dialog.title}
+            message={dialog.message}
+            variant={dialog.variant}
+            confirmText="OK"
+            cancelText="Cancelar"
+            singleButton={dialog.single}
+            onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
+            onCancel={() => setDialog({ visible: false, title: '' })}
+            actions={dialog.actions}
+          />
           <Card style={{ marginBottom: 16 }}>
             <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-              <View style={{ position: 'relative', marginBottom: 16 }}>
-                <TouchableOpacity
-                  onPress={handleSelectProfilePhoto}
-                  disabled={photoLoading}
-                  activeOpacity={0.7}
+              <View style={{ alignItems: 'center', marginBottom: 12 }}>
+                <View
                   style={{
                     width: 100,
                     height: 100,
@@ -225,44 +219,38 @@ export default function ProfileScreen() {
                       }}
                     />
                   ) : (
-                    <Text style={{
-                      fontSize: 36,
-                      fontWeight: 'bold',
-                      color: Colors.primary,
-                    }}>
+                    <Text
+                      style={{
+                        fontSize: 36,
+                        fontWeight: 'bold',
+                        color: Colors.primary,
+                      }}
+                    >
                       {player.fullName.charAt(0).toUpperCase()}
                     </Text>
                   )}
-                  
-                  {/* Overlay para indicar que é clicável */}
-                  <View style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    backgroundColor: photoLoading ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.1)',
+                </View>
+
+                <TouchableOpacity
+                  onPress={handleSelectProfilePhoto}
+                  disabled={photoLoading}
+                  style={{
+                    flexDirection: 'row',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 50,
-                  }}>
-                    {photoLoading ? (
-                      <View style={{
-                        width: 24,
-                        height: 24,
-                        borderWidth: 2,
-                        borderColor: Colors.primary,
-                        borderTopColor: 'transparent',
-                        borderRadius: 12,
-                      }} />
-                    ) : (
-                      <Ionicons 
-                        name="camera" 
-                        size={28} 
-                        color="rgba(255,255,255,0.8)" 
-                      />
-                    )}
-                  </View>
+                    backgroundColor: Colors.surface,
+                    borderWidth: 1,
+                    borderColor: Colors.border,
+                    paddingVertical: 8,
+                    paddingHorizontal: 12,
+                    borderRadius: 12,
+                    marginTop: 10,
+                    opacity: photoLoading ? 0.7 : 1,
+                  }}
+                >
+                  <Ionicons name="camera" size={18} color={Colors.text} style={{ marginRight: 6 }} />
+                  <Text style={{ color: Colors.text, fontWeight: '600' }}>
+                    {photoLoading ? 'Alterando foto...' : 'Alterar foto'}
+                  </Text>
                 </TouchableOpacity>
               </View>
               
@@ -324,7 +312,7 @@ export default function ProfileScreen() {
                 marginBottom: 16,
                 textAlign: 'center',
               }}>
-                Estatísticas no Ranking
+                Estatísticas no ranking
               </Text>
 
               <View style={{
@@ -491,7 +479,7 @@ export default function ProfileScreen() {
               color: Colors.text,
               marginBottom: 16,
             }}>
-              Informações Pessoais
+              Informações pessoais
             </Text>
 
             <View style={{
@@ -534,7 +522,7 @@ export default function ProfileScreen() {
                   color: Colors.textSecondary,
                   marginBottom: 2,
                 }}>
-                  Data de Nascimento
+                  Data de nascimento
                 </Text>
                 <Text style={{
                   fontSize: 16,
@@ -611,7 +599,7 @@ export default function ProfileScreen() {
                 fontWeight: 'bold',
                 color: Colors.text,
               }}>
-                Alterar Senha
+                Alterar senha
               </Text>
               
               <TouchableOpacity
@@ -636,7 +624,7 @@ export default function ProfileScreen() {
             {showPasswordChange && (
               <>
                 <Input
-                  label="Senha Atual"
+                  label="Senha atual"
                   value={passwords.current}
                   onChangeText={(text) => setPasswords(prev => ({ ...prev, current: text }))}
                   placeholder="Digite sua senha atual"
@@ -645,7 +633,7 @@ export default function ProfileScreen() {
                 />
 
                 <Input
-                  label="Nova Senha"
+                  label="Nova senha"
                   value={passwords.new}
                   onChangeText={(text) => setPasswords(prev => ({ ...prev, new: text }))}
                   placeholder="Digite a nova senha"
@@ -654,7 +642,7 @@ export default function ProfileScreen() {
                 />
 
                 <Input
-                  label="Confirmar Nova Senha"
+                  label="Confirmar nova senha"
                   value={passwords.confirm}
                   onChangeText={(text) => setPasswords(prev => ({ ...prev, confirm: text }))}
                   placeholder="Confirme a nova senha"

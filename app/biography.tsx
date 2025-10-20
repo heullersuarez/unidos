@@ -78,7 +78,7 @@ export default function BiographyScreen() {
             fontWeight: 'bold',
             color: Colors.text,
           }}>
-            Nossa História
+            Nossa história
           </Text>
         </View>
 

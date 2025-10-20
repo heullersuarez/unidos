@@ -96,7 +96,7 @@ export default function PlayerDetailsScreen() {
               fontWeight: 'bold',
               color: Colors.text,
             }}>
-              Detalhes do Jogador
+              Detalhes do jogador
             </Text>
           </View>
 
@@ -210,7 +210,7 @@ export default function PlayerDetailsScreen() {
               color: Colors.text,
               marginBottom: 16,
             }}>
-              Informações Pessoais
+              Informações pessoais
             </Text>
 
             <InfoItem
@@ -221,7 +221,7 @@ export default function PlayerDetailsScreen() {
 
             <InfoItem
               icon="calendar-outline"
-              label="Data de Nascimento"
+              label="Data de nascimento"
               value={`${formattedBirthDate} (${age} anos)`}
             />
 
@@ -257,55 +257,6 @@ export default function PlayerDetailsScreen() {
               </View>
             </View>
           </Card>
-
-          {user?.isAdmin && (
-            <Card>
-              <Text style={{
-                fontSize: 18,
-                fontWeight: 'bold',
-                color: Colors.text,
-                marginBottom: 16,
-              }}>
-                Informações Administrativas
-              </Text>
-
-              <InfoItem
-                icon="key-outline"
-                label="ID do Sistema"
-                value={player.id}
-              />
-
-              <InfoItem
-                icon="shield-outline"
-                label="Tipo de Usuário"
-                value={player.isAdmin ? 'Administrador' : 'Jogador'}
-              />
-
-              <View style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 12,
-              }}>
-                <Ionicons name="refresh-outline" size={20} color={Colors.primary} style={{ marginRight: 12, width: 24 }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{
-                    fontSize: 14,
-                    color: Colors.textSecondary,
-                    marginBottom: 2,
-                  }}>
-                    Última atualização
-                  </Text>
-                  <Text style={{
-                    fontSize: 16,
-                    color: Colors.text,
-                    fontWeight: '500',
-                  }}>
-                    {format(parseISO(player.updatedAt), 'dd/MM/yyyy HH:mm')}
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          )}
         </ScrollView>
       </View>
     </>

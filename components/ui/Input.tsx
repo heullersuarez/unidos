@@ -25,9 +25,12 @@ export default function Input({
   ...props
 }: InputProps) {
   const [isFocused, setIsFocused] = useState(false);
+  const valueStr = String((props as any).value ?? '');
+  const hasValue = valueStr.trim().length > 0;
+  const showInvalid = !isFocused && hasValue && !success && !error;
 
   const getBorderColor = () => {
-    if (error) return Colors.error;
+    if (error || showInvalid) return Colors.error;
     if (success) return Colors.success;
     if (isFocused) return Colors.primary;
     return Colors.border;
@@ -98,7 +101,7 @@ export default function Input({
           />
         )}
         
-        {error && !rightIcon && (
+        {(error || showInvalid) && !rightIcon && (
           <Ionicons
             name="close-circle"
             size={20}

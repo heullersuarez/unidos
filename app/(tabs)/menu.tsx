@@ -1,43 +1,38 @@
-import React from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Alert, Image } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
+import Dialog from '@/components/ui/Dialog';
 
 export default function MenuScreen() {
   const { user, logout, players } = useApp();
+  const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   
   const player = players.find(p => p.id === user?.id);
 
   const handleLogout = () => {
-    Alert.alert(
-      'Sair',
-      'Tem certeza que deseja sair da sua conta?',
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Sair',
-          style: 'destructive',
-          onPress: async () => {
-            await logout();
-            router.replace('/(auth)/login');
-          },
-        },
-      ]
-    );
+    setDialog({
+      visible: true,
+      title: 'Sair',
+      message: 'Tem certeza que deseja sair da sua conta?',
+      variant: 'destructive',
+      onConfirm: async () => {
+        setDialog({ visible: false, title: '' });
+        await logout();
+        router.replace('/(auth)/login');
+      },
+    });
   };
 
 
 
   const menuItems = [
     {
-      title: 'Meu Perfil',
+      title: 'Meu perfil',
       icon: 'person-outline' as const,
       onPress: () => router.push('/profile'),
     },
@@ -55,14 +50,9 @@ export default function MenuScreen() {
 
   const adminItems = user?.isAdmin ? [
     {
-      title: 'Gerenciar Jogadores',
+      title: 'Gerenciar jogadores',
       icon: 'people-outline' as const,
       onPress: () => router.push('/players'),
-    },
-    {
-      title: 'Cadastrar Jogador',
-      icon: 'person-add-outline' as const,
-      onPress: () => router.push('/add-player'),
     },
   ] : [];
 
@@ -90,6 +80,17 @@ export default function MenuScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
+          <Dialog
+            visible={dialog.visible}
+            title={dialog.title}
+            message={dialog.message}
+            variant={dialog.variant}
+            confirmText={dialog.single ? 'OK' : 'Sair'}
+            cancelText="Cancelar"
+            singleButton={dialog.single}
+            onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
+            onCancel={() => setDialog({ visible: false, title: '' })}
+          />
           <Card style={{ marginBottom: 16 }}>
             <View style={{ alignItems: 'center', paddingVertical: 8 }}>
               <View style={{ position: 'relative', marginBottom: 12 }}>

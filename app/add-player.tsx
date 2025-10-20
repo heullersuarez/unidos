@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,10 @@ import { AuthService } from '@/utils/auth';
 import Colors from '@/constants/Colors';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import { maskDateBR, brToIsoDate, validateDateBR, unmaskDigits } from '@/utils/mask';
+import { Picker } from '@react-native-picker/picker';
+import Dialog from '@/components/ui/Dialog';
+
 
 export default function AddPlayerScreen() {
   const { user, addPlayer } = useApp();
@@ -22,6 +26,7 @@ export default function AddPlayerScreen() {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -39,10 +44,21 @@ export default function AddPlayerScreen() {
     if (!formData.birthDate.trim()) {
       newErrors.birthDate = 'Data de nascimento é obrigatória';
     } else {
-      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-      if (!dateRegex.test(formData.birthDate)) {
-        newErrors.birthDate = 'Data deve estar no formato AAAA-MM-DD';
+      const val = formData.birthDate;
+      if (!validateDateBR(val)) {
+        newErrors.birthDate = 'Data deve estar no formato dd/mm/aaaa';
       }
+    }
+
+    if (!formData.position.trim()) {
+      newErrors.position = 'Posição é obrigatória';
+    }
+
+    const phoneDigits = unmaskDigits(formData.phoneNumber);
+    if (!phoneDigits) {
+      newErrors.phoneNumber = 'Número de contato é obrigatório';
+    } else if (phoneDigits.length !== 11) {
+      newErrors.phoneNumber = 'Informe um número de celular válido (11 dígitos)';
     }
 
     setErrors(newErrors);
@@ -54,28 +70,34 @@ export default function AddPlayerScreen() {
 
     setLoading(true);
     try {
+      // Normalize birthDate to ISO before saving
+      const birthIso = /^\d{4}-\d{2}-\d{2}$/.test(formData.birthDate)
+        ? formData.birthDate
+        : brToIsoDate(formData.birthDate);
+
       await addPlayer({
         cpf: formData.cpf.replace(/[^\d]/g, ''),
         fullName: formData.fullName.trim(),
-        birthDate: formData.birthDate,
+        birthDate: birthIso,
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
         password: '123456',
         isAdmin: false,
       });
 
-      Alert.alert(
-        'Sucesso',
-        'Jogador cadastrado com sucesso!\n\nCredenciais:\nLogin: ' + formData.cpf + '\nSenha: 123456',
-        [
-          {
-            text: 'OK',
-            onPress: () => router.back(),
-          },
-        ]
-      );
+      setDialog({
+        visible: true,
+        title: 'Sucesso',
+        message: 'Jogador cadastrado com sucesso!\n\nCredenciais:\nLogin: ' + formData.cpf + '\nSenha: 123456',
+        variant: 'success',
+        single: true,
+        onConfirm: () => {
+          setDialog({ visible: false, title: '' });
+          router.back();
+        },
+      });
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível cadastrar o jogador');
+      setDialog({ visible: true, title: 'Erro', message: 'Não foi possível cadastrar o jogador', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setLoading(false);
     }
@@ -104,7 +126,13 @@ export default function AddPlayerScreen() {
     }
     
     setFormData(prev => ({ ...prev, phoneNumber: formatted }));
+    if (errors.phoneNumber && unmaskDigits(formatted).length === 11) {
+      setErrors(prev => ({ ...prev, phoneNumber: '' }));
+    }
   };
+
+  // Track picker touch to show error if left empty after interaction
+  const [positionTouched, setPositionTouched] = useState(false);
 
   if (!user?.isAdmin) {
     return (
@@ -158,7 +186,7 @@ export default function AddPlayerScreen() {
             fontWeight: 'bold',
             color: Colors.text,
           }}>
-            Cadastrar Jogador
+            Cadastrar jogador
           </Text>
         </View>
 
@@ -167,11 +195,21 @@ export default function AddPlayerScreen() {
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           keyboardShouldPersistTaps="handled"
         >
+          <Dialog
+            visible={dialog.visible}
+            title={dialog.title}
+            message={dialog.message}
+            variant={dialog.variant}
+            confirmText={dialog.single ? 'OK' : 'Confirmar'}
+            cancelText="Cancelar"
+            singleButton={dialog.single}
+            onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
+            onCancel={() => setDialog({ visible: false, title: '' })}
+          />
           <Text style={{
-            fontSize: 16,
+            fontSize: 14,
             color: Colors.textSecondary,
-            marginBottom: 24,
-            textAlign: 'center',
+            marginBottom: 24
           }}>
             Preencha os dados do novo jogador
           </Text>
@@ -186,10 +224,17 @@ export default function AddPlayerScreen() {
             leftIcon="card-outline"
             error={errors.cpf}
             success={!errors.cpf && formData.cpf.length > 0 && AuthService.validateCPF(formData.cpf.replace(/[^\d]/g, ''))}
+            onBlur={() => {
+              if (!formData.cpf.trim()) {
+                setErrors(prev => ({ ...prev, cpf: 'CPF é obrigatório' }));
+              } else if (!AuthService.validateCPF(formData.cpf.replace(/[^\d]/g, ''))) {
+                setErrors(prev => ({ ...prev, cpf: 'CPF inválido' }));
+              }
+            }}
           />
 
           <Input
-            label="Nome Completo *"
+            label="Nome completo *"
             value={formData.fullName}
             onChangeText={(text) => {
               setFormData(prev => ({ ...prev, fullName: text }));
@@ -201,49 +246,113 @@ export default function AddPlayerScreen() {
             leftIcon="person-outline"
             error={errors.fullName}
             success={!errors.fullName && formData.fullName.trim().length > 0}
+            onBlur={() => {
+              if (!formData.fullName.trim()) {
+                setErrors(prev => ({ ...prev, fullName: 'Nome completo é obrigatório' }));
+              }
+            }}
           />
 
           <Input
-            label="Data de Nascimento *"
+            label="Data de nascimento *"
             value={formData.birthDate}
             onChangeText={(text) => {
-              setFormData(prev => ({ ...prev, birthDate: text }));
-              if (errors.birthDate && text.trim()) {
+              const masked = maskDateBR(text);
+              setFormData(prev => ({ ...prev, birthDate: masked }));
+              if (errors.birthDate && masked.length === 10 && validateDateBR(masked)) {
                 setErrors(prev => ({ ...prev, birthDate: '' }));
               }
             }}
-            placeholder="AAAA-MM-DD"
+            placeholder="dd/mm/aaaa"
             keyboardType="numeric"
+            maxLength={10}
             leftIcon="calendar-outline"
             error={errors.birthDate}
-            success={!errors.birthDate && formData.birthDate.length > 0}
+            success={!errors.birthDate && formData.birthDate.length === 10 && validateDateBR(formData.birthDate)}
+            onBlur={() => {
+              if (!formData.birthDate.trim()) {
+                setErrors(prev => ({ ...prev, birthDate: 'Data de nascimento é obrigatória' }));
+              } else if (!validateDateBR(formData.birthDate)) {
+                setErrors(prev => ({ ...prev, birthDate: 'Data deve estar no formato dd/mm/aaaa' }));
+              }
+            }}
           />
 
-          <Input
-            label="Posição"
-            value={formData.position}
-            onChangeText={(text) => setFormData(prev => ({ ...prev, position: text }))}
-            placeholder="Ex: Atacante, Meio-campo, Defensor, Goleiro"
-            leftIcon="football-outline"
-            success={formData.position.trim().length > 0}
-          />
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '500',
+              color: Colors.text,
+              marginBottom: 8,
+            }}>
+              Posição *
+            </Text>
+            <View style={{
+              backgroundColor: Colors.surface,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: errors.position ? Colors.error : (formData.position ? Colors.success : Colors.border),
+              overflow: 'hidden',
+            }}>
+              <Picker
+                selectedValue={formData.position}
+                onValueChange={(itemValue: string) => {
+                  setFormData(prev => ({ ...prev, position: String(itemValue) }));
+                  if (errors.position && String(itemValue).trim()) {
+                    setErrors(prev => ({ ...prev, position: '' }));
+                  }
+                }}
+                dropdownIconColor={Colors.text}
+                style={{ color: Colors.text }}
+                onBlur={() => {
+                  setPositionTouched(true);
+                  if (!formData.position.trim()) {
+                    setErrors(prev => ({ ...prev, position: 'Posição é obrigatória' }));
+                  }
+                }}
+              >
+                <Picker.Item label="Selecione uma posição" value="" color={Colors.textSecondary} />
+                <Picker.Item label="Goleiro" value="Goleiro" />
+                <Picker.Item label="Zagueiro" value="Zagueiro" />
+                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" />
+                <Picker.Item label="Lateral direito" value="Lateral direito" />
+                <Picker.Item label="Volante" value="Volante" />
+                <Picker.Item label="Meio-campo" value="Meio-campo" />
+                <Picker.Item label="Atacante" value="Atacante" />
+              </Picker>
+            </View>
+            {errors.position ? (
+              <Text style={{ fontSize: 12, color: Colors.error, marginTop: 4, marginLeft: 4 }}>
+                {errors.position}
+              </Text>
+            ) : null}
+          </View>
 
           <Input
-            label="Número de Contato"
+            label="Número de contato *"
             value={formData.phoneNumber}
             onChangeText={formatPhone}
             placeholder="(11) 99999-9999"
             keyboardType="phone-pad"
             maxLength={15}
             leftIcon="call-outline"
-            success={formData.phoneNumber.trim().length > 0}
+            error={errors.phoneNumber}
+            success={!errors.phoneNumber && unmaskDigits(formData.phoneNumber).length === 11}
+            onBlur={() => {
+              const phoneDigits = unmaskDigits(formData.phoneNumber);
+              if (!phoneDigits) {
+                setErrors(prev => ({ ...prev, phoneNumber: 'Número de contato é obrigatório' }));
+              } else if (phoneDigits.length !== 11) {
+                setErrors(prev => ({ ...prev, phoneNumber: 'Informe um número de celular válido (11 dígitos)' }));
+              }
+            }}
           />
 
           <View style={{
             backgroundColor: Colors.surface,
-            padding: 16,
+            paddingHorizontal: 16,
             borderRadius: 12,
-            marginVertical: 16,
+            marginTop: 16,
           }}>
             <Text style={{
               fontSize: 14,
@@ -251,18 +360,13 @@ export default function AddPlayerScreen() {
               textAlign: 'center',
               lineHeight: 20,
             }}>
-              O jogador receberá as seguintes credenciais:{'\n'}
-              Login: CPF{'\n'}
-              Senha inicial: 123456{'\n'}
-              (Deve ser alterada no primeiro acesso)
             </Text>
           </View>
 
           <Button
-            title="Cadastrar Jogador"
+            title="Cadastrar jogador"
             onPress={handleSubmit}
             loading={loading}
-            style={{ marginTop: 16 }}
           />
         </ScrollView>
       </KeyboardAvoidingView>

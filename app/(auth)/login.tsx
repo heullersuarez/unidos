@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, Text, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Colors from '@/constants/Colors';
@@ -8,6 +8,7 @@ import Input from '@/components/ui/Input';
 import { AuthService } from '@/utils/auth';
 import { useApp } from '@/contexts/AppContext';
 import { DevTools } from '@/utils/devTools';
+import Dialog from '@/components/ui/Dialog';
 
 export default function LoginScreen() {
   const { forceReinitializeData, login } = useApp();
@@ -16,6 +17,7 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ cpf?: string; password?: string }>({});
+  const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
   const validateForm = () => {
     const newErrors: { cpf?: string; password?: string } = {};
@@ -44,11 +46,11 @@ export default function LoginScreen() {
       const success = await login(cleanedCpf, password);
       
       if (!success) {
-        Alert.alert('Erro', 'CPF ou senha incorretos');
+        setDialog({ visible: true, title: 'Erro', message: 'CPF ou senha incorretos', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       }
     } catch (error) {
       console.error('Login error:', error);
-      Alert.alert('Erro', 'Ocorreu um erro ao fazer login');
+      setDialog({ visible: true, title: 'Erro', message: 'Ocorreu um erro ao fazer login', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setLoading(false);
     }
@@ -67,33 +69,33 @@ export default function LoginScreen() {
   const handleForceReinitialize = async () => {
     try {
       await DevTools.resetAllData();
-      Alert.alert('Sucesso', 'Dados resetados e reinicializados com sucesso!');
+      setDialog({ visible: true, title: 'Sucesso', message: 'Dados resetados e reinicializados com sucesso!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } catch (error) {
-      Alert.alert('Erro', 'Erro ao resetar dados');
+      setDialog({ visible: true, title: 'Erro', message: 'Erro ao resetar dados', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     }
   };
 
   const handleShowStatus = async () => {
     try {
       await DevTools.showStorageStatus();
-      Alert.alert('Status', 'Verifique o console para ver o status do storage');
+      setDialog({ visible: true, title: 'Status', message: 'Verifique o console para ver o status do storage', variant: 'info', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } catch (error) {
-      Alert.alert('Erro', 'Erro ao mostrar status');
+      setDialog({ visible: true, title: 'Erro', message: 'Erro ao mostrar status', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     }
   };
 
   const testCpfValidation = () => {
     const testCpf = '11120699681';
     const isValid = AuthService.validateCPF(testCpf);
-    Alert.alert('Teste CPF', `CPF ${testCpf} é ${isValid ? 'válido' : 'inválido'}`);
+    setDialog({ visible: true, title: 'Teste CPF', message: `CPF ${testCpf} é ${isValid ? 'válido' : 'inválido'}`, variant: 'info', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
   };
 
   const testLogin = async () => {
     try {
       await DevTools.testLogin();
-      Alert.alert('Teste Login', 'Verifique o console para ver o resultado do teste');
+      setDialog({ visible: true, title: 'Teste Login', message: 'Verifique o console para ver o resultado do teste', variant: 'info', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } catch (error) {
-      Alert.alert('Erro', 'Erro ao testar login');
+      setDialog({ visible: true, title: 'Erro', message: 'Erro ao testar login', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     }
   };
 
@@ -112,6 +114,17 @@ export default function LoginScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
+          <Dialog
+            visible={dialog.visible}
+            title={dialog.title}
+            message={dialog.message}
+            variant={dialog.variant}
+            confirmText="OK"
+            cancelText="Cancelar"
+            singleButton={dialog.single}
+            onConfirm={dialog.onConfirm}
+            onCancel={() => setDialog({ visible: false, title: '' })}
+          />
           <View style={{ marginBottom: 48 }}>
             <Text style={{
               fontSize: 32,
