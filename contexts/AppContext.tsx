@@ -264,12 +264,10 @@ export const AppProvider = ({ children }: AppProviderProps) => {
 
   const forceReinitializeData = async (): Promise<void> => {
     try {
-      console.log('🔄 Iniciando reinicialização forçada dos dados...');
       await forceReinitializeData();
       await refreshData();
-      console.log('✅ Reinicialização forçada concluída');
     } catch (error) {
-      console.error('💥 Erro na reinicialização forçada:', error);
+      console.error('Error in forced reinitialization:', error);
     }
   };
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Alert, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -8,7 +8,9 @@ import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 
 export default function MenuScreen() {
-  const { user, logout } = useApp();
+  const { user, logout, players } = useApp();
+  
+  const player = players.find(p => p.id === user?.id);
 
   const handleLogout = () => {
     Alert.alert(
@@ -30,6 +32,8 @@ export default function MenuScreen() {
       ]
     );
   };
+
+
 
   const menuItems = [
     {
@@ -88,24 +92,37 @@ export default function MenuScreen() {
         >
           <Card style={{ marginBottom: 16 }}>
             <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-              <View style={{
-                width: 80,
-                height: 80,
-                borderRadius: 40,
-                backgroundColor: Colors.surface,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 12,
-                borderWidth: 3,
-                borderColor: Colors.primary,
-              }}>
-                <Text style={{
-                  fontSize: 28,
-                  fontWeight: 'bold',
-                  color: Colors.primary,
+              <View style={{ position: 'relative', marginBottom: 12 }}>
+                <View style={{
+                  width: 80,
+                  height: 80,
+                  borderRadius: 40,
+                  backgroundColor: Colors.surface,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 3,
+                  borderColor: Colors.primary,
+                  overflow: 'hidden',
                 }}>
-                  {user?.fullName.charAt(0).toUpperCase()}
-                </Text>
+                  {player?.profilePhoto ? (
+                    <Image
+                      source={{ uri: player.profilePhoto }}
+                      style={{
+                        width: 74,
+                        height: 74,
+                        borderRadius: 37,
+                      }}
+                    />
+                  ) : (
+                    <Text style={{
+                      fontSize: 28,
+                      fontWeight: 'bold',
+                      color: Colors.primary,
+                    }}>
+                      {user?.fullName.charAt(0).toUpperCase()}
+                    </Text>
+                  )}
+                </View>
               </View>
               
               <Text style={{

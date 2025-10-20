@@ -8,7 +8,6 @@ export const initializeAppData = async (): Promise<void> => {
     
     if (existingPlayers.length === 0) {
       await createSampleData();
-      console.log('Sample data initialized successfully');
     }
   } catch (error) {
     console.error('Error initializing sample data:', error);
@@ -17,11 +16,9 @@ export const initializeAppData = async (): Promise<void> => {
 
 export const forceReinitializeData = async (): Promise<void> => {
   try {
-    console.log('🔄 Forçando reinicialização dos dados...');
     await createSampleData();
-    console.log('✅ Dados reinicializados com sucesso');
   } catch (error) {
-    console.error('💥 Erro ao reinicializar dados:', error);
+    console.error('Error reinitializing data:', error);
   }
 };
 

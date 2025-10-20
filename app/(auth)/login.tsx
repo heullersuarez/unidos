@@ -35,33 +35,19 @@ export default function LoginScreen() {
   };
 
   const handleLogin = async () => {
-    console.log('🔐 Iniciando processo de login...');
-    console.log('📝 CPF digitado:', cpf);
-    console.log('🔑 Senha digitada:', password ? '***' : 'vazia');
-    
-    if (!validateForm()) {
-      console.log('❌ Validação do formulário falhou');
-      return;
-    }
+    if (!validateForm()) return;
 
     setLoading(true);
     try {
       const cleanedCpf = cpf.replace(/[^\d]/g, '');
-      console.log('🧹 CPF limpo:', cleanedCpf);
       
-      // Usar o login do contexto da aplicação
       const success = await login(cleanedCpf, password);
-      console.log('👤 Resultado do login:', success ? 'SUCESSO' : 'FALHA');
       
-      if (success) {
-        console.log('✅ Login bem-sucedido! O AuthWrapper deve redirecionar automaticamente.');
-        // Não precisamos redirecionar manualmente, o AuthWrapper cuida disso
-      } else {
-        console.log('❌ Login falhou - CPF ou senha incorretos');
+      if (!success) {
         Alert.alert('Erro', 'CPF ou senha incorretos');
       }
     } catch (error) {
-      console.error('💥 Erro durante login:', error);
+      console.error('Login error:', error);
       Alert.alert('Erro', 'Ocorreu um erro ao fazer login');
     } finally {
       setLoading(false);
@@ -99,8 +85,6 @@ export default function LoginScreen() {
   const testCpfValidation = () => {
     const testCpf = '11120699681';
     const isValid = AuthService.validateCPF(testCpf);
-    console.log('🧪 Teste de validação CPF:', testCpf);
-    console.log('✅ CPF válido:', isValid);
     Alert.alert('Teste CPF', `CPF ${testCpf} é ${isValid ? 'válido' : 'inválido'}`);
   };
 
@@ -186,42 +170,7 @@ export default function LoginScreen() {
             style={{ marginBottom: 24 }}
           />
 
-          {/* Botões temporários para desenvolvimento - REMOVER EM PRODUÇÃO */}
-          <Button
-            title="🔄 Reset Completo (DEV)"
-            onPress={handleForceReinitialize}
-            style={{ 
-              marginBottom: 12,
-              backgroundColor: Colors.warning || '#FF9500',
-            }}
-          />
-          
-          <Button
-            title="📊 Status Storage (DEV)"
-            onPress={handleShowStatus}
-            style={{ 
-              marginBottom: 12,
-              backgroundColor: Colors.info || '#007AFF',
-            }}
-          />
-          
-          <Button
-            title="🧪 Teste CPF (DEV)"
-            onPress={testCpfValidation}
-            style={{ 
-              marginBottom: 12,
-              backgroundColor: Colors.error || '#FF4444',
-            }}
-          />
-          
-          <Button
-            title="🔐 Teste Login (DEV)"
-            onPress={testLogin}
-            style={{ 
-              marginBottom: 16,
-              backgroundColor: Colors.success || '#00C851',
-            }}
-          />
+
 
           <Text style={{
             fontSize: 14,

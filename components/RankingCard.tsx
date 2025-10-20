@@ -35,7 +35,7 @@ export default function RankingCard({ ranking }: RankingCardProps) {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 8 }}
+        contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 8 }}
       >
         {ranking.slice(0, 10).map((entry, index) => (
           <View
@@ -80,8 +80,8 @@ export default function RankingCard({ ranking }: RankingCardProps) {
               
               <View style={{
                 position: 'absolute',
-                top: -8,
-                right: -8,
+                top: -6,
+                right: -6,
                 backgroundColor: Colors.primary,
                 borderRadius: 12,
                 minWidth: 24,

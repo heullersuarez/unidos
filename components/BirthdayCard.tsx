@@ -105,7 +105,7 @@ export default function BirthdayCard({ birthdays }: BirthdayCardProps) {
                 fontSize: 14,
                 color: Colors.textSecondary,
               }}>
-                {formatBirthdayDate(birthday.birthDate)} • {birthday.age + 1} anos
+                {formatBirthdayDate(birthday.birthDate)} • {birthday.age} {birthday.age === 1 ? 'ano' : 'anos'}
               </Text>
             </View>
 

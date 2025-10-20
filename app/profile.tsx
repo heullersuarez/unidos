@@ -3,6 +3,7 @@ import { ScrollView, View, Text, TouchableOpacity, Image, Alert } from 'react-na
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '@/contexts/AppContext';
 import { AuthService } from '@/utils/auth';
 import { format, parseISO, differenceInYears } from 'date-fns';
@@ -12,7 +13,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 
 export default function ProfileScreen() {
-  const { user, players, ranking } = useApp();
+  const { user, players, ranking, updatePlayer } = useApp();
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [passwords, setPasswords] = useState({
     current: '',
@@ -20,6 +21,7 @@ export default function ProfileScreen() {
     confirm: '',
   });
   const [loading, setLoading] = useState(false);
+  const [photoLoading, setPhotoLoading] = useState(false);
 
   const player = players.find(p => p.id === user?.id);
   const playerRanking = ranking.find(r => r.playerId === user?.id);
@@ -59,6 +61,78 @@ export default function ProfileScreen() {
       Alert.alert('Erro', 'Ocorreu um erro ao alterar a senha');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSelectProfilePhoto = () => {
+    console.log('🔥 FOTO CLICADA NO PERFIL - Abrindo opções de foto');
+    Alert.alert(
+      'Foto de Perfil',
+      'Escolha uma opção',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
+        },
+        {
+          text: 'Câmera',
+          onPress: () => {
+            console.log('Câmera selecionada');
+            openImagePicker('camera');
+          },
+        },
+        {
+          text: 'Galeria',
+          onPress: () => {
+            console.log('Galeria selecionada');
+            openImagePicker('library');
+          },
+        },
+      ]
+    );
+  };
+
+  const openImagePicker = async (source: 'camera' | 'library') => {
+    try {
+      setPhotoLoading(true);
+      
+      // Solicitar permissões
+      const { status } = source === 'camera' 
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+        
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permissão necessária',
+          `Precisamos de permissão para acessar ${source === 'camera' ? 'a câmera' : 'a galeria'}`
+        );
+        return;
+      }
+
+      const result = source === 'camera'
+        ? await ImagePicker.launchCameraAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+          })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+          });
+
+      if (!result.canceled && player) {
+        await updatePlayer(player.id, {
+          profilePhoto: result.assets[0].uri,
+        });
+        Alert.alert('Sucesso', 'Foto de perfil atualizada!');
+      }
+    } catch (error) {
+      Alert.alert('Erro', 'Não foi possível atualizar a foto de perfil');
+    } finally {
+      setPhotoLoading(false);
     }
   };
 
@@ -124,35 +198,72 @@ export default function ProfileScreen() {
         >
           <Card style={{ marginBottom: 16 }}>
             <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-              <View style={{
-                width: 100,
-                height: 100,
-                borderRadius: 50,
-                backgroundColor: Colors.surface,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 16,
-                borderWidth: 3,
-                borderColor: Colors.primary,
-              }}>
-                {player.profilePhoto ? (
-                  <Image
-                    source={{ uri: player.profilePhoto }}
-                    style={{
-                      width: 94,
-                      height: 94,
-                      borderRadius: 47,
-                    }}
-                  />
-                ) : (
-                  <Text style={{
-                    fontSize: 36,
-                    fontWeight: 'bold',
-                    color: Colors.primary,
+              <View style={{ position: 'relative', marginBottom: 16 }}>
+                <TouchableOpacity
+                  onPress={handleSelectProfilePhoto}
+                  disabled={photoLoading}
+                  activeOpacity={0.7}
+                  style={{
+                    width: 100,
+                    height: 100,
+                    borderRadius: 50,
+                    backgroundColor: Colors.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 3,
+                    borderColor: Colors.primary,
+                    overflow: 'hidden',
+                  }}
+                >
+                  {player.profilePhoto ? (
+                    <Image
+                      source={{ uri: player.profilePhoto }}
+                      style={{
+                        width: 94,
+                        height: 94,
+                        borderRadius: 47,
+                      }}
+                    />
+                  ) : (
+                    <Text style={{
+                      fontSize: 36,
+                      fontWeight: 'bold',
+                      color: Colors.primary,
+                    }}>
+                      {player.fullName.charAt(0).toUpperCase()}
+                    </Text>
+                  )}
+                  
+                  {/* Overlay para indicar que é clicável */}
+                  <View style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    backgroundColor: photoLoading ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.1)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 50,
                   }}>
-                    {player.fullName.charAt(0).toUpperCase()}
-                  </Text>
-                )}
+                    {photoLoading ? (
+                      <View style={{
+                        width: 24,
+                        height: 24,
+                        borderWidth: 2,
+                        borderColor: Colors.primary,
+                        borderTopColor: 'transparent',
+                        borderRadius: 12,
+                      }} />
+                    ) : (
+                      <Ionicons 
+                        name="camera" 
+                        size={28} 
+                        color="rgba(255,255,255,0.8)" 
+                      />
+                    )}
+                  </View>
+                </TouchableOpacity>
               </View>
               
               <Text style={{

@@ -7,11 +7,9 @@ export const DevTools = {
    */
   async clearAllData(): Promise<void> {
     try {
-      console.log('🧹 Limpando todos os dados do storage...');
       await StorageService.clearAll();
-      console.log('✅ Todos os dados foram limpos');
     } catch (error) {
-      console.error('💥 Erro ao limpar dados:', error);
+      console.error('Error clearing data:', error);
       throw error;
     }
   },
@@ -21,11 +19,9 @@ export const DevTools = {
    */
   async forceReinitializeData(): Promise<void> {
     try {
-      console.log('🔄 Forçando reinicialização dos dados...');
       await forceReinitializeData();
-      console.log('✅ Dados reinicializados com sucesso');
     } catch (error) {
-      console.error('💥 Erro ao reinicializar dados:', error);
+      console.error('Error reinitializing data:', error);
       throw error;
     }
   },
@@ -35,8 +31,6 @@ export const DevTools = {
    */
   async showStorageStatus(): Promise<void> {
     try {
-      console.log('📊 Status do Storage:');
-      
       const [user, players, matches, transactions, payments] = await Promise.all([
         StorageService.getUser(),
         StorageService.getPlayers(),
@@ -45,20 +39,16 @@ export const DevTools = {
         StorageService.getMonthlyPayments(),
       ]);
 
-      console.log('👤 Usuário logado:', user ? user.fullName : 'Nenhum');
-      console.log('👥 Jogadores:', players.length);
-      console.log('⚽ Partidas:', matches.length);
-      console.log('💰 Transações:', transactions.length);
-      console.log('💳 Pagamentos:', payments.length);
-      
-      if (players.length > 0) {
-        console.log('📋 Lista de jogadores:');
-        players.forEach((player, index) => {
-          console.log(`  ${index + 1}. ${player.fullName} (${player.cpf}) - ${player.position}`);
-        });
-      }
+      console.log('Storage Status:', {
+        user: user ? user.fullName : 'None',
+        players: players.length,
+        matches: matches.length,
+        transactions: transactions.length,
+        payments: payments.length,
+        playersList: players.map(p => ({ name: p.fullName, cpf: p.cpf, position: p.position }))
+      });
     } catch (error) {
-      console.error('💥 Erro ao mostrar status:', error);
+      console.error('Error showing storage status:', error);
     }
   },
 
@@ -67,12 +57,10 @@ export const DevTools = {
    */
   async resetAllData(): Promise<void> {
     try {
-      console.log('🔄 Reset completo dos dados...');
       await this.clearAllData();
       await this.forceReinitializeData();
-      console.log('✅ Reset completo concluído');
     } catch (error) {
-      console.error('💥 Erro no reset completo:', error);
+      console.error('Error in complete reset:', error);
       throw error;
     }
   },
@@ -82,30 +70,24 @@ export const DevTools = {
    */
   async testLogin(): Promise<void> {
     try {
-      console.log('🧪 Testando login...');
       const { AuthService } = await import('./auth');
       
-      // Testar com o CPF que você alterou
       const testCpf = '11120699681';
       const testPassword = '123456';
       
-      console.log('📝 Testando CPF:', testCpf);
-      console.log('🔑 Testando senha:', testPassword);
-      
       const isValidCpf = AuthService.validateCPF(testCpf);
-      console.log('✅ CPF válido:', isValidCpf);
       
       if (isValidCpf) {
         const user = await AuthService.login(testCpf, testPassword);
-        console.log('👤 Resultado do login:', user ? 'SUCESSO' : 'FALHA');
+        console.log('Login test result:', user ? 'SUCCESS' : 'FAILED');
         if (user) {
-          console.log('👤 Usuário encontrado:', user.fullName);
+          console.log('User found:', user.fullName);
         }
       } else {
-        console.log('❌ CPF inválido, não testando login');
+        console.log('Invalid CPF, not testing login');
       }
     } catch (error) {
-      console.error('💥 Erro no teste de login:', error);
+      console.error('Error in login test:', error);
     }
   },
 };

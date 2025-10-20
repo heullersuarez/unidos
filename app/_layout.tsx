@@ -30,32 +30,18 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    console.log('🔄 AuthWrapper - Verificando autenticação...');
-    console.log('👤 Usuário:', user ? user.fullName : 'Nenhum');
-    console.log('📱 Loading:', loading);
-    console.log('📍 Segmentos:', segments);
-    
-    if (loading) {
-      console.log('⏳ Ainda carregando...');
-      return;
-    }
+    if (loading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    console.log('🔐 Em grupo de auth:', inAuthGroup);
 
     if (!user && !inAuthGroup) {
-      console.log('🚫 Usuário não logado, redirecionando para login');
       router.replace('/(auth)/login');
     } else if (user && inAuthGroup) {
-      console.log('✅ Usuário logado em auth, redirecionando para tabs');
       router.replace('/(tabs)');
-    } else {
-      console.log('✅ Estado correto - não redirecionando');
     }
   }, [user, segments, loading]);
 
   if (loading) {
-    console.log('⏳ Mostrando splash screen...');
     return <CustomSplashScreen />;
   }
 
