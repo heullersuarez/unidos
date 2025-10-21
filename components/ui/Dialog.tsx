@@ -8,6 +8,7 @@ interface DialogProps {
   visible: boolean;
   title: string;
   message?: string;
+  content?: React.ReactNode;
   variant?: Variant;
   confirmText?: string;
   cancelText?: string;
@@ -31,6 +32,7 @@ export default function Dialog({
   visible,
   title,
   message,
+  content,
   variant = 'default',
   confirmText = 'OK',
   cancelText = 'Cancelar',
@@ -78,11 +80,18 @@ export default function Dialog({
             }} />
             <Text style={{ fontSize: 16, fontWeight: '700', color: Colors.text }}>{title}</Text>
           </View>
-          {message ? (
-            <View style={{ padding: 16 }}>
-              <Text style={{ fontSize: 14, color: Colors.textSecondary, lineHeight: 20 }}>
-                {message}
-              </Text>
+          {(message || content) ? (
+            <View style={{ padding: 16, gap: 12 }}>
+              {message ? (
+                <Text style={{ fontSize: 14, color: Colors.textSecondary, lineHeight: 20 }}>
+                  {message}
+                </Text>
+              ) : null}
+              {content ? (
+                <View>
+                  {content}
+                </View>
+              ) : null}
             </View>
           ) : null}
           {actions && actions.length > 0 ? (
