@@ -20,8 +20,8 @@ export default function AddMatchScreen() {
     date: format(new Date(), 'dd/MM/yyyy'),
     opponents: '',
     result: 'win' as 'win' | 'draw' | 'loss',
-    goalsFor: '0',
-    goalsAgainst: '0',
+    goalsFor: '',
+    goalsAgainst: '',
   });
 
   const [lineup, setLineup] = useState({
@@ -34,6 +34,45 @@ export default function AddMatchScreen() {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+
+  // Team assignment state
+  const [team1, setTeam1] = useState<{ starters: string[]; subs: string[] }>({ starters: [], subs: [] });
+  const [team2, setTeam2] = useState<{ starters: string[]; subs: string[] }>({ starters: [], subs: [] });
+  // Four toggles: T1 Titular, T1 Reserva, T2 Titular, T2 Reserva
+  const [t1StartersOpen, setT1StartersOpen] = useState(true);
+  const [t1SubsOpen, setT1SubsOpen] = useState(false);
+  const [t2StartersOpen, setT2StartersOpen] = useState(true);
+  const [t2SubsOpen, setT2SubsOpen] = useState(false);
+
+  const allAssigned = new Set([...team1.starters, ...team1.subs, ...team2.starters, ...team2.subs]);
+  const relatedPlayers = players.filter(p => !allAssigned.has(p.id));
+
+  const removeFromTeams = (playerId: string) => {
+    setTeam1(prev => ({
+      starters: prev.starters.filter(id => id !== playerId),
+      subs: prev.subs.filter(id => id !== playerId),
+    }));
+    setTeam2(prev => ({
+      starters: prev.starters.filter(id => id !== playerId),
+      subs: prev.subs.filter(id => id !== playerId),
+    }));
+  };
+
+  const assignTo = (team: 'team1' | 'team2', role: 'starters' | 'subs', playerId: string) => {
+    // remove from all first
+    removeFromTeams(playerId);
+    if (team === 'team1') {
+      setTeam1(prev => ({
+        starters: role === 'starters' ? [...prev.starters, playerId] : prev.starters,
+        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs,
+      }));
+    } else {
+      setTeam2(prev => ({
+        starters: role === 'starters' ? [...prev.starters, playerId] : prev.starters,
+        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs,
+      }));
+    }
+  };
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -56,8 +95,8 @@ export default function AddMatchScreen() {
       newErrors.goalsAgainst = 'Campo obrigatório';
     }
 
-    if (lineup.starters.length === 0) {
-      newErrors.lineup = 'Selecione pelo menos um titular';
+    if (team1.starters.length === 0) {
+      newErrors.lineup = 'Selecione pelo menos um titular do Time 1';
     }
 
     setErrors(newErrors);
@@ -75,7 +114,13 @@ export default function AddMatchScreen() {
         result: formData.result,
         goalsFor: Number(formData.goalsFor),
         goalsAgainst: Number(formData.goalsAgainst),
-        lineup,
+        lineup: {
+          starters: team1.starters,
+          substitutes: team1.subs,
+          goalScorers: [],
+          yellowCards: [],
+          redCards: [],
+        },
       });
 
       setDialog({
@@ -322,6 +367,245 @@ export default function AddMatchScreen() {
                 }}
               />
             </View>
+          </Card>
+
+          {/* Seleção por equipe dentro de cada card do time (conforme solicitado) */}
+
+          {/* Time 1 Titulares */}
+          <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Time 1</Text>
+          <Card style={{ marginBottom: 8 }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Titulares</Text>
+            {errors.lineup ? (
+              <Text style={{ fontSize: 12, color: Colors.error, marginBottom: 8 }}>{errors.lineup}</Text>
+            ) : null}
+            {team1.starters.length === 0 ? (
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>Nenhum titular</Text>
+            ) : (
+              team1.starters.map(id => {
+                const p = players.find(pl => pl.id === id);
+                if (!p) return null;
+                return (
+                  <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+                    <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                    <TouchableOpacity onPress={() => removeFromTeams(id)} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+                      <Ionicons name="close" size={16} color={Colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })
+            )}
+
+            {/* Toggle de seleção para Titulares do Time 1 */}
+            <View style={{ height: 4, width: '100%', backgroundColor: Colors.textMuted, borderRadius: 2, marginTop: 12 }} />
+            <TouchableOpacity
+              onPress={() => setT1StartersOpen(prev => !prev)}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, paddingVertical: 8 }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>Selecionar titular</Text>
+              <Ionicons name={t1StartersOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            {t1StartersOpen && (
+              relatedPlayers.length === 0 ? (
+                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>Nenhum jogador disponível</Text>
+              ) : (
+                relatedPlayers.map(player => (
+                  <View key={player.id} style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 8,
+                    borderBottomWidth: 1,
+                    borderBottomColor: Colors.border,
+                  }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => assignTo('team1', 'starters', player.id)}
+                      style={{ backgroundColor: Colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 }}
+                    >
+                      <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>Titular</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )
+            )}
+          </Card>
+
+          {/* Time 1 Reservas */}
+          <Card style={{ marginBottom: 16 }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Reservas</Text>
+            {team1.subs.length === 0 ? (
+              <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhuma reserva</Text>
+            ) : (
+              team1.subs.map(id => {
+                const p = players.find(pl => pl.id === id);
+                if (!p) return null;
+                return (
+                  <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+                    <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                    <TouchableOpacity onPress={() => removeFromTeams(id)} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+                      <Ionicons name="close" size={16} color={Colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })
+            )}
+
+            {/* Toggle de seleção para Reservas do Time 1 */}
+            <View style={{ height: 4, width: '100%', backgroundColor: Colors.textMuted, borderRadius: 2, marginTop: 12 }} />
+            <TouchableOpacity
+              onPress={() => setT1SubsOpen(prev => !prev)}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, paddingVertical: 8 }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>Selecionar reserva</Text>
+              <Ionicons name={t1SubsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            {t1SubsOpen && (
+              relatedPlayers.length === 0 ? (
+                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>Nenhum jogador disponível</Text>
+              ) : (
+                relatedPlayers.map(player => (
+                  <View key={player.id} style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 8,
+                    borderBottomWidth: 1,
+                    borderBottomColor: Colors.border,
+                  }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => assignTo('team1', 'subs', player.id)}
+                      style={{ backgroundColor: '#ffffff', borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 }}
+                    >
+                      <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>Reserva</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )
+            )}
+          </Card>
+
+          {/* Time 2 Titulares */}
+          <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Time 2</Text>
+          <Card style={{ marginBottom: 8 }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Titulares</Text>
+            {team2.starters.length === 0 ? (
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>Nenhum titular</Text>
+            ) : (
+              team2.starters.map(id => {
+                const p = players.find(pl => pl.id === id);
+                if (!p) return null;
+                return (
+                  <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+                    <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                    <TouchableOpacity onPress={() => removeFromTeams(id)} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+                      <Ionicons name="close" size={16} color={Colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })
+            )}
+
+            {/* Toggle de seleção para Titulares do Time 2 */}
+            <View style={{ height: 4, width: '100%', backgroundColor: Colors.textMuted, borderRadius: 2, marginTop: 12 }} />
+            <TouchableOpacity
+              onPress={() => setT2StartersOpen(prev => !prev)}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, paddingVertical: 8 }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>Selecionar titular</Text>
+              <Ionicons name={t2StartersOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            {t2StartersOpen && (
+              relatedPlayers.length === 0 ? (
+                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>Nenhum jogador disponível</Text>
+              ) : (
+                relatedPlayers.map(player => (
+                  <View key={player.id} style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 8,
+                    borderBottomWidth: 1,
+                    borderBottomColor: Colors.border,
+                  }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => assignTo('team2', 'starters', player.id)}
+                      style={{ backgroundColor: Colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 }}
+                    >
+                      <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>Titular</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )
+            )}
+          </Card>
+
+          {/* Time 2 Reservas */}
+          <Card style={{ marginBottom: 16 }}>
+            <Text style={{ fontSize: 14, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Reservas</Text>
+            {team2.subs.length === 0 ? (
+              <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhuma reserva</Text>
+            ) : (
+              team2.subs.map(id => {
+                const p = players.find(pl => pl.id === id);
+                if (!p) return null;
+                return (
+                  <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+                    <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                    <TouchableOpacity onPress={() => removeFromTeams(id)} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+                      <Ionicons name="close" size={16} color={Colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })
+            )}
+
+            {/* Toggle de seleção para Reservas do Time 2 */}
+            <View style={{ height: 4, width: '100%', backgroundColor: Colors.textMuted, borderRadius: 2, marginTop: 12 }} />
+            <TouchableOpacity
+              onPress={() => setT2SubsOpen(prev => !prev)}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, paddingVertical: 8 }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>Selecionar reserva</Text>
+              <Ionicons name={t2SubsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            {t2SubsOpen && (
+              relatedPlayers.length === 0 ? (
+                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>Nenhum jogador disponível</Text>
+              ) : (
+                relatedPlayers.map(player => (
+                  <View key={player.id} style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 8,
+                    borderBottomWidth: 1,
+                    borderBottomColor: Colors.border,
+                  }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => assignTo('team2', 'subs', player.id)}
+                      style={{ backgroundColor: '#ffffff', borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 }}
+                    >
+                      <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>Reserva</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )
+            )}
           </Card>
 
           

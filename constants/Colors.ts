@@ -1,7 +1,8 @@
+// Keep primary, refresh dark palette to a lighter, high-contrast neo-dark
 const primaryColor = '#7de5fb';
-const backgroundColor = '#0a0a0a';
-const surfaceColor = '#1a1a1a';
-const cardColor = '#2a2a2a';
+const backgroundColor = '#1a2027'; // lighter dark background for higher readability
+const surfaceColor = '#232b35'; // surfaces a step lighter
+const cardColor = '#2b3542'; // cards brighter for separation
 
 export default {
   primary: primaryColor,
@@ -11,9 +12,9 @@ export default {
   surface: surfaceColor,
   card: cardColor,
   text: '#ffffff',
-  textSecondary: '#b0b0b0',
-  textMuted: '#808080',
-  border: '#333333',
+  textSecondary: '#D0D6DC', // lighter secondary text
+  textMuted: '#A7B1BA',
+  border: '#4a5562',
   error: '#ff4444',
   success: '#00c851',
   warning: '#ffbb33',
