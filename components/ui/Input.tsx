@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, TextInput, Text, TouchableOpacity, TextInputProps } from 'react-native';
+import { View, TextInput, Text, TouchableOpacity, TextInputProps, TextStyle, NativeSyntheticEvent, TextInputFocusEventData } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '@/constants/Colors';
 
@@ -11,6 +11,7 @@ interface InputProps extends TextInputProps {
   rightIcon?: keyof typeof Ionicons.glyphMap;
   onRightIconPress?: () => void;
   containerStyle?: object;
+  labelStyle?: TextStyle;
 }
 
 export default function Input({
@@ -21,13 +22,26 @@ export default function Input({
   rightIcon,
   onRightIconPress,
   containerStyle,
+  labelStyle,
   style,
   ...props
 }: InputProps) {
   const [isFocused, setIsFocused] = useState(false);
+  const [touched, setTouched] = useState(false);
   const valueStr = String((props as any).value ?? '');
   const hasValue = valueStr.trim().length > 0;
-  const showInvalid = !isFocused && hasValue && !success && !error;
+  const showInvalid = touched && !isFocused && hasValue && !success && !error;
+
+  const handleBlur = (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
+    setIsFocused(false);
+    setTouched(true);
+    props.onBlur && props.onBlur(e);
+  };
+
+  const handleChangeText = (text: string) => {
+    if (!touched) setTouched(true);
+    props.onChangeText && props.onChangeText(text);
+  };
 
   const getBorderColor = () => {
     if (error || showInvalid) return Colors.error;
@@ -39,12 +53,15 @@ export default function Input({
   return (
     <View style={[{ marginBottom: 16 }, containerStyle]}>
       {label && (
-        <Text style={{
-          fontSize: 14,
-          fontWeight: '500',
-          color: Colors.text,
-          marginBottom: 8,
-        }}>
+        <Text
+          style={{
+            fontSize: 14,
+            fontWeight: '500',
+            color: Colors.text,
+            marginBottom: 8,
+            ...(labelStyle || {}),
+          }}
+        >
           {label}
         </Text>
       )}
@@ -77,7 +94,8 @@ export default function Input({
           }, style]}
           placeholderTextColor={Colors.textMuted}
           onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
+          onBlur={handleBlur}
+          onChangeText={handleChangeText}
           {...props}
         />
         

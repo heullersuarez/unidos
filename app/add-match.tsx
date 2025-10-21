@@ -10,13 +10,14 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
+import { maskDateBR, validateDateBR, brToIsoDate, unmaskDigits } from '@/helpers/mask';
 
 export default function AddMatchScreen() {
   const { user, players, addMatch } = useApp();
   const [loading, setLoading] = useState(false);
   
   const [formData, setFormData] = useState({
-    date: format(new Date(), 'yyyy-MM-dd'),
+    date: format(new Date(), 'dd/MM/yyyy'),
     opponents: '',
     result: 'win' as 'win' | 'draw' | 'loss',
     goalsFor: '0',
@@ -39,18 +40,20 @@ export default function AddMatchScreen() {
 
     if (!formData.date.trim()) {
       newErrors.date = 'Data é obrigatória';
+    } else if (!validateDateBR(formData.date)) {
+      newErrors.date = 'Data deve estar no formato dd/mm/aaaa';
     }
 
     if (!formData.opponents.trim()) {
       newErrors.opponents = 'Nome do adversário é obrigatório';
     }
 
-    if (isNaN(Number(formData.goalsFor)) || Number(formData.goalsFor) < 0) {
-      newErrors.goalsFor = 'Gols a favor deve ser um número válido';
-    }
+    if (!formData.goalsFor.trim() || isNaN(Number(formData.goalsFor)) || Number(formData.goalsFor) < 0) {
+      newErrors.goalsFor = 'Campo obrigatório';
+    } 
 
-    if (isNaN(Number(formData.goalsAgainst)) || Number(formData.goalsAgainst) < 0) {
-      newErrors.goalsAgainst = 'Gols contra deve ser um número válido';
+    if (!formData.goalsAgainst.trim() || isNaN(Number(formData.goalsAgainst)) || Number(formData.goalsAgainst) < 0) {
+      newErrors.goalsAgainst = 'Campo obrigatório';
     }
 
     if (lineup.starters.length === 0) {
@@ -67,7 +70,7 @@ export default function AddMatchScreen() {
     setLoading(true);
     try {
       await addMatch({
-        date: formData.date,
+        date: brToIsoDate(formData.date),
         opponents: formData.opponents.trim(),
         result: formData.result,
         goalsFor: Number(formData.goalsFor),
@@ -214,7 +217,7 @@ export default function AddMatchScreen() {
             fontWeight: 'bold',
             color: Colors.text,
           }}>
-            Registrar Súmula
+            Registrar súmula
           </Text>
         </View>
 
@@ -241,26 +244,26 @@ export default function AddMatchScreen() {
               color: Colors.text,
               marginBottom: 16,
             }}>
-              Informações do Jogo
+              Informações do jogo
             </Text>
 
             <Input
-              label="Data do Jogo"
+              label="Data *"
               value={formData.date}
-              onChangeText={(text) => setFormData(prev => ({ ...prev, date: text }))}
-              placeholder="AAAA-MM-DD"
+              onChangeText={(text) => setFormData(prev => ({ ...prev, date: maskDateBR(text) }))}
+              placeholder="dd/mm/aaaa"
               keyboardType="numeric"
+              maxLength={10}
               leftIcon="calendar-outline"
               error={errors.date}
-            />
-
-            <Input
-              label="Adversário"
-              value={formData.opponents}
-              onChangeText={(text) => setFormData(prev => ({ ...prev, opponents: text }))}
-              placeholder="Nome do time adversário"
-              leftIcon="shield-outline"
-              error={errors.opponents}
+              success={!errors.date && formData.date.length === 10 && validateDateBR(formData.date)}
+              onBlur={() => {
+                if (!formData.date.trim()) {
+                  setErrors(prev => ({ ...prev, date: 'Data é obrigatória' }));
+                } else if (!validateDateBR(formData.date)) {
+                  setErrors(prev => ({ ...prev, date: 'Data deve estar no formato dd/mm/aaaa' }));
+                }
+              }}
             />
 
             <Text style={{
@@ -269,213 +272,62 @@ export default function AddMatchScreen() {
               color: Colors.text,
               marginBottom: 8,
             }}>
-              Resultado
+              Placar final *
             </Text>
-
-            <View style={{ flexDirection: 'row', marginBottom: 16 }}>
-              {(['win', 'draw', 'loss'] as const).map((result) => (
-                <TouchableOpacity
-                  key={result}
-                  onPress={() => setFormData(prev => ({ ...prev, result }))}
-                  style={{
-                    flex: 1,
-                    backgroundColor: formData.result === result ? Colors.primary : Colors.surface,
-                    paddingVertical: 12,
-                    borderRadius: 8,
-                    marginHorizontal: 4,
-                    alignItems: 'center',
-                  }}
-                >
-                  <Text style={{
-                    color: formData.result === result ? Colors.background : Colors.text,
-                    fontWeight: '600',
-                  }}>
-                    {result === 'win' ? 'Vitória' : result === 'draw' ? 'Empate' : 'Derrota'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
 
             <View style={{ flexDirection: 'row', gap: 16 }}>
               <Input
-                label="Gols a Favor"
+                label="Time 1"
+                labelStyle={{ fontSize: 12 }}
                 value={formData.goalsFor}
-                onChangeText={(text) => setFormData(prev => ({ ...prev, goalsFor: text }))}
+                onChangeText={(text) => {
+                  const onlyDigits = unmaskDigits(text);
+                  setFormData(prev => ({ ...prev, goalsFor: onlyDigits }));
+                  if (errors.goalsFor && onlyDigits.trim().length > 0) {
+                    setErrors(prev => ({ ...prev, goalsFor: '' }));
+                  }
+                }}
                 placeholder="0"
                 keyboardType="numeric"
                 containerStyle={{ flex: 1 }}
                 error={errors.goalsFor}
+                success={!errors.goalsFor && formData.goalsFor.trim().length > 0}
+                onBlur={() => {
+                  if (!formData.goalsFor.trim()) {
+                    setErrors(prev => ({ ...prev, goalsFor: 'Campo obrigatório' }));
+                  }
+                }}
               />
 
               <Input
-                label="Gols Contra"
+                label="Time 2"
+                labelStyle={{ fontSize: 12 }}
                 value={formData.goalsAgainst}
-                onChangeText={(text) => setFormData(prev => ({ ...prev, goalsAgainst: text }))}
+                onChangeText={(text) => {
+                  const onlyDigits = unmaskDigits(text);
+                  setFormData(prev => ({ ...prev, goalsAgainst: onlyDigits }));
+                  if (errors.goalsAgainst && onlyDigits.trim().length > 0) {
+                    setErrors(prev => ({ ...prev, goalsAgainst: '' }));
+                  }
+                }}
                 placeholder="0"
                 keyboardType="numeric"
                 containerStyle={{ flex: 1 }}
                 error={errors.goalsAgainst}
+                success={!errors.goalsAgainst && formData.goalsAgainst.trim().length > 0}
+                onBlur={() => {
+                  if (!formData.goalsAgainst.trim()) {
+                    setErrors(prev => ({ ...prev, goalsAgainst: 'Campo obrigatório' }));
+                  }
+                }}
               />
             </View>
           </Card>
 
-          <Card style={{ marginBottom: 16 }}>
-            <Text style={{
-              fontSize: 18,
-              fontWeight: 'bold',
-              color: Colors.text,
-              marginBottom: 16,
-            }}>
-              Escalação
-            </Text>
-
-            {errors.lineup && (
-              <Text style={{
-                fontSize: 12,
-                color: Colors.error,
-                marginBottom: 8,
-              }}>
-                {errors.lineup}
-              </Text>
-            )}
-
-            <Text style={{
-              fontSize: 14,
-              color: Colors.textSecondary,
-              marginBottom: 12,
-            }}>
-              Titulares ({lineup.starters.length}) | Reservas ({lineup.substitutes.length})
-            </Text>
-
-            {players.map((player) => {
-              const isStarter = lineup.starters.includes(player.id);
-              const isSubstitute = lineup.substitutes.includes(player.id);
-              const hasYellowCard = lineup.yellowCards.includes(player.id);
-              const hasRedCard = lineup.redCards.includes(player.id);
-              const goalScorer = lineup.goalScorers.find(gs => gs.playerId === player.id);
-
-              return (
-                <View
-                  key={player.id}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingVertical: 8,
-                    borderBottomWidth: 1,
-                    borderBottomColor: Colors.border,
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={{
-                      fontSize: 14,
-                      fontWeight: '500',
-                      color: Colors.text,
-                    }}>
-                      {player.fullName}
-                    </Text>
-                    <Text style={{
-                      fontSize: 12,
-                      color: Colors.textSecondary,
-                    }}>
-                      {player.position || 'Sem posição'}
-                    </Text>
-                  </View>
-
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <TouchableOpacity
-                      onPress={() => togglePlayerInLineup(player.id, 'starters')}
-                      style={{
-                        backgroundColor: isStarter ? Colors.success : Colors.surface,
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        borderRadius: 4,
-                      }}
-                    >
-                      <Text style={{
-                        fontSize: 10,
-                        fontWeight: '600',
-                        color: isStarter ? Colors.background : Colors.textSecondary,
-                      }}>
-                        T
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      onPress={() => togglePlayerInLineup(player.id, 'substitutes')}
-                      style={{
-                        backgroundColor: isSubstitute ? Colors.info : Colors.surface,
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        borderRadius: 4,
-                      }}
-                    >
-                      <Text style={{
-                        fontSize: 10,
-                        fontWeight: '600',
-                        color: isSubstitute ? Colors.background : Colors.textSecondary,
-                      }}>
-                        R
-                      </Text>
-                    </TouchableOpacity>
-
-                    {(isStarter || isSubstitute) && (
-                      <>
-                        <TouchableOpacity
-                          onPress={() => togglePlayerCard(player.id, 'yellowCards')}
-                          style={{
-                            backgroundColor: hasYellowCard ? Colors.warning : Colors.surface,
-                            paddingHorizontal: 6,
-                            paddingVertical: 4,
-                            borderRadius: 4,
-                          }}
-                        >
-                          <Text style={{
-                            fontSize: 10,
-                            fontWeight: '600',
-                            color: hasYellowCard ? Colors.background : Colors.textSecondary,
-                          }}>
-                            A
-                          </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          onPress={() => togglePlayerCard(player.id, 'redCards')}
-                          style={{
-                            backgroundColor: hasRedCard ? Colors.error : Colors.surface,
-                            paddingHorizontal: 6,
-                            paddingVertical: 4,
-                            borderRadius: 4,
-                          }}
-                        >
-                          <Text style={{
-                            fontSize: 10,
-                            fontWeight: '600',
-                            color: hasRedCard ? Colors.background : Colors.textSecondary,
-                          }}>
-                            V
-                          </Text>
-                        </TouchableOpacity>
-
-                        <View style={{ width: 40 }}>
-                          <Input
-                            value={goalScorer?.goals.toString() || '0'}
-                            onChangeText={(text) => updateGoalScorer(player.id, Number(text) || 0)}
-                            placeholder="0"
-                            keyboardType="numeric"
-                            style={{ fontSize: 12, textAlign: 'center' }}
-                            containerStyle={{ marginBottom: 0 }}
-                          />
-                        </View>
-                      </>
-                    )}
-                  </View>
-                </View>
-              );
-            })}
-          </Card>
+          
 
           <Button
-            title="Registrar Súmula"
+            title="Registrar súmula"
             onPress={handleSubmit}
             loading={loading}
             style={{ marginTop: 16 }}
