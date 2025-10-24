@@ -9,7 +9,6 @@ export const DevTools = {
     try {
       await StorageService.clearAll();
     } catch (error) {
-      console.error('Error clearing data:', error);
       throw error;
     }
   },
@@ -21,7 +20,6 @@ export const DevTools = {
     try {
       await forceReinitializeData();
     } catch (error) {
-      console.error('Error reinitializing data:', error);
       throw error;
     }
   },
@@ -38,17 +36,8 @@ export const DevTools = {
         StorageService.getFinancialTransactions(),
         StorageService.getMonthlyPayments(),
       ]);
-
-      console.log('Storage Status:', {
-        user: user ? user.fullName : 'None',
-        players: players.length,
-        matches: matches.length,
-        transactions: transactions.length,
-        payments: payments.length,
-        playersList: players.map(p => ({ name: p.fullName, cpf: p.cpf, position: p.position }))
-      });
     } catch (error) {
-      console.error('Error showing storage status:', error);
+      // Silent error
     }
   },
 
@@ -60,7 +49,6 @@ export const DevTools = {
       await this.clearAllData();
       await this.forceReinitializeData();
     } catch (error) {
-      console.error('Error in complete reset:', error);
       throw error;
     }
   },
@@ -78,16 +66,10 @@ export const DevTools = {
       const isValidCpf = AuthService.validateCPF(testCpf);
       
       if (isValidCpf) {
-        const user = await AuthService.login(testCpf, testPassword);
-        console.log('Login test result:', user ? 'SUCCESS' : 'FAILED');
-        if (user) {
-          console.log('User found:', user.fullName);
-        }
-      } else {
-        console.log('Invalid CPF, not testing login');
+        await AuthService.login(testCpf, testPassword);
       }
     } catch (error) {
-      console.error('Error in login test:', error);
+      // Silent error
     }
   },
 };

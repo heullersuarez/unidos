@@ -9,6 +9,13 @@ interface RankingCardProps {
 }
 
 export default function RankingCard({ ranking }: RankingCardProps) {
+  const getMedalColor = (position: number) => {
+    if (position === 1) return '#FFD700'; // Ouro
+    if (position === 2) return '#C0C0C0'; // Prata
+    if (position === 3) return '#CD7F32'; // Bronze
+    return Colors.border;
+  };
+
   if (ranking.length === 0) {
     return (
       <Card>
@@ -37,7 +44,7 @@ export default function RankingCard({ ranking }: RankingCardProps) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 8 }}
       >
-        {ranking.slice(0, 10).map((entry, index) => (
+        {ranking.slice(0, 10).map((entry) => (
           <View
             key={entry.playerId}
             style={{
@@ -55,9 +62,7 @@ export default function RankingCard({ ranking }: RankingCardProps) {
               justifyContent: 'center',
               marginBottom: 8,
               borderWidth: 2,
-              borderColor: index === 0 ? '#FFD700' : 
-                          index === 1 ? '#C0C0C0' : 
-                          index === 2 ? '#CD7F32' : Colors.border,
+              borderColor: getMedalColor(entry.position),
             }}>
               {entry.player.profilePhoto ? (
                 <Image

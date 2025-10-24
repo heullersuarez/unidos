@@ -1,15 +1,17 @@
 import React from 'react';
-import { ScrollView, View, Text, Image } from 'react-native';
+import { ScrollView, View, Text, Image, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useApp } from '@/contexts/AppContext';
-import { getTopThreePlayers, getRemainingPlayers } from '@/utils/ranking';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 
 export default function RankingScreen() {
   const { ranking } = useApp();
-  const topThree = getTopThreePlayers(ranking);
-  const remainingPlayers = getRemainingPlayers(ranking);
+  const [expandedPlayerId, setExpandedPlayerId] = React.useState<string | null>(null);
+
+  const toggleExpanded = (playerId: string) => {
+    setExpandedPlayerId(expandedPlayerId === playerId ? null : playerId);
+  };
 
   const renderPlayerAvatar = (player: any, size: number = 60) => (
     <View style={{
@@ -43,13 +45,67 @@ export default function RankingScreen() {
     </View>
   );
 
-  const getPodiumColor = (position: number) => {
-    switch (position) {
-      case 1: return '#FFD700';
-      case 2: return '#C0C0C0';
-      case 3: return '#CD7F32';
-      default: return Colors.border;
-    }
+  const renderPointsBreakdown = (entry: any) => {
+    const { pointsBreakdown } = entry;
+    return (
+      <View style={{ 
+        backgroundColor: Colors.surface, 
+        borderRadius: 8, 
+        padding: 12, 
+        marginTop: 12,
+        borderLeftWidth: 4,
+        borderLeftColor: Colors.primary,
+      }}>
+        <View style={{ marginBottom: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+            <Text style={{ color: Colors.text, fontSize: 13 }}>Presença</Text>
+            <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+              +{pointsBreakdown.presence}
+            </Text>
+          </View>
+          {pointsBreakdown.victories > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Vitórias ({entry.wins})</Text>
+              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+                +{pointsBreakdown.victories}
+              </Text>
+            </View>
+          )}
+          {pointsBreakdown.draws > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Empates ({entry.draws})</Text>
+              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+                +{pointsBreakdown.draws}
+              </Text>
+            </View>
+          )}
+          {pointsBreakdown.goals > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Gols marcados ({entry.goals})</Text>
+              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+                +{pointsBreakdown.goals}
+              </Text>
+            </View>
+          )}
+          {pointsBreakdown.yellowCards < 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Cartões amarelos ({entry.yellowCards})</Text>
+              <Text style={{ color: '#FF6B6B', fontWeight: 'bold', fontSize: 13 }}>
+                {pointsBreakdown.yellowCards}
+              </Text>
+            </View>
+          )}
+          {pointsBreakdown.redCards < 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 0 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Cartões vermelhos ({entry.redCards})</Text>
+              <Text style={{ color: '#FF0000', fontWeight: 'bold', fontSize: 13 }}>
+                {pointsBreakdown.redCards}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+    );
   };
 
   return (
@@ -76,197 +132,76 @@ export default function RankingScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 100 }}
         >
-          {topThree.length > 0 && (
-            <Card style={{ margin: 16 }}>
-              <View style={{
-                flexDirection: 'row',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-                paddingVertical: 20,
-              }}>
-                {topThree[1] && (
-                  <View style={{ alignItems: 'center', marginHorizontal: 10 }}>
+          {ranking.length > 0 && (
+            <Card style={{ marginHorizontal: 16, marginBottom: 16, marginTop: 16 }}>
+              {ranking.map((entry: any) => (
+                <View key={entry.playerId}>
+                  <TouchableOpacity
+                    onPress={() => toggleExpanded(entry.playerId)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingVertical: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: Colors.border,
+                    }}
+                  >
                     <View style={{
-                      backgroundColor: getPodiumColor(2),
-                      borderRadius: 20,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      marginBottom: 8,
+                      width: 32,
+                      height: 32,
+                      borderRadius: 16,
+                      backgroundColor: Colors.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginRight: 12,
                     }}>
                       <Text style={{
                         fontSize: 14,
                         fontWeight: 'bold',
-                        color: Colors.background,
+                        color: Colors.primary,
                       }}>
-                        2°
+                        {entry.position}
                       </Text>
                     </View>
-                    {renderPlayerAvatar(topThree[1].player, 70)}
-                    <Text style={{
-                      fontSize: 14,
-                      fontWeight: '600',
-                      color: Colors.text,
-                      textAlign: 'center',
-                      marginTop: 8,
-                      marginBottom: 4,
-                    }} numberOfLines={2}>
-                      {topThree[1].player.fullName}
-                    </Text>
-                    <Text style={{
-                      fontSize: 16,
-                      fontWeight: 'bold',
-                      color: Colors.primary,
-                    }}>
-                      {topThree[1].points}pts
-                    </Text>
-                  </View>
-                )}
 
-                {topThree[0] && (
-                  <View style={{ alignItems: 'center', marginHorizontal: 10 }}>
-                    <View style={{
-                      backgroundColor: getPodiumColor(1),
-                      borderRadius: 20,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      marginBottom: 8,
-                    }}>
+                    {renderPlayerAvatar(entry.player, 50)}
+
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={{
+                        fontSize: 16,
+                        fontWeight: '600',
+                        color: Colors.text,
+                        marginBottom: 2,
+                      }}>
+                        {entry.player.fullName}
+                      </Text>
                       <Text style={{
                         fontSize: 14,
-                        fontWeight: 'bold',
-                        color: Colors.background,
+                        color: Colors.textSecondary,
                       }}>
-                        1°
+                        {entry.matches} jogos • {entry.goals} gols
                       </Text>
                     </View>
-                    {renderPlayerAvatar(topThree[0].player, 90)}
-                    <Text style={{
-                      fontSize: 16,
-                      fontWeight: '600',
-                      color: Colors.text,
-                      textAlign: 'center',
-                      marginTop: 8,
-                      marginBottom: 4,
-                    }} numberOfLines={2}>
-                      {topThree[0].player.fullName}
-                    </Text>
-                    <Text style={{
-                      fontSize: 18,
-                      fontWeight: 'bold',
-                      color: Colors.primary,
-                    }}>
-                      {topThree[0].points}pts
-                    </Text>
-                  </View>
-                )}
 
-                {topThree[2] && (
-                  <View style={{ alignItems: 'center', marginHorizontal: 10 }}>
-                    <View style={{
-                      backgroundColor: getPodiumColor(3),
-                      borderRadius: 20,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      marginBottom: 8,
-                    }}>
+                    <View style={{ alignItems: 'center' }}>
                       <Text style={{
-                        fontSize: 14,
+                        fontSize: 18,
                         fontWeight: 'bold',
-                        color: Colors.background,
+                        color: Colors.primary,
                       }}>
-                        3°
+                        {entry.points}
+                      </Text>
+                      <Text style={{
+                        fontSize: 11,
+                        color: Colors.textSecondary,
+                        marginTop: 2,
+                      }}>
+                        {expandedPlayerId === entry.playerId ? '▼' : '▶'}
                       </Text>
                     </View>
-                    {renderPlayerAvatar(topThree[2].player, 70)}
-                    <Text style={{
-                      fontSize: 14,
-                      fontWeight: '600',
-                      color: Colors.text,
-                      textAlign: 'center',
-                      marginTop: 8,
-                      marginBottom: 4,
-                    }} numberOfLines={2}>
-                      {topThree[2].player.fullName}
-                    </Text>
-                    <Text style={{
-                      fontSize: 16,
-                      fontWeight: 'bold',
-                      color: Colors.primary,
-                    }}>
-                      {topThree[2].points}pts
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </Card>
-          )}
+                  </TouchableOpacity>
 
-          {remainingPlayers.length > 0 && (
-            <Card style={{ marginHorizontal: 16, marginBottom: 16 }}>
-              <Text style={{
-                fontSize: 18,
-                fontWeight: 'bold',
-                color: Colors.text,
-                marginBottom: 16,
-              }}>
-                Demais Posições
-              </Text>
-
-              {remainingPlayers.map((entry) => (
-                <View
-                  key={entry.playerId}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingVertical: 12,
-                    borderBottomWidth: 1,
-                    borderBottomColor: Colors.border,
-                  }}
-                >
-                  <View style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 16,
-                    backgroundColor: Colors.surface,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginRight: 12,
-                  }}>
-                    <Text style={{
-                      fontSize: 14,
-                      fontWeight: 'bold',
-                      color: Colors.primary,
-                    }}>
-                      {entry.position}
-                    </Text>
-                  </View>
-
-                  {renderPlayerAvatar(entry.player, 50)}
-
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={{
-                      fontSize: 16,
-                      fontWeight: '600',
-                      color: Colors.text,
-                      marginBottom: 2,
-                    }}>
-                      {entry.player.fullName}
-                    </Text>
-                    <Text style={{
-                      fontSize: 14,
-                      color: Colors.textSecondary,
-                    }}>
-                      {entry.matches} jogos • {entry.goals} gols
-                    </Text>
-                  </View>
-
-                  <Text style={{
-                    fontSize: 18,
-                    fontWeight: 'bold',
-                    color: Colors.primary,
-                  }}>
-                    {entry.points}
-                  </Text>
+                  {expandedPlayerId === entry.playerId && renderPointsBreakdown(entry)}
                 </View>
               ))}
             </Card>

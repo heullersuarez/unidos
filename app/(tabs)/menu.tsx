@@ -9,9 +9,8 @@ import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 
 export default function MenuScreen() {
-  const { user, logout, players, forceReinitializeData } = useApp();
+  const { user, logout, players } = useApp();
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
-  const [reinitializing, setReinitializing] = useState(false);
   
   const player = players.find(p => p.id === user?.id);
 
@@ -28,43 +27,6 @@ export default function MenuScreen() {
       },
     });
   };
-
-  const handleReinitializeData = () => {
-    setDialog({
-      visible: true,
-      title: 'Reinicializar Dados',
-      message: 'Isto irá carregar todos os 30 jogadores padrão. Tem certeza?',
-      variant: 'warning',
-      onConfirm: async () => {
-        setDialog({ visible: false, title: '' });
-        setReinitializing(true);
-        try {
-          await forceReinitializeData();
-          setDialog({
-            visible: true,
-            title: 'Sucesso',
-            message: 'Dados reinicializados com sucesso!',
-            variant: 'success',
-            single: true,
-            onConfirm: () => setDialog({ visible: false, title: '' }),
-          });
-        } catch (error) {
-          setDialog({
-            visible: true,
-            title: 'Erro',
-            message: 'Não foi possível reinicializar os dados',
-            variant: 'destructive',
-            single: true,
-            onConfirm: () => setDialog({ visible: false, title: '' }),
-          });
-        } finally {
-          setReinitializing(false);
-        }
-      },
-    });
-  };
-
-
 
   const menuItems = [
     {
@@ -225,40 +187,6 @@ export default function MenuScreen() {
               </TouchableOpacity>
             ))}
           </Card>
-
-          {user?.isAdmin && (
-            <Card style={{ marginBottom: 16 }}>
-              <TouchableOpacity
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingVertical: 16,
-                }}
-                onPress={handleReinitializeData}
-                disabled={reinitializing}
-              >
-                <Ionicons
-                  name="refresh-circle-outline"
-                  size={24}
-                  color={Colors.warning}
-                  style={{ marginRight: 16 }}
-                />
-                <Text style={{
-                  flex: 1,
-                  fontSize: 16,
-                  fontWeight: '500',
-                  color: Colors.text,
-                }}>
-                  Reinicializar Dados
-                </Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={20}
-                  color={Colors.textMuted}
-                />
-              </TouchableOpacity>
-            </Card>
-          )}
 
           <TouchableOpacity
             style={{

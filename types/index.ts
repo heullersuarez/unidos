@@ -65,6 +65,16 @@ export interface MonthlyPayment {
   updatedAt: string;
 }
 
+export interface PointsBreakdown {
+  presence: number;
+  victories: number;
+  draws: number;
+  goals: number;
+  yellowCards: number;
+  redCards: number;
+  monthlyPayment: number;
+}
+
 export interface RankingEntry {
   playerId: string;
   player: Player;
@@ -78,6 +88,7 @@ export interface RankingEntry {
   redCards: number;
   monthlyPayments: number;
   position: number;
+  pointsBreakdown: PointsBreakdown;
 }
 
 export interface AuthUser {

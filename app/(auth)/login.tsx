@@ -7,11 +7,10 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { AuthService } from '@/utils/auth';
 import { useApp } from '@/contexts/AppContext';
-import { DevTools } from '@/utils/devTools';
 import Dialog from '@/components/ui/Dialog';
 
 export default function LoginScreen() {
-  const { forceReinitializeData, login } = useApp();
+  const { login } = useApp();
   const [cpf, setCpf] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -49,7 +48,6 @@ export default function LoginScreen() {
         setDialog({ visible: true, title: 'Erro', message: 'CPF ou senha incorretos', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       }
     } catch (error) {
-      console.error('Login error:', error);
       setDialog({ visible: true, title: 'Erro', message: 'Ocorreu um erro ao fazer login', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setLoading(false);
@@ -63,39 +61,6 @@ export default function LoginScreen() {
     
     if (errors.cpf && AuthService.validateCPF(cleaned)) {
       setErrors(prev => ({ ...prev, cpf: undefined }));
-    }
-  };
-
-  const handleForceReinitialize = async () => {
-    try {
-      await DevTools.resetAllData();
-      setDialog({ visible: true, title: 'Sucesso', message: 'Dados resetados e reinicializados com sucesso!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-    } catch (error) {
-      setDialog({ visible: true, title: 'Erro', message: 'Erro ao resetar dados', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-    }
-  };
-
-  const handleShowStatus = async () => {
-    try {
-      await DevTools.showStorageStatus();
-      setDialog({ visible: true, title: 'Status', message: 'Verifique o console para ver o status do storage', variant: 'info', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-    } catch (error) {
-      setDialog({ visible: true, title: 'Erro', message: 'Erro ao mostrar status', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-    }
-  };
-
-  const testCpfValidation = () => {
-    const testCpf = '11120699681';
-    const isValid = AuthService.validateCPF(testCpf);
-    setDialog({ visible: true, title: 'Teste CPF', message: `CPF ${testCpf} é ${isValid ? 'válido' : 'inválido'}`, variant: 'info', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-  };
-
-  const testLogin = async () => {
-    try {
-      await DevTools.testLogin();
-      setDialog({ visible: true, title: 'Teste Login', message: 'Verifique o console para ver o resultado do teste', variant: 'info', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-    } catch (error) {
-      setDialog({ visible: true, title: 'Erro', message: 'Erro ao testar login', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     }
   };
 

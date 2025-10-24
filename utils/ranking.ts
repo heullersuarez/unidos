@@ -19,52 +19,63 @@ export const calculatePlayerRanking = (
     let yellowCards = 0;
     let redCards = 0;
 
+    let presencePoints = 0;
+    let victoryPoints = 0;
+    let drawPoints = 0;
+    let goalsPoints = 0;
+    let yellowCardsPoints = 0;
+    let redCardsPoints = 0;
+
     matches.forEach(match => {
       const isInLineup = match.lineup.starters.includes(player.id) || 
                         match.lineup.substitutes.includes(player.id);
 
       if (isInLineup) {
         matchesPlayed++;
+        
+        // Presença: +3 pontos
+        presencePoints += 3;
         points += 3;
 
+        // Resultado da partida
         if (match.result === 'win') {
           wins++;
+          // Vitória: +3 pontos
+          victoryPoints += 3;
           points += 3;
         } else if (match.result === 'draw') {
           draws++;
+          // Empate: +1 ponto
+          drawPoints += 1;
           points += 1;
         } else {
           losses++;
+          // Derrota: 0 pontos (já não faz nada)
         }
 
+        // Gols marcados: +1 ponto por gol
         const playerGoals = match.lineup.goalScorers.find(gs => gs.playerId === player.id);
         if (playerGoals) {
           goals += playerGoals.goals;
+          goalsPoints += playerGoals.goals;
           points += playerGoals.goals;
         }
 
+        // Cartão amarelo: -1 ponto
         if (match.lineup.yellowCards.includes(player.id)) {
           yellowCards++;
+          yellowCardsPoints -= 1;
           points -= 1;
         }
 
+        // Cartão vermelho: -2 pontos
         if (match.lineup.redCards.includes(player.id)) {
           redCards++;
+          redCardsPoints -= 2;
           points -= 2;
         }
       }
     });
-
-    const currentMonthPayment = monthlyPayments.find(
-      payment => payment.playerId === player.id && 
-                 payment.month === currentMonth && 
-                 payment.year === currentYear
-    );
-
-    const monthlyPaymentsCount = currentMonthPayment?.paid ? 1 : 0;
-    if (currentMonthPayment?.paid) {
-      points += 5;
-    }
 
     return {
       playerId: player.id,
@@ -77,15 +88,31 @@ export const calculatePlayerRanking = (
       goals,
       yellowCards,
       redCards,
-      monthlyPayments: monthlyPaymentsCount,
+      monthlyPayments: 0,
       position: 0,
+      pointsBreakdown: {
+        presence: presencePoints,
+        victories: victoryPoints,
+        draws: drawPoints,
+        goals: goalsPoints,
+        yellowCards: yellowCardsPoints,
+        redCards: redCardsPoints,
+        monthlyPayment: 0,
+      },
     };
   });
 
   rankingEntries.sort((a, b) => b.points - a.points);
 
+  let currentPosition = 1;
+  let previousPoints = rankingEntries[0]?.points;
+
   rankingEntries.forEach((entry, index) => {
-    entry.position = index + 1;
+    if (entry.points < previousPoints) {
+      currentPosition = index + 1;
+      previousPoints = entry.points;
+    }
+    entry.position = currentPosition;
   });
 
   return rankingEntries;
