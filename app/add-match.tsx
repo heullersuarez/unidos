@@ -12,6 +12,23 @@ import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 import { maskDateBR, validateDateBR, brToIsoDate, unmaskDigits } from '@/helpers/mask';
 
+// Ordem das posições conforme o select
+const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral direito', 'Volante', 'Meio-campo', 'Atacante'];
+
+const sortPlayersByPosition = (players: any[]) => {
+  return [...players].sort((a, b) => {
+    const aIndex = POSITION_ORDER.indexOf(a.position || '');
+    const bIndex = POSITION_ORDER.indexOf(b.position || '');
+    
+    // Se não tem posição, vai pro final
+    if (aIndex === -1 && bIndex === -1) return 0;
+    if (aIndex === -1) return 1;
+    if (bIndex === -1) return -1;
+    
+    return aIndex - bIndex;
+  });
+};
+
 export default function AddMatchScreen() {
   const { user, players, addMatch } = useApp();
   const [loading, setLoading] = useState(false);
@@ -62,6 +79,9 @@ export default function AddMatchScreen() {
   const [team2, setTeam2] = useState<{ starters: string[]; subs: string[] }>({ starters: [], subs: [] });
   // Relacionados (global) antes do Time 1
   const [relatedOpen, setRelatedOpen] = useState(true);
+
+  // Faltas (jogadores que faltaram)
+  const [faltasOpen, setFaltasOpen] = useState(true);
 
   // Floating message shown when validations fail (orange)
   const [floatMessage, setFloatMessage] = useState<{ visible: boolean; text: string }>({ visible: false, text: '' });
@@ -167,11 +187,11 @@ export default function AddMatchScreen() {
       newErrors.goalsAgainst = 'Campo obrigatório';
     }
 
-    if ([...team1.starters, ...team1.subs].length < 2) {
-      newErrors.team1 = 'Selecione pelo menos 2 jogadores';
+    if ([...team1.starters, ...team1.subs].length < 11) {
+      newErrors.team1 = 'Selecione pelo menos 11 jogadores';
     }
-    if ([...team2.starters, ...team2.subs].length < 2) {
-      newErrors.team2 = 'Selecione pelo menos 2 jogadores';
+    if ([...team2.starters, ...team2.subs].length < 11) {
+      newErrors.team2 = 'Selecione pelo menos 11 jogadores';
     }
 
     setErrors(newErrors);
@@ -513,7 +533,7 @@ export default function AddMatchScreen() {
                 <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 12 }}>Todos jogadores selecionados</Text>
               ) : (
                 <View style={{ marginTop: 12 }}>
-                  {relatedPlayers.map(player => (
+                  {sortPlayersByPosition(relatedPlayers).map(player => (
                     <View key={player.id} style={{
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -559,9 +579,8 @@ export default function AddMatchScreen() {
             {([...team1.starters, ...team1.subs]).length === 0 ? (
               <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhum jogador</Text>
             ) : (
-              ([...team1.starters, ...team1.subs]).map(id => {
-                const p = players.find(pl => pl.id === id);
-                if (!p) return null;
+              sortPlayersByPosition(players.filter(p => [...team1.starters, ...team1.subs].includes(p.id))).map(p => {
+                const id = p.id;
                 const hasYellow = lineup.yellowCards.includes(id);
                 const hasRed = lineup.redCards.includes(id);
                 const goals = lineup.goalScorers.find(gs => gs.playerId === id)?.goals ?? 0;
@@ -612,9 +631,8 @@ export default function AddMatchScreen() {
             {([ ...team2.starters, ...team2.subs ]).length === 0 ? (
               <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhum jogador</Text>
             ) : (
-              ([...team2.starters, ...team2.subs]).map(id => {
-                const p = players.find(pl => pl.id === id);
-                if (!p) return null;
+              sortPlayersByPosition(players.filter(p => [...team2.starters, ...team2.subs].includes(p.id))).map(p => {
+                const id = p.id;
                 const hasYellow = lineup.yellowCards.includes(id);
                 const hasRed = lineup.redCards.includes(id);
                 const goals = lineup.goalScorers.find(gs => gs.playerId === id)?.goals ?? 0;
@@ -653,7 +671,39 @@ export default function AddMatchScreen() {
             )}
           </Card>
 
-          
+          {/* Faltas - Jogadores que faltaram */}
+          <Card style={{ marginBottom: 16 }}>
+            <TouchableOpacity
+              onPress={() => setFaltasOpen(prev => !prev)}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+            >
+              <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.warning }}>Faltas</Text>
+              <Ionicons name={faltasOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            {faltasOpen && (
+              relatedPlayers.length === 0 ? (
+                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 12 }}>Todos jogadores selecionados</Text>
+              ) : (
+                <View style={{ marginTop: 12 }}>
+                  {sortPlayersByPosition(relatedPlayers).map(player => (
+                    <View key={player.id} style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 8,
+                      borderBottomWidth: 1,
+                      borderBottomColor: Colors.border,
+                    }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                        <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )
+            )}
+          </Card>
 
           <Button
             title="Registrar súmula"
