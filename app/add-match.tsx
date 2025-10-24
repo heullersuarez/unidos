@@ -232,6 +232,10 @@ export default function AddMatchScreen() {
           goalScorers: lineup.goalScorers,
           yellowCards: lineup.yellowCards,
           redCards: lineup.redCards,
+          team1Starters: team1.starters,
+          team1Substitutes: team1.subs,
+          team2Starters: team2.starters,
+          team2Substitutes: team2.subs,
         },
       });
 
@@ -569,10 +573,12 @@ export default function AddMatchScreen() {
 
           {/* Time 1 - Jogadores */}
           <View onLayout={setAnchor('team1')}>
-            <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Time 1</Text>
+            <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 4 }}>Time 1</Text>
+            <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12 }}>
+              {[...team1.starters, ...team1.subs].length} jogadores
+            </Text>
           </View>
           <Card style={{ marginBottom: 16 }}>
-            <Text style={{ fontSize: 14, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Jogadores</Text>
             {errors.team1 ? (
               <Text style={{ fontSize: 12, color: Colors.error, marginBottom: 8 }}>{errors.team1}</Text>
             ) : null}
@@ -586,7 +592,10 @@ export default function AddMatchScreen() {
                 const goals = lineup.goalScorers.find(gs => gs.playerId === id)?.goals ?? 0;
                 return (
                   <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
-                    <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                    <View>
+                      <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
+                    </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <TouchableOpacity onPress={() => togglePlayerCard(id, 'yellowCards')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
                         <Ionicons name="square" size={18} color={Colors.warning} style={{ opacity: hasYellow ? 1 : 0.3 }} />
@@ -621,10 +630,12 @@ export default function AddMatchScreen() {
 
           {/* Time 2 - Jogadores */}
           <View onLayout={setAnchor('team2')}>
-            <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Time 2</Text>
+            <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 4 }}>Time 2</Text>
+            <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12 }}>
+              {[...team2.starters, ...team2.subs].length} jogadores
+            </Text>
           </View>
           <Card style={{ marginBottom: 16 }}>
-            <Text style={{ fontSize: 14, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>Jogadores</Text>
             {errors.team2 ? (
               <Text style={{ fontSize: 12, color: Colors.error, marginBottom: 8 }}>{errors.team2}</Text>
             ) : null}
@@ -638,7 +649,10 @@ export default function AddMatchScreen() {
                 const goals = lineup.goalScorers.find(gs => gs.playerId === id)?.goals ?? 0;
                 return (
                   <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
-                    <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                    <View>
+                      <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
+                    </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <TouchableOpacity onPress={() => togglePlayerCard(id, 'yellowCards')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
                         <Ionicons name="square" size={18} color={Colors.warning} style={{ opacity: hasYellow ? 1 : 0.3 }} />
@@ -675,11 +689,14 @@ export default function AddMatchScreen() {
           <Card style={{ marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => setFaltasOpen(prev => !prev)}
-              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.warning }}>Faltas</Text>
               <Ionicons name={faltasOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
+            <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12 }}>
+              {relatedPlayers.length} jogadores
+            </Text>
             {faltasOpen && (
               relatedPlayers.length === 0 ? (
                 <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 12 }}>Todos jogadores selecionados</Text>

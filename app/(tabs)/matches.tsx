@@ -37,8 +37,10 @@ export default function MatchesScreen() {
   };
 
   const calculateMissingPlayers = (match: any) => {
-    const assignedPlayerIds = new Set([...match.lineup.starters, ...match.lineup.substitutes]);
-    return players.filter(p => !assignedPlayerIds.has(p.id)).length;
+    const team1Assigned = new Set([...(match.lineup.team1Starters || match.lineup.starters || []), ...(match.lineup.team1Substitutes || match.lineup.substitutes || [])]);
+    const team2Assigned = new Set([...(match.lineup.team2Starters || []), ...(match.lineup.team2Substitutes || [])]);
+    const allAssigned = new Set([...team1Assigned, ...team2Assigned]);
+    return players.filter(p => !allAssigned.has(p.id)).length;
   };
 
   const handleViewMatch = (matchId: string) => {
@@ -199,20 +201,71 @@ export default function MatchesScreen() {
                         borderTopWidth: 1,
                         borderTopColor: Colors.border,
                       }}>
-                        <View>
-                          <Text style={{
-                            fontSize: 12,
-                            color: Colors.textSecondary,
-                            marginBottom: 2,
-                          }}>
-                            Presentes: {match.lineup.starters.length + match.lineup.substitutes.length}
-                          </Text>
-                          <Text style={{
-                            fontSize: 12,
-                            color: Colors.textSecondary,
-                          }}>
-                            Faltas: {calculateMissingPlayers(match)}
-                          </Text>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{
+                                fontSize: 11,
+                                color: Colors.textSecondary,
+                              }}>
+                                Presentes
+                              </Text>
+                              <Text style={{
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: Colors.text,
+                              }}>
+                                {(match.lineup.team1Starters?.length || match.lineup.starters?.length || 0) + (match.lineup.team1Substitutes?.length || match.lineup.substitutes?.length || 0) + (match.lineup.team2Starters?.length || 0) + (match.lineup.team2Substitutes?.length || 0)}
+                              </Text>
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 8 }}>
+                              <Text style={{
+                                fontSize: 11,
+                                color: Colors.textSecondary,
+                              }}>
+                                Faltas
+                              </Text>
+                              <Text style={{
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: Colors.text,
+                              }}>
+                                {calculateMissingPlayers(match)}
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{
+                                fontSize: 11,
+                                color: Colors.textSecondary,
+                              }}>
+                                Amarelos 
+                              </Text>
+                              <Text style={{
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: Colors.text,
+                              }}>
+                                {match.lineup.yellowCards?.length || 0}
+                              </Text>
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 8 }}>
+                              <Text style={{
+                                fontSize: 11,
+                                color: Colors.textSecondary,
+                              }}>
+                                Vermelhos 
+                              </Text>
+                              <Text style={{
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: Colors.text,
+                              }}>
+                                {match.lineup.redCards?.length || 0}
+                              </Text>
+                            </View>
+                          </View>
                         </View>
 
                         {user?.isAdmin && (
