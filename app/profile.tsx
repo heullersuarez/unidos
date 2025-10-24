@@ -630,6 +630,7 @@ export default function ProfileScreen() {
                   placeholder="Digite sua senha atual"
                   secureTextEntry
                   leftIcon="lock-closed-outline"
+                  success={passwords.current.length > 0}
                 />
 
                 <Input
@@ -639,6 +640,7 @@ export default function ProfileScreen() {
                   placeholder="Digite a nova senha"
                   secureTextEntry
                   leftIcon="key-outline"
+                  success={passwords.new.length >= 6}
                 />
 
                 <Input
@@ -648,6 +650,8 @@ export default function ProfileScreen() {
                   placeholder="Confirme a nova senha"
                   secureTextEntry
                   leftIcon="key-outline"
+                  success={passwords.confirm.length > 0 && passwords.confirm === passwords.new}
+                  error={passwords.confirm.length > 0 && passwords.confirm !== passwords.new ? 'Senhas não coincidem' : undefined}
                 />
 
                 <Button

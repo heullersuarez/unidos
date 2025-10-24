@@ -41,7 +41,7 @@ const createSampleData = async (): Promise<void> => {
       cpf: '22255588846',
       fullName: 'Nival Martins',
       birthDate: '1988-03-22',
-      position: 'Meio-campo',
+      position: 'Zagueiro',
       phoneNumber: '(11) 88888-8888',
       password: '123456',
       isAdmin: false,
