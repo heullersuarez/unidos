@@ -14,6 +14,29 @@ export default function PlayersScreen() {
   const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
+  // Ordem personalizada de posições
+  const positionOrder: Record<string, number> = {
+    'Goleiro': 0,
+    'Zagueiro': 1,
+    'Lateral esquerdo': 2,
+    'Lateral direito': 3,
+    'Volante': 4,
+    'Meio-campo': 5,
+    'Atacante': 6,
+  };
+
+  // Ordenar jogadores por posição
+  const sortedPlayers = [...players].sort((a, b) => {
+    const posA = positionOrder[a.position || ''] ?? 99;
+    const posB = positionOrder[b.position || ''] ?? 99;
+    
+    if (posA !== posB) {
+      return posA - posB;
+    }
+    // Se tiverem a mesma posição, ordena por nome
+    return a.fullName.localeCompare(b.fullName);
+  });
+
   const handleDeletePlayer = (playerId: string, playerName: string) => {
     setDialog({
       visible: true,
@@ -174,14 +197,14 @@ export default function PlayersScreen() {
               Total de jogadores: {players.length}
             </Text>
 
-            {players.map((player, index) => (
+            {sortedPlayers.map((player, index) => (
               <View
                 key={player.id}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   paddingVertical: 12,
-                  borderBottomWidth: index < players.length - 1 ? 1 : 0,
+                  borderBottomWidth: index < sortedPlayers.length - 1 ? 1 : 0,
                   borderBottomColor: Colors.border,
                 }}
               >

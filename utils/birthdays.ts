@@ -1,14 +1,21 @@
 import { Player, Birthday } from '@/types';
-import { format, isThisWeek, parseISO, differenceInYears } from 'date-fns';
+import { format, parseISO, differenceInYears, startOfWeek, endOfWeek } from 'date-fns';
 
 export const getBirthdaysThisWeek = (players: Player[]): Birthday[] => {
   const today = new Date();
   
+  // Obter o início e fim da semana atual (domingo a sábado)
+  const weekStart = startOfWeek(today, { weekStartsOn: 0 });
+  const weekEnd = endOfWeek(today, { weekStartsOn: 0 });
+  
   return players
     .filter(player => {
       const birthDate = parseISO(player.birthDate);
+      // Criar a data de aniversário deste ano
       const thisYearBirthday = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-      return isThisWeek(thisYearBirthday, { weekStartsOn: 0 });
+      
+      // Verificar se o aniversário cai entre o início e fim da semana
+      return thisYearBirthday >= weekStart && thisYearBirthday <= weekEnd;
     })
     .map(player => {
       const birthDate = parseISO(player.birthDate);

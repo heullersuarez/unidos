@@ -68,7 +68,7 @@ export default function RankingScreen() {
             color: Colors.text,
             textAlign: 'center',
           }}>
-            Ranking Geral
+            Ranking geral
           </Text>
         </View>
 

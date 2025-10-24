@@ -270,7 +270,7 @@ export default function MatchesScreen() {
                 </Text>
                 {user?.isAdmin && (
                   <Button
-                    title="Registrar Primeira Súmula"
+                    title="Registrar primeira súmula"
                     onPress={() => router.push('/add-match')}
                     style={{ marginTop: 16 }}
                   />

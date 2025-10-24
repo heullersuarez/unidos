@@ -3,7 +3,7 @@ import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingE
 import { StorageService } from '@/utils/storage';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking } from '@/utils/ranking';
-import { initializeAppData, forceReinitializeData } from '@/utils/initializeData';
+import { initializeAppData, forceReinitializeData as forceReinitializeDataUtil } from '@/utils/initializeData';
 
 interface AppContextType {
   user: AuthUser | null;
@@ -262,9 +262,9 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setRanking(rankingData);
   };
 
-  const forceReinitializeData = async (): Promise<void> => {
+  const handleForceReinitializeData = async (): Promise<void> => {
     try {
-      await forceReinitializeData();
+      await forceReinitializeDataUtil();
       await refreshData();
     } catch (error) {
       console.error('Error in forced reinitialization:', error);
@@ -294,7 +294,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     updateMonthlyPayment,
     deleteMonthlyPayment,
     refreshData,
-    forceReinitializeData,
+    forceReinitializeData: handleForceReinitializeData,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

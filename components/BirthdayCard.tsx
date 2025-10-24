@@ -42,7 +42,7 @@ export default function BirthdayCard({ birthdays }: BirthdayCardProps) {
           fontWeight: 'bold',
           color: Colors.text,
         }}>
-          Aniversariantes da Semana
+          Aniversariantes da semana
         </Text>
       </View>
 
@@ -108,12 +108,6 @@ export default function BirthdayCard({ birthdays }: BirthdayCardProps) {
                 {formatBirthdayDate(birthday.birthDate)} • {birthday.age} {birthday.age === 1 ? 'ano' : 'anos'}
               </Text>
             </View>
-
-            <Ionicons
-              name="chevron-forward"
-              size={20}
-              color={Colors.textMuted}
-            />
           </View>
         ))}
       </ScrollView>

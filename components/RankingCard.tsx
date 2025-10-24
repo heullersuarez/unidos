@@ -28,7 +28,7 @@ export default function RankingCard({ ranking }: RankingCardProps) {
           color: Colors.text,
           textAlign: 'center',
         }}>
-          Ranking Geral
+          Ranking geral
         </Text>
       </View>
 
