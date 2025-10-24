@@ -152,13 +152,17 @@ export default function FinancialScreen() {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
         <Button
           title="Registrar Receita"
-          onPress={() => router.push('/add-transaction?type=income')}
+          onPress={() => {}
+            // router.push('/add-transaction?type=income')
+          }
           style={{ flex: 1 }}
           size="small"
         />
         <Button
           title="Registrar Despesa"
-          onPress={() => router.push('/add-transaction?type=expense')}
+          onPress={() => {}
+            // router.push('/add-transaction?type=expense')
+          }
           variant="outline"
           style={{ flex: 1 }}
           size="small"
@@ -251,7 +255,8 @@ export default function FinancialScreen() {
 
         {user?.isAdmin && (
           <TouchableOpacity
-            onPress={() => router.push('/manage-payments')}
+            onPress={() => {}}
+              // router.push('/manage-payments')
             style={{
               backgroundColor: Colors.primary,
               borderRadius: 16,
@@ -354,7 +359,9 @@ export default function FinancialScreen() {
 
         {user?.isAdmin && (
           <TouchableOpacity
-            onPress={() => router.push('/add-transaction')}
+            onPress={ () => {}
+              // () => router.push('/add-transaction')
+            }
             style={{
               backgroundColor: Colors.primary,
               borderRadius: 16,
@@ -453,6 +460,7 @@ export default function FinancialScreen() {
             backgroundColor: Colors.background,
             borderRadius: 8,
             padding: 4,
+            opacity: 0.5,
           }}>
             {[
               { key: 'overview', label: 'Resumo' },
@@ -470,6 +478,7 @@ export default function FinancialScreen() {
                   borderRadius: 6,
                   alignItems: 'center',
                 }}
+                disabled
               >
                 <Text style={{
                   fontSize: 12,
@@ -484,13 +493,56 @@ export default function FinancialScreen() {
         </View>
 
         <ScrollView
-          style={{ flex: 1 }}
+          style={{ flex: 1, opacity: 0.5 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+          scrollEnabled={false}
         >
           {selectedTab === 'overview' && renderOverview()}
           {selectedTab === 'payments' && renderPayments()}
           {selectedTab === 'transactions' && renderTransactions()}
         </ScrollView>
+
+        <View style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 999,
+        }}>
+          <View style={{
+            backgroundColor: Colors.surface,
+            borderRadius: 16,
+            padding: 32,
+            alignItems: 'center',
+          }}>
+            <Ionicons
+              name="hammer-outline"
+              size={64}
+              color={Colors.primary}
+              style={{ marginBottom: 16 }}
+            />
+            <Text style={{
+              fontSize: 24,
+              fontWeight: 'bold',
+              color: Colors.text,
+              marginBottom: 8,
+              textAlign: 'center',
+            }}>
+              Em desenvolvimento
+            </Text>
+            <Text style={{
+              fontSize: 14,
+              color: Colors.textSecondary,
+              textAlign: 'center',
+            }}>
+              Esta funcionalidade está sendo aprimorada
+            </Text>
+          </View>
+        </View>
       </View>
     </>
   );
