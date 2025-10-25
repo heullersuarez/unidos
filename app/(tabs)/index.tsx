@@ -1,31 +1,82 @@
-import { StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, View, Text, RefreshControl, Image } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useApp } from '@/contexts/AppContext';
+import { getBirthdaysThisWeek } from '@/utils/birthdays';
+import { Birthday } from '@/types';
+import Colors from '@/constants/Colors';
+import RankingCard from '@/components/RankingCard';
+import BirthdayCard from '@/components/BirthdayCard';
 
-import EditScreenInfo from '@/components/EditScreenInfo';
-import { Text, View } from '@/components/Themed';
+export default function FeedScreen() {
+  const { user, ranking, players, refreshData } = useApp();
+  const [birthdays, setBirthdays] = useState<Birthday[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
 
-export default function TabOneScreen() {
+  useEffect(() => {
+    const weeklyBirthdays = getBirthdaysThisWeek(players);
+    setBirthdays(weeklyBirthdays);
+  }, [players]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshData();
+    setRefreshing(false);
+  };
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Tab One</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <EditScreenInfo path="app/(tabs)/index.tsx" />
-    </View>
+    <>
+      <StatusBar style="light" />
+      <View style={{ flex: 1, backgroundColor: Colors.background }}>
+        <View style={{
+          paddingTop: 60,
+          paddingHorizontal: 16,
+          paddingBottom: 16,
+          backgroundColor: Colors.surface,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}>
+          <View>
+            <Text style={{
+              fontSize: 24,
+              fontWeight: 'bold',
+              color: Colors.text,
+              marginBottom: 4,
+            }}>
+              Unidos FC
+            </Text>
+            <Text style={{
+              fontSize: 16,
+              color: Colors.textSecondary,
+            }}>
+              Olá, {user?.fullName?.split(' ')[0] ?? ''}!
+            </Text>
+          </View>
+          <Image
+            source={require('@/assets/images/logo.png')}
+            style={{ width: 50, height: 50, resizeMode: 'contain' }}
+          />
+        </View>
+
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 100 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[Colors.primary]}
+              tintColor={Colors.primary}
+            />
+          }
+        >
+          <View style={{ paddingTop: 16 }}>
+            <RankingCard ranking={ranking} />
+            <BirthdayCard birthdays={birthdays} />
+          </View>
+        </ScrollView>
+      </View>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
-  },
-});

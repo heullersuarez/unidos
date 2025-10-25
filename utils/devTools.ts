@@ -1,0 +1,75 @@
+import { StorageService } from './storage';
+import { forceReinitializeData } from './initializeData';
+
+export const DevTools = {
+  /**
+   * Limpa todos os dados do storage
+   */
+  async clearAllData(): Promise<void> {
+    try {
+      await StorageService.clearAll();
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  /**
+   * Força a reinicialização dos dados de exemplo
+   */
+  async forceReinitializeData(): Promise<void> {
+    try {
+      await forceReinitializeData();
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  /**
+   * Mostra o status atual do storage
+   */
+  async showStorageStatus(): Promise<void> {
+    try {
+      const [user, players, matches, transactions, payments] = await Promise.all([
+        StorageService.getUser(),
+        StorageService.getPlayers(),
+        StorageService.getMatches(),
+        StorageService.getFinancialTransactions(),
+        StorageService.getMonthlyPayments(),
+      ]);
+    } catch (error) {
+      // Silent error
+    }
+  },
+
+  /**
+   * Limpa e reinicializa todos os dados
+   */
+  async resetAllData(): Promise<void> {
+    try {
+      await this.clearAllData();
+      await this.forceReinitializeData();
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  /**
+   * Testa o login com dados específicos
+   */
+  async testLogin(): Promise<void> {
+    try {
+      const { AuthService } = await import('./auth');
+      
+      const testCpf = '11120699681';
+      const testPassword = '123456';
+      
+      const isValidCpf = AuthService.validateCPF(testCpf);
+      
+      if (isValidCpf) {
+        await AuthService.login(testCpf, testPassword);
+      }
+    } catch (error) {
+      // Silent error
+    }
+  },
+};

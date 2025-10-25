@@ -1,0 +1,116 @@
+export interface Player {
+  id: string;
+  cpf: string;
+  fullName: string;
+  birthDate: string;
+  position?: string;
+  phoneNumber?: string;
+  profilePhoto?: string;
+  password: string;
+  isAdmin: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Match {
+  id: string;
+  date: string;
+  opponents: string;
+  result: 'win' | 'draw' | 'loss';
+  goalsFor: number;
+  goalsAgainst: number;
+  lineup: MatchLineup;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MatchLineup {
+  starters: string[];
+  substitutes: string[];
+  goalScorers: PlayerGoal[];
+  yellowCards: string[];
+  redCards: string[];
+  team1Starters?: string[];
+  team1Substitutes?: string[];
+  team2Starters?: string[];
+  team2Substitutes?: string[];
+}
+
+export interface PlayerGoal {
+  playerId: string;
+  goals: number;
+}
+
+export interface FinancialTransaction {
+  id: string;
+  type: 'income' | 'expense';
+  category: 'monthly_fee' | 'donation' | 'sponsorship' | 'raffle' | 'materials' | 'referee' | 'other';
+  amount: number;
+  description: string;
+  playerId?: string;
+  date: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MonthlyPayment {
+  id: string;
+  playerId: string;
+  month: string;
+  year: number;
+  amount: number;
+  paid: boolean;
+  paidAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PointsBreakdown {
+  presence: number;
+  victories: number;
+  draws: number;
+  goals: number;
+  yellowCards: number;
+  redCards: number;
+  monthlyPayment: number;
+}
+
+export interface RankingEntry {
+  playerId: string;
+  player: Player;
+  points: number;
+  matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals: number;
+  yellowCards: number;
+  redCards: number;
+  monthlyPayments: number;
+  position: number;
+  pointsBreakdown: PointsBreakdown;
+}
+
+export interface AuthUser {
+  id: string;
+  cpf: string;
+  fullName: string;
+  isAdmin: boolean;
+  token: string;
+}
+
+export interface Birthday {
+  playerId: string;
+  player: Player;
+  birthDate: string;
+  age: number;
+}
+
+export interface AppState {
+  user: AuthUser | null;
+  players: Player[];
+  matches: Match[];
+  financialTransactions: FinancialTransaction[];
+  monthlyPayments: MonthlyPayment[];
+  ranking: RankingEntry[];
+}

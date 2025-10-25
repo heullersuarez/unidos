@@ -1,0 +1,114 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Player, Match, FinancialTransaction, MonthlyPayment, AuthUser } from '@/types';
+
+const STORAGE_KEYS = {
+  USER: '@unidos_app:user',
+  PLAYERS: '@unidos_app:players',
+  MATCHES: '@unidos_app:matches',
+  FINANCIAL_TRANSACTIONS: '@unidos_app:financial_transactions',
+  MONTHLY_PAYMENTS: '@unidos_app:monthly_payments',
+};
+
+export const StorageService = {
+  async getUser(): Promise<AuthUser | null> {
+    try {
+      const userData = await AsyncStorage.getItem(STORAGE_KEYS.USER);
+      return userData ? JSON.parse(userData) : null;
+    } catch (error) {
+      console.error('Error getting user:', error);
+      return null;
+    }
+  },
+
+  async setUser(user: AuthUser | null): Promise<void> {
+    try {
+      if (user) {
+        await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+      } else {
+        await AsyncStorage.removeItem(STORAGE_KEYS.USER);
+      }
+    } catch (error) {
+      console.error('Error setting user:', error);
+    }
+  },
+
+  async getPlayers(): Promise<Player[]> {
+    try {
+      const playersData = await AsyncStorage.getItem(STORAGE_KEYS.PLAYERS);
+      return playersData ? JSON.parse(playersData) : [];
+    } catch (error) {
+      console.error('Error getting players:', error);
+      return [];
+    }
+  },
+
+  async setPlayers(players: Player[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.PLAYERS, JSON.stringify(players));
+    } catch (error) {
+      console.error('Error setting players:', error);
+    }
+  },
+
+  async getMatches(): Promise<Match[]> {
+    try {
+      const matchesData = await AsyncStorage.getItem(STORAGE_KEYS.MATCHES);
+      return matchesData ? JSON.parse(matchesData) : [];
+    } catch (error) {
+      console.error('Error getting matches:', error);
+      return [];
+    }
+  },
+
+  async setMatches(matches: Match[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.MATCHES, JSON.stringify(matches));
+    } catch (error) {
+      console.error('Error setting matches:', error);
+    }
+  },
+
+  async getFinancialTransactions(): Promise<FinancialTransaction[]> {
+    try {
+      const transactionsData = await AsyncStorage.getItem(STORAGE_KEYS.FINANCIAL_TRANSACTIONS);
+      return transactionsData ? JSON.parse(transactionsData) : [];
+    } catch (error) {
+      console.error('Error getting financial transactions:', error);
+      return [];
+    }
+  },
+
+  async setFinancialTransactions(transactions: FinancialTransaction[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.FINANCIAL_TRANSACTIONS, JSON.stringify(transactions));
+    } catch (error) {
+      console.error('Error setting financial transactions:', error);
+    }
+  },
+
+  async getMonthlyPayments(): Promise<MonthlyPayment[]> {
+    try {
+      const paymentsData = await AsyncStorage.getItem(STORAGE_KEYS.MONTHLY_PAYMENTS);
+      return paymentsData ? JSON.parse(paymentsData) : [];
+    } catch (error) {
+      console.error('Error getting monthly payments:', error);
+      return [];
+    }
+  },
+
+  async setMonthlyPayments(payments: MonthlyPayment[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.MONTHLY_PAYMENTS, JSON.stringify(payments));
+    } catch (error) {
+      console.error('Error setting monthly payments:', error);
+    }
+  },
+
+  async clearAll(): Promise<void> {
+    try {
+      await AsyncStorage.multiRemove(Object.values(STORAGE_KEYS));
+    } catch (error) {
+      console.error('Error clearing storage:', error);
+    }
+  },
+};

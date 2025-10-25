@@ -1,0 +1,301 @@
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry } from '@/types';
+import { StorageService } from '@/utils/storage';
+import { AuthService } from '@/utils/auth';
+import { calculatePlayerRanking } from '@/utils/ranking';
+import { initializeAppData, forceReinitializeData as forceReinitializeDataUtil } from '@/utils/initializeData';
+
+interface AppContextType {
+  user: AuthUser | null;
+  players: Player[];
+  matches: Match[];
+  financialTransactions: FinancialTransaction[];
+  monthlyPayments: MonthlyPayment[];
+  ranking: RankingEntry[];
+  loading: boolean;
+  
+  login: (cpf: string, password: string) => Promise<boolean>;
+  logout: () => Promise<void>;
+  addPlayer: (player: Omit<Player, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updatePlayer: (id: string, updates: Partial<Player>) => Promise<void>;
+  deletePlayer: (id: string) => Promise<void>;
+  addMatch: (match: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateMatch: (id: string, updates: Partial<Match>) => Promise<void>;
+  deleteMatch: (id: string) => Promise<void>;
+  addFinancialTransaction: (transaction: Omit<FinancialTransaction, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateFinancialTransaction: (id: string, updates: Partial<FinancialTransaction>) => Promise<void>;
+  deleteFinancialTransaction: (id: string) => Promise<void>;
+  addMonthlyPayment: (payment: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateMonthlyPayment: (id: string, updates: Partial<MonthlyPayment>) => Promise<void>;
+  deleteMonthlyPayment: (id: string) => Promise<void>;
+  refreshData: () => Promise<void>;
+  forceReinitializeData: () => Promise<void>;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+};
+
+interface AppProviderProps {
+  children: ReactNode;
+}
+
+export const AppProvider = ({ children }: AppProviderProps) => {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [financialTransactions, setFinancialTransactions] = useState<FinancialTransaction[]>([]);
+  const [monthlyPayments, setMonthlyPayments] = useState<MonthlyPayment[]>([]);
+  const [ranking, setRanking] = useState<RankingEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const refreshData = async () => {
+    try {
+      await initializeAppData();
+      
+      const [
+        userData,
+        playersData,
+        matchesData,
+        financialData,
+        paymentsData,
+      ] = await Promise.all([
+        StorageService.getUser(),
+        StorageService.getPlayers(),
+        StorageService.getMatches(),
+        StorageService.getFinancialTransactions(),
+        StorageService.getMonthlyPayments(),
+      ]);
+
+      setUser(userData);
+      setPlayers(playersData);
+      setMatches(matchesData);
+      setFinancialTransactions(financialData);
+      setMonthlyPayments(paymentsData);
+
+      const rankingData = calculatePlayerRanking(playersData, matchesData, paymentsData);
+      setRanking(rankingData);
+    } catch (error) {
+      console.error('Error refreshing data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshData();
+  }, []);
+
+  const login = async (cpf: string, password: string): Promise<boolean> => {
+    try {
+      const authUser = await AuthService.login(cpf, password);
+      if (authUser) {
+        setUser(authUser);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Login error:', error);
+      return false;
+    }
+  };
+
+  const logout = async (): Promise<void> => {
+    try {
+      await AuthService.logout();
+      setUser(null);
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  };
+
+  const addPlayer = async (playerData: Omit<Player, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    const newPlayer: Player = {
+      ...playerData,
+      id: `player_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedPlayers = [...players, newPlayer];
+    setPlayers(updatedPlayers);
+    await StorageService.setPlayers(updatedPlayers);
+    
+    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
+    setRanking(rankingData);
+  };
+
+  const updatePlayer = async (id: string, updates: Partial<Player>): Promise<void> => {
+    const updatedPlayers = players.map(player =>
+      player.id === id
+        ? { ...player, ...updates, updatedAt: new Date().toISOString() }
+        : player
+    );
+    
+    setPlayers(updatedPlayers);
+    await StorageService.setPlayers(updatedPlayers);
+    
+    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
+    setRanking(rankingData);
+  };
+
+  const deletePlayer = async (id: string): Promise<void> => {
+    const updatedPlayers = players.filter(player => player.id !== id);
+    setPlayers(updatedPlayers);
+    await StorageService.setPlayers(updatedPlayers);
+    
+    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
+    setRanking(rankingData);
+  };
+
+  const addMatch = async (matchData: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    const newMatch: Match = {
+      ...matchData,
+      id: `match_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedMatches = [...matches, newMatch];
+    setMatches(updatedMatches);
+    await StorageService.setMatches(updatedMatches);
+    
+    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
+    setRanking(rankingData);
+  };
+
+  const updateMatch = async (id: string, updates: Partial<Match>): Promise<void> => {
+    const updatedMatches = matches.map(match =>
+      match.id === id
+        ? { ...match, ...updates, updatedAt: new Date().toISOString() }
+        : match
+    );
+    
+    setMatches(updatedMatches);
+    await StorageService.setMatches(updatedMatches);
+    
+    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
+    setRanking(rankingData);
+  };
+
+  const deleteMatch = async (id: string): Promise<void> => {
+    const updatedMatches = matches.filter(match => match.id !== id);
+    setMatches(updatedMatches);
+    await StorageService.setMatches(updatedMatches);
+    
+    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
+    setRanking(rankingData);
+  };
+
+  const addFinancialTransaction = async (transactionData: Omit<FinancialTransaction, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    const newTransaction: FinancialTransaction = {
+      ...transactionData,
+      id: `transaction_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedTransactions = [...financialTransactions, newTransaction];
+    setFinancialTransactions(updatedTransactions);
+    await StorageService.setFinancialTransactions(updatedTransactions);
+  };
+
+  const updateFinancialTransaction = async (id: string, updates: Partial<FinancialTransaction>): Promise<void> => {
+    const updatedTransactions = financialTransactions.map(transaction =>
+      transaction.id === id
+        ? { ...transaction, ...updates, updatedAt: new Date().toISOString() }
+        : transaction
+    );
+    
+    setFinancialTransactions(updatedTransactions);
+    await StorageService.setFinancialTransactions(updatedTransactions);
+  };
+
+  const deleteFinancialTransaction = async (id: string): Promise<void> => {
+    const updatedTransactions = financialTransactions.filter(transaction => transaction.id !== id);
+    setFinancialTransactions(updatedTransactions);
+    await StorageService.setFinancialTransactions(updatedTransactions);
+  };
+
+  const addMonthlyPayment = async (paymentData: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    const newPayment: MonthlyPayment = {
+      ...paymentData,
+      id: `payment_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedPayments = [...monthlyPayments, newPayment];
+    setMonthlyPayments(updatedPayments);
+    await StorageService.setMonthlyPayments(updatedPayments);
+    
+    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
+    setRanking(rankingData);
+  };
+
+  const updateMonthlyPayment = async (id: string, updates: Partial<MonthlyPayment>): Promise<void> => {
+    const updatedPayments = monthlyPayments.map(payment =>
+      payment.id === id
+        ? { ...payment, ...updates, updatedAt: new Date().toISOString() }
+        : payment
+    );
+    
+    setMonthlyPayments(updatedPayments);
+    await StorageService.setMonthlyPayments(updatedPayments);
+    
+    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
+    setRanking(rankingData);
+  };
+
+  const deleteMonthlyPayment = async (id: string): Promise<void> => {
+    const updatedPayments = monthlyPayments.filter(payment => payment.id !== id);
+    setMonthlyPayments(updatedPayments);
+    await StorageService.setMonthlyPayments(updatedPayments);
+    
+    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
+    setRanking(rankingData);
+  };
+
+  const handleForceReinitializeData = async (): Promise<void> => {
+    try {
+      await forceReinitializeDataUtil();
+      await refreshData();
+    } catch (error) {
+      console.error('Error in forced reinitialization:', error);
+    }
+  };
+
+  const value: AppContextType = {
+    user,
+    players,
+    matches,
+    financialTransactions,
+    monthlyPayments,
+    ranking,
+    loading,
+    login,
+    logout,
+    addPlayer,
+    updatePlayer,
+    deletePlayer,
+    addMatch,
+    updateMatch,
+    deleteMatch,
+    addFinancialTransaction,
+    updateFinancialTransaction,
+    deleteFinancialTransaction,
+    addMonthlyPayment,
+    updateMonthlyPayment,
+    deleteMonthlyPayment,
+    refreshData,
+    forceReinitializeData: handleForceReinitializeData,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
