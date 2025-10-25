@@ -44,7 +44,7 @@ const createSampleData = async (): Promise<void> => {
       position: 'Zagueiro',
       phoneNumber: '(11) 88888-8888',
       password: '123456',
-      isAdmin: false,
+      isAdmin: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     },
