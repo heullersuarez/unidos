@@ -9,6 +9,7 @@ export interface Player {
   phoneNumber?: string;
   profilePhoto?: string;
   password: string;
+  mustChangePassword?: boolean;
   isAdmin: boolean;
   createdAt: string;
   updatedAt: string;

@@ -496,14 +496,14 @@ export default function AddPlayerScreen() {
                   }
                 }}
               >
-                <Picker.Item label="Selecione uma posição" value="" color={Colors.textSecondary} />
-                <Picker.Item label="Goleiro" value="Goleiro" />
-                <Picker.Item label="Zagueiro" value="Zagueiro" />
-                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" />
-                <Picker.Item label="Lateral direito" value="Lateral direito" />
-                <Picker.Item label="Volante" value="Volante" />
-                <Picker.Item label="Meio-campo" value="Meio-campo" />
-                <Picker.Item label="Atacante" value="Atacante" />
+                <Picker.Item label="Selecione uma posição" value="" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Goleiro" value="Goleiro" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Zagueiro" value="Zagueiro" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Lateral direito" value="Lateral direito" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Volante" value="Volante" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Meio-campo" value="Meio-campo" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Atacante" value="Atacante" color={Platform.OS === 'android' ? '#000' : undefined} />
               </Picker>
             </View>
             {errors.position ? (

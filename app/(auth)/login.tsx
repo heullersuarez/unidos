@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Colors from '@/constants/Colors';
@@ -71,6 +71,18 @@ export default function LoginScreen() {
         style={{ flex: 1, backgroundColor: Colors.background }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        {/* Keep Dialog outside ScrollView to avoid layout shifts when it opens */}
+        <Dialog
+          visible={dialog.visible}
+          title={dialog.title}
+          message={dialog.message}
+          variant={dialog.variant}
+          confirmText="OK"
+          cancelText="Cancelar"
+          singleButton={dialog.single}
+          onConfirm={dialog.onConfirm}
+          onCancel={() => setDialog({ visible: false, title: '' })}
+        />
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
@@ -79,17 +91,6 @@ export default function LoginScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <Dialog
-            visible={dialog.visible}
-            title={dialog.title}
-            message={dialog.message}
-            variant={dialog.variant}
-            confirmText="OK"
-            cancelText="Cancelar"
-            singleButton={dialog.single}
-            onConfirm={dialog.onConfirm}
-            onCancel={() => setDialog({ visible: false, title: '' })}
-          />
           <View style={{ marginBottom: 48 }}>
             <Text style={{
               fontSize: 32,
@@ -139,6 +140,10 @@ export default function LoginScreen() {
               error={errors.password}
               success={!errors.password && password.length > 0}
             />
+
+            <Pressable onPress={() => router.push('/(auth)/recover-password')} style={{ alignSelf: 'flex-end', marginTop: 6 }}>
+              <Text style={{ color: Colors.primary, fontSize: 14 }}>Recuperar senha</Text>
+            </Pressable>
           </View>
 
           <Button
@@ -148,15 +153,14 @@ export default function LoginScreen() {
             style={{ marginBottom: 24 }}
           />
 
-
-
           <Text style={{
             fontSize: 14,
             color: Colors.textSecondary,
             textAlign: 'center',
             lineHeight: 20,
           }}>
-            Novo jogador? Entre em contato com o administrador para criar sua conta.
+            <Text style={{ fontWeight: '700' }}>Novo jogador?</Text>{' '}
+            Entre em contato com o administrador para criar sua conta.
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

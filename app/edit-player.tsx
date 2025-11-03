@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -32,6 +32,14 @@ export default function EditPlayerScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [positionTouched, setPositionTouched] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+  const [lockToast, setLockToast] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showLockToast = () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setLockToast(true);
+    toastTimer.current = setTimeout(() => setLockToast(false), 2400);
+  };
 
   const checkJerseyNumberExists = (jerseyNum: number, category: string): boolean => {
     return players.some(
@@ -236,6 +244,35 @@ export default function EditPlayerScreen() {
           </Text>
         </View>
 
+        {/* Floating warning toast when trying to change category */}
+        {lockToast && (
+          <View
+            style={{
+              position: 'absolute',
+              top: 60 + 12,
+              left: 16,
+              right: 16,
+              backgroundColor: Colors.warning,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: Colors.warning,
+              paddingVertical: 14,
+              paddingHorizontal: 16,
+              zIndex: 50,
+              shadowColor: '#000',
+              shadowOpacity: 0.2,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 3,
+            }}
+          >
+            <Text style={{ color: Colors.background, fontWeight: '700', marginBottom: 4 }}>Aviso</Text>
+            <Text style={{ color: Colors.background }}>
+              Não é possível definir uma nova categoria.
+            </Text>
+          </View>
+        )}
+
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
@@ -252,6 +289,26 @@ export default function EditPlayerScreen() {
             onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
             onCancel={() => setDialog({ visible: false, title: '' })}
           />
+
+          {/* Floating message explaining category is locked */}
+          <View
+            style={{
+              backgroundColor: Colors.card,
+              borderWidth: 1,
+              borderColor: Colors.border,
+              borderRadius: 12,
+              paddingVertical: 14,
+              paddingHorizontal: 16,
+              marginBottom: 16,
+            }}
+          >
+            <Text style={{ color: Colors.text, fontWeight: '700', marginBottom: 4 }}>
+              Edição de categoria bloqueada
+            </Text>
+            <Text style={{ color: Colors.textSecondary, lineHeight: 20 }}>
+              A categoria do jogador é definida no cadastro e não pode ser alterada nesta tela.
+            </Text>
+          </View>
 
           <Input
             label="Nome completo *"
@@ -309,20 +366,7 @@ export default function EditPlayerScreen() {
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
               <TouchableOpacity
-                onPress={() => {
-                  setFormData(prev => ({ ...prev, category: 'novos' }));
-                  if (errors.category) {
-                    setErrors(prev => ({ ...prev, category: '' }));
-                  }
-                  if (formData.jerseyNumber) {
-                    const jerseyNum = parseInt(formData.jerseyNumber);
-                    if (jerseyNum >= 1 && jerseyNum <= 99 && checkJerseyNumberExists(jerseyNum, 'novos')) {
-                      setErrors(prev => ({ ...prev, jerseyNumber: `Número ${jerseyNum} já está em uso na categoria +Novos` }));
-                    } else {
-                      setErrors(prev => ({ ...prev, jerseyNumber: '' }));
-                    }
-                  }
-                }}
+                onPress={showLockToast}
                 style={{
                   flex: 1,
                   paddingVertical: 16,
@@ -344,20 +388,7 @@ export default function EditPlayerScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() => {
-                  setFormData(prev => ({ ...prev, category: 'veteranos' }));
-                  if (errors.category) {
-                    setErrors(prev => ({ ...prev, category: '' }));
-                  }
-                  if (formData.jerseyNumber) {
-                    const jerseyNum = parseInt(formData.jerseyNumber);
-                    if (jerseyNum >= 1 && jerseyNum <= 99 && checkJerseyNumberExists(jerseyNum, 'veteranos')) {
-                      setErrors(prev => ({ ...prev, jerseyNumber: `Número ${jerseyNum} já está em uso na categoria Veteranos` }));
-                    } else {
-                      setErrors(prev => ({ ...prev, jerseyNumber: '' }));
-                    }
-                  }
-                }}
+                onPress={showLockToast}
                 style={{
                   flex: 1,
                   paddingVertical: 16,
@@ -465,14 +496,14 @@ export default function EditPlayerScreen() {
                   }
                 }}
               >
-                <Picker.Item label="Selecione uma posição" value="" color={Colors.textSecondary} />
-                <Picker.Item label="Goleiro" value="Goleiro" />
-                <Picker.Item label="Zagueiro" value="Zagueiro" />
-                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" />
-                <Picker.Item label="Lateral direito" value="Lateral direito" />
-                <Picker.Item label="Volante" value="Volante" />
-                <Picker.Item label="Meio-campo" value="Meio-campo" />
-                <Picker.Item label="Atacante" value="Atacante" />
+                <Picker.Item label="Selecione uma posição" value="" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Goleiro" value="Goleiro" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Zagueiro" value="Zagueiro" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Lateral direito" value="Lateral direito" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Volante" value="Volante" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Meio-campo" value="Meio-campo" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Atacante" value="Atacante" color={Platform.OS === 'android' ? '#000' : undefined} />
               </Picker>
             </View>
             {errors.position ? (

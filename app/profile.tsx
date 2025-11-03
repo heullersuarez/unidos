@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -21,12 +21,39 @@ export default function ProfileScreen() {
     new: '',
     confirm: '',
   });
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean; actions?: Array<{ label: string; onPress: () => void; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info' }> }>({ visible: false, title: '' });
 
   const player = players.find(p => p.id === user?.id);
   const playerRanking = ranking.find(r => r.playerId === user?.id);
+
+  // Password strength helpers (same policy as first-login change)
+  const pwScore = useMemo(() => {
+    const pw = passwords.new || '';
+    const lengthOK = pw.length >= 8;
+    const hasLower = /[a-z]/.test(pw);
+    const hasUpper = /[A-Z]/.test(pw);
+    const hasNumber = /\d/.test(pw);
+    const hasSymbol = /[^\da-zA-Z]/.test(pw);
+    const checks = [hasLower, hasUpper, hasNumber, hasSymbol].filter(Boolean).length;
+    const valid = lengthOK && checks >= 3;
+    let label = 'Muito fraca';
+    let color = Colors.error;
+    let width: string = '10%';
+    const count = (lengthOK ? 1 : 0) + checks; // rough scale
+    if (count >= 5) { label = 'Muito forte'; color = Colors.success; width = '100%'; }
+    else if (count === 4) { label = 'Forte'; color = Colors.success; width = '80%'; }
+    else if (count === 3) { label = 'Média'; color = Colors.warning; width = '60%'; }
+    else if (count === 2) { label = 'Fraca'; color = '#ff8844'; width = '40%'; }
+    else { label = 'Muito fraca'; color = Colors.error; width = '20%'; }
+    return { lengthOK, hasLower, hasUpper, hasNumber, hasSymbol, valid, label, color, width };
+  }, [passwords.new]);
+
+  const confirmValid = passwords.confirm.length > 0 && passwords.new === passwords.confirm;
+  const canSubmitPw = pwScore.valid && confirmValid && passwords.current.trim().length > 0 && !loading;
 
   const handleChangePassword = async () => {
     if (!passwords.current || !passwords.new || !passwords.confirm) {
@@ -39,8 +66,9 @@ export default function ProfileScreen() {
       return;
     }
 
-    if (passwords.new.length < 6) {
-      setDialog({ visible: true, title: 'Erro', message: 'Nova senha deve ter pelo menos 6 caracteres', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+    // Política de senha: 8+ e pelo menos 3 tipos (minúscula, maiúscula, número, símbolo)
+    if (!pwScore.valid) {
+      setDialog({ visible: true, title: 'Erro', message: 'Senha fraca. Use 8+ caracteres e combine letras minúsculas/maiúsculas, números e símbolos.', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       return;
     }
 
@@ -637,27 +665,47 @@ export default function ProfileScreen() {
                   label="Nova senha"
                   value={passwords.new}
                   onChangeText={(text) => setPasswords(prev => ({ ...prev, new: text }))}
-                  placeholder="Digite a nova senha"
-                  secureTextEntry
+                  placeholder="Mínimo 8 caracteres"
+                  secureTextEntry={!showNewPw}
                   leftIcon="key-outline"
-                  success={passwords.new.length >= 6}
+                  rightIcon={showNewPw ? 'eye-off-outline' : 'eye-outline'}
+                  onRightIconPress={() => setShowNewPw(!showNewPw)}
+                  success={pwScore.valid}
                 />
+
+                {/* Medidor de força */}
+                <View style={{ marginTop: -8, marginBottom: 12 }}>
+                  <View style={{ height: 8, backgroundColor: Colors.border, borderRadius: 8, overflow: 'hidden' }}>
+                    <View style={{ height: 8, width: pwScore.width as any, backgroundColor: pwScore.color }} />
+                  </View>
+                  <Text style={{ marginTop: 6, color: Colors.textSecondary, fontSize: 12 }}>Força: {pwScore.label}</Text>
+                  <View style={{ marginTop: 8 }}>
+                    <Text style={{ color: pwScore.lengthOK ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• 8+ caracteres</Text>
+                    <Text style={{ color: pwScore.hasLower ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras minúsculas</Text>
+                    <Text style={{ color: pwScore.hasUpper ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras maiúsculas</Text>
+                    <Text style={{ color: pwScore.hasNumber ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Números</Text>
+                    <Text style={{ color: pwScore.hasSymbol ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Símbolos</Text>
+                  </View>
+                </View>
 
                 <Input
                   label="Confirmar nova senha"
                   value={passwords.confirm}
                   onChangeText={(text) => setPasswords(prev => ({ ...prev, confirm: text }))}
                   placeholder="Confirme a nova senha"
-                  secureTextEntry
+                  secureTextEntry={!showConfirmPw}
                   leftIcon="key-outline"
-                  success={passwords.confirm.length > 0 && passwords.confirm === passwords.new}
-                  error={passwords.confirm.length > 0 && passwords.confirm !== passwords.new ? 'Senhas não coincidem' : undefined}
+                  rightIcon={showConfirmPw ? 'eye-off-outline' : 'eye-outline'}
+                  onRightIconPress={() => setShowConfirmPw(!showConfirmPw)}
+                  success={confirmValid}
+                  error={passwords.confirm.length > 0 && !confirmValid ? 'Senhas não coincidem' : undefined}
                 />
 
                 <Button
                   title="Alterar Senha"
                   onPress={handleChangePassword}
                   loading={loading}
+                  disabled={!canSubmitPw}
                   style={{ marginTop: 8 }}
                 />
               </>

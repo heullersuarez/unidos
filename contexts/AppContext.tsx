@@ -130,6 +130,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     }
     const newPlayer: Player = {
       ...playerData,
+      mustChangePassword: true,
       id: `player_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

@@ -47,6 +47,7 @@ export default function Dialog({
       visible={visible}
       transparent
       animationType="fade"
+      statusBarTranslucent
     >
       <View style={{
         flex: 1,

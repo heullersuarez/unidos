@@ -25,7 +25,7 @@ export const unstable_settings = {
 ExpoSplashScreen.preventAutoHideAsync();
 
 function AuthWrapper({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useApp();
+  const { user, loading, players } = useApp();
   const segments = useSegments();
   const router = useRouter();
   const MIN_SPLASH_MS = 1800; // mínimo para ver a animação
@@ -40,11 +40,19 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
     if (loading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    const currentPlayer = user ? players.find(p => p.id === user.id) : undefined;
+    const mustChange = !!currentPlayer && (currentPlayer.mustChangePassword === true || currentPlayer.password === '123456');
 
     if (!user && !inAuthGroup) {
       router.replace('/(auth)/login');
-    } else if (user && inAuthGroup) {
-      router.replace('/(tabs)');
+    } else if (user) {
+      if (mustChange && !inAuthGroup) {
+        router.replace('/(auth)/change-password');
+      } else if (mustChange && inAuthGroup && segments[1] !== 'change-password') {
+        router.replace('/(auth)/change-password');
+      } else if (!mustChange && inAuthGroup) {
+        router.replace('/(tabs)');
+      }
     }
   }, [user, segments, loading]);
 
