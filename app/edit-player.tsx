@@ -23,6 +23,8 @@ export default function EditPlayerScreen() {
   const [formData, setFormData] = useState({
     fullName: '',
     birthDate: '',
+    category: '',
+    jerseyNumber: '',
     position: '',
     phoneNumber: '',
   });
@@ -31,11 +33,19 @@ export default function EditPlayerScreen() {
   const [positionTouched, setPositionTouched] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
+  const checkJerseyNumberExists = (jerseyNum: number, category: string): boolean => {
+    return players.some(
+      (p) => p.id !== id && p.jerseyNumber === jerseyNum && p.category === category
+    );
+  };
+
   useEffect(() => {
     if (player) {
       setFormData({
         fullName: player.fullName,
         birthDate: isoToBrDate(player.birthDate),
+        category: player.category || '',
+        jerseyNumber: player.jerseyNumber?.toString() || '',
         position: player.position || '',
         phoneNumber: player.phoneNumber || '',
       });
@@ -55,6 +65,21 @@ export default function EditPlayerScreen() {
       const val = formData.birthDate;
       if (!validateDateBR(val)) {
         newErrors.birthDate = 'Data deve estar no formato dd/mm/aaaa';
+      }
+    }
+
+    if (!formData.category.trim()) {
+      newErrors.category = 'Categoria é obrigatória';
+    }
+
+    if (!formData.jerseyNumber.trim()) {
+      newErrors.jerseyNumber = 'Número da camisa é obrigatório';
+    } else {
+      const jerseyNum = parseInt(formData.jerseyNumber);
+      if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 99) {
+        newErrors.jerseyNumber = 'Número deve ser entre 1 e 99';
+      } else if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
+        newErrors.jerseyNumber = `Número ${jerseyNum} já está em uso na categoria ${formData.category === 'novos' ? '+Novos' : 'Veteranos'}`;
       }
     }
 
@@ -84,6 +109,8 @@ export default function EditPlayerScreen() {
       await updatePlayer(player.id, {
         fullName: formData.fullName.trim(),
         birthDate: birthIso,
+        category: formData.category as 'novos' | 'veteranos',
+        jerseyNumber: parseInt(formData.jerseyNumber),
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
       });
@@ -99,8 +126,11 @@ export default function EditPlayerScreen() {
           router.back();
         },
       });
-    } catch (error) {
-      setDialog({ visible: true, title: 'Erro', message: 'Não foi possível atualizar os dados do jogador', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+    } catch (error: any) {
+      const msg = error?.message === 'CPF_EXISTS'
+        ? 'Já existe um jogador com este CPF'
+        : 'Não foi possível atualizar os dados do jogador';
+      setDialog({ visible: true, title: 'Erro', message: msg, variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setLoading(false);
     }
@@ -264,6 +294,140 @@ export default function EditPlayerScreen() {
                 setErrors(prev => ({ ...prev, birthDate: 'Data de Nascimento é obrigatória' }));
               } else if (!validateDateBR(formData.birthDate)) {
                 setErrors(prev => ({ ...prev, birthDate: 'Data deve estar no formato dd/mm/aaaa' }));
+              }
+            }}
+          />
+
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '500',
+              color: Colors.text,
+              marginBottom: 8,
+            }}>
+              Categoria *
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  setFormData(prev => ({ ...prev, category: 'novos' }));
+                  if (errors.category) {
+                    setErrors(prev => ({ ...prev, category: '' }));
+                  }
+                  if (formData.jerseyNumber) {
+                    const jerseyNum = parseInt(formData.jerseyNumber);
+                    if (jerseyNum >= 1 && jerseyNum <= 99 && checkJerseyNumberExists(jerseyNum, 'novos')) {
+                      setErrors(prev => ({ ...prev, jerseyNumber: `Número ${jerseyNum} já está em uso na categoria +Novos` }));
+                    } else {
+                      setErrors(prev => ({ ...prev, jerseyNumber: '' }));
+                    }
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: formData.category === 'novos' ? Colors.primary : Colors.border,
+                  backgroundColor: formData.category === 'novos' ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: formData.category === 'novos' ? Colors.primary : Colors.text,
+                }}>
+                  +Novos
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setFormData(prev => ({ ...prev, category: 'veteranos' }));
+                  if (errors.category) {
+                    setErrors(prev => ({ ...prev, category: '' }));
+                  }
+                  if (formData.jerseyNumber) {
+                    const jerseyNum = parseInt(formData.jerseyNumber);
+                    if (jerseyNum >= 1 && jerseyNum <= 99 && checkJerseyNumberExists(jerseyNum, 'veteranos')) {
+                      setErrors(prev => ({ ...prev, jerseyNumber: `Número ${jerseyNum} já está em uso na categoria Veteranos` }));
+                    } else {
+                      setErrors(prev => ({ ...prev, jerseyNumber: '' }));
+                    }
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: formData.category === 'veteranos' ? Colors.primary : Colors.border,
+                  backgroundColor: formData.category === 'veteranos' ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: formData.category === 'veteranos' ? Colors.primary : Colors.text,
+                }}>
+                  Veteranos
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {errors.category ? (
+              <Text style={{ fontSize: 12, color: Colors.error, marginTop: 4, marginLeft: 4 }}>
+                {errors.category}
+              </Text>
+            ) : null}
+          </View>
+
+          <Input
+            label="Número da camisa *"
+            value={formData.jerseyNumber}
+            onChangeText={(text) => {
+              const cleaned = text.replace(/[^\d]/g, '');
+              if (cleaned === '' || (parseInt(cleaned) >= 1 && parseInt(cleaned) <= 99)) {
+                setFormData(prev => ({ ...prev, jerseyNumber: cleaned }));
+                
+                // Validação em tempo real
+                if (cleaned) {
+                  const jerseyNum = parseInt(cleaned);
+                  if (jerseyNum >= 1 && jerseyNum <= 99) {
+                    if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
+                      setErrors(prev => ({ 
+                        ...prev, 
+                        jerseyNumber: `Número ${jerseyNum} já está em uso na categoria ${formData.category === 'novos' ? '+Novos' : 'Veteranos'}` 
+                      }));
+                    } else {
+                      setErrors(prev => ({ ...prev, jerseyNumber: '' }));
+                    }
+                  }
+                }
+              }
+            }}
+            placeholder="1 a 99"
+            keyboardType="numeric"
+            maxLength={2}
+            leftIcon="shirt-outline"
+            error={errors.jerseyNumber}
+            success={!errors.jerseyNumber && !!formData.jerseyNumber && parseInt(formData.jerseyNumber) >= 1 && parseInt(formData.jerseyNumber) <= 99}
+            onBlur={() => {
+              if (!formData.jerseyNumber.trim()) {
+                setErrors(prev => ({ ...prev, jerseyNumber: 'Número da camisa é obrigatório' }));
+              } else {
+                const jerseyNum = parseInt(formData.jerseyNumber);
+                if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 99) {
+                  setErrors(prev => ({ ...prev, jerseyNumber: 'Número deve ser entre 1 e 99' }));
+                } else if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
+                  setErrors(prev => ({ 
+                    ...prev, 
+                    jerseyNumber: `Número ${jerseyNum} já está em uso na categoria ${formData.category === 'novos' ? '+Novos' : 'Veteranos'}` 
+                  }));
+                }
               }
             }}
           />

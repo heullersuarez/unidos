@@ -17,20 +17,12 @@ const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral dire
 
 const sortPlayersByPosition = (players: any[]) => {
   return [...players].sort((a, b) => {
-    const aIndex = POSITION_ORDER.indexOf(a.position || '');
-    const bIndex = POSITION_ORDER.indexOf(b.position || '');
-    
-    // Se não tem posição, vai pro final
-    if (aIndex === -1 && bIndex === -1) return 0;
-    if (aIndex === -1) return 1;
-    if (bIndex === -1) return -1;
-    
-    return aIndex - bIndex;
+    return a.fullName.localeCompare(b.fullName);
   });
 };
 
 export default function AddMatchScreen() {
-  const { user, players, addMatch } = useApp();
+  const { user, players, suspensions, addMatch } = useApp();
   const [loading, setLoading] = useState(false);
   
   const [formData, setFormData] = useState({
@@ -111,7 +103,8 @@ export default function AddMatchScreen() {
   };
 
   const allAssigned = new Set([...team1.starters, ...team1.subs, ...team2.starters, ...team2.subs]);
-  const relatedPlayers = players.filter(p => !allAssigned.has(p.id));
+  const suspendedIds = new Set(suspensions.map(s => s.playerId));
+  const relatedPlayers = players.filter(p => !allAssigned.has(p.id) && !suspendedIds.has(p.id));
 
   const removeFromTeams = (playerId: string) => {
     setTeam1(prev => ({
@@ -153,6 +146,10 @@ export default function AddMatchScreen() {
   };
 
   const assignTo = (team: 'team1' | 'team2', role: 'starters' | 'subs', playerId: string) => {
+    if (suspendedIds.has(playerId)) {
+      showFloat('Jogador desligado/afastado não pode ser relacionado.');
+      return;
+    }
     // remove from all first
     removeFromTeams(playerId);
     if (team === 'team1') {

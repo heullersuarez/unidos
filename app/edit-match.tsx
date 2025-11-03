@@ -17,20 +17,13 @@ const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral dire
 
 const sortPlayersByPosition = (players: any[]) => {
   return [...players].sort((a, b) => {
-    const aIndex = POSITION_ORDER.indexOf(a.position || '');
-    const bIndex = POSITION_ORDER.indexOf(b.position || '');
-    
-    if (aIndex === -1 && bIndex === -1) return 0;
-    if (aIndex === -1) return 1;
-    if (bIndex === -1) return -1;
-    
-    return aIndex - bIndex;
+    return a.fullName.localeCompare(b.fullName);
   });
 };
 
 export default function EditMatchScreen() {
   const { id } = useLocalSearchParams();
-  const { matches, players, updateMatch } = useApp();
+  const { matches, players, suspensions, updateMatch } = useApp();
   const [loading, setLoading] = useState(false);
   
   const match = matches.find(m => m.id === id);
@@ -89,7 +82,8 @@ export default function EditMatchScreen() {
   }
 
   const allAssigned = new Set([...lineup.team1Starters, ...lineup.team1Substitutes, ...lineup.team2Starters, ...lineup.team2Substitutes]);
-  const relatedPlayers = players.filter(p => !allAssigned.has(p.id));
+  const suspendedIds = new Set(suspensions.map(s => s.playerId));
+  const relatedPlayers = players.filter(p => !allAssigned.has(p.id) && !suspendedIds.has(p.id));
   const team1Starters = sortPlayersByPosition(players.filter(p => lineup.team1Starters.includes(p.id)));
   const team1Substitutes = sortPlayersByPosition(players.filter(p => lineup.team1Substitutes.includes(p.id)));
   const team2Starters = sortPlayersByPosition(players.filter(p => lineup.team2Starters.includes(p.id)));

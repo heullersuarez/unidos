@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Player, Match, FinancialTransaction, MonthlyPayment, AuthUser } from '@/types';
+import { Player, Match, FinancialTransaction, MonthlyPayment, AuthUser, Suspension } from '@/types';
 
 const STORAGE_KEYS = {
   USER: '@unidos_app:user',
@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
   MATCHES: '@unidos_app:matches',
   FINANCIAL_TRANSACTIONS: '@unidos_app:financial_transactions',
   MONTHLY_PAYMENTS: '@unidos_app:monthly_payments',
+  SUSPENSIONS: '@unidos_app:suspensions',
 };
 
 export const StorageService = {
@@ -101,6 +102,24 @@ export const StorageService = {
       await AsyncStorage.setItem(STORAGE_KEYS.MONTHLY_PAYMENTS, JSON.stringify(payments));
     } catch (error) {
       console.error('Error setting monthly payments:', error);
+    }
+  },
+
+  async getSuspensions(): Promise<Suspension[]> {
+    try {
+      const suspensionsData = await AsyncStorage.getItem(STORAGE_KEYS.SUSPENSIONS);
+      return suspensionsData ? JSON.parse(suspensionsData) : [];
+    } catch (error) {
+      console.error('Error getting suspensions:', error);
+      return [];
+    }
+  },
+
+  async setSuspensions(suspensions: Suspension[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.SUSPENSIONS, JSON.stringify(suspensions));
+    } catch (error) {
+      console.error('Error setting suspensions:', error);
     }
   },
 

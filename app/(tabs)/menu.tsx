@@ -52,6 +52,11 @@ export default function MenuScreen() {
       icon: 'people-outline' as const,
       onPress: () => router.push('/players'),
     },
+    {
+      title: 'Desligamentos',
+      icon: 'exit-outline' as const,
+      onPress: () => router.push('/suspensions'),
+    },
   ] : [];
 
   return (

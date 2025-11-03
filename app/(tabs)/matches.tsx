@@ -79,21 +79,7 @@ export default function MatchesScreen() {
             Súmulas
           </Text>
 
-          {user?.isAdmin && (
-            <TouchableOpacity 
-              onPress={() => router.push('/add-match')}
-              style={{
-                backgroundColor: Colors.primary,
-                borderRadius: 20,
-                width: 40,
-                height: 40,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Ionicons name="add" size={24} color={Colors.background} />
-            </TouchableOpacity>
-          )}
+          {/** header add removed; using floating action button below */}
         </View>
 
         <ScrollView
@@ -111,6 +97,7 @@ export default function MatchesScreen() {
             onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
             onCancel={() => setDialog({ visible: false, title: '' })}
           />
+
           {matches.length > 0 ? (
             <>
               <Card style={{ marginBottom: 16 }}>
@@ -323,7 +310,7 @@ export default function MatchesScreen() {
                 </Text>
                 {user?.isAdmin && (
                   <Button
-                    title="Registrar primeira súmula"
+                    title="Cadastrar súmula"
                     onPress={() => router.push('/add-match')}
                     style={{ marginTop: 16 }}
                   />
@@ -332,6 +319,31 @@ export default function MatchesScreen() {
             </Card>
           )}
         </ScrollView>
+
+        {user?.isAdmin && (
+          <TouchableOpacity
+            onPress={() => router.push('/add-match')}
+            style={{
+              position: 'absolute',
+              right: 20,
+              bottom: 30,
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              backgroundColor: Colors.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#000',
+              shadowOpacity: 0.2,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 6,
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="add" size={28} color={Colors.background} />
+          </TouchableOpacity>
+        )}
       </View>
     </>
   );

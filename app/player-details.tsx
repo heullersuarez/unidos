@@ -225,6 +225,18 @@ export default function PlayerDetailsScreen() {
               value={`${formattedBirthDate} (${age} anos)`}
             />
 
+            <InfoItem
+              icon="people-outline"
+              label="Categoria"
+              value={player.category === 'novos' ? '+Novos' : 'Veteranos'}
+            />
+
+            <InfoItem
+              icon="shirt-outline"
+              label="Número da camisa"
+              value={player.jerseyNumber.toString()}
+            />
+
             {player.phoneNumber && (
               <InfoItem
                 icon="call-outline"

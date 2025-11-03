@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry } from '@/types';
+import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension } from '@/types';
 import { StorageService } from '@/utils/storage';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking } from '@/utils/ranking';
@@ -11,6 +11,7 @@ interface AppContextType {
   matches: Match[];
   financialTransactions: FinancialTransaction[];
   monthlyPayments: MonthlyPayment[];
+  suspensions: Suspension[];
   ranking: RankingEntry[];
   loading: boolean;
   
@@ -28,6 +29,9 @@ interface AppContextType {
   addMonthlyPayment: (payment: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateMonthlyPayment: (id: string, updates: Partial<MonthlyPayment>) => Promise<void>;
   deleteMonthlyPayment: (id: string) => Promise<void>;
+  addSuspension: (suspension: Omit<Suspension, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateSuspension: (id: string, updates: Partial<Suspension>) => Promise<void>;
+  deleteSuspension: (id: string) => Promise<void>;
   refreshData: () => Promise<void>;
   forceReinitializeData: () => Promise<void>;
 }
@@ -52,6 +56,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   const [matches, setMatches] = useState<Match[]>([]);
   const [financialTransactions, setFinancialTransactions] = useState<FinancialTransaction[]>([]);
   const [monthlyPayments, setMonthlyPayments] = useState<MonthlyPayment[]>([]);
+  const [suspensions, setSuspensions] = useState<Suspension[]>([]);
   const [ranking, setRanking] = useState<RankingEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -65,12 +70,14 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         matchesData,
         financialData,
         paymentsData,
+        suspensionsData,
       ] = await Promise.all([
         StorageService.getUser(),
         StorageService.getPlayers(),
         StorageService.getMatches(),
         StorageService.getFinancialTransactions(),
         StorageService.getMonthlyPayments(),
+        StorageService.getSuspensions(),
       ]);
 
       setUser(userData);
@@ -78,6 +85,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       setMatches(matchesData);
       setFinancialTransactions(financialData);
       setMonthlyPayments(paymentsData);
+      setSuspensions(suspensionsData);
 
       const rankingData = calculatePlayerRanking(playersData, matchesData, paymentsData);
       setRanking(rankingData);
@@ -116,6 +124,10 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   };
 
   const addPlayer = async (playerData: Omit<Player, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    // CPF uniqueness guard (includes suspended players since they remain in players base)
+    if (players.some((p) => p.cpf === playerData.cpf)) {
+      throw new Error('CPF_EXISTS');
+    }
     const newPlayer: Player = {
       ...playerData,
       id: `player_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -132,6 +144,16 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   };
 
   const updatePlayer = async (id: string, updates: Partial<Player>): Promise<void> => {
+    // If CPF is being updated, enforce uniqueness excluding current player
+    if (updates.cpf) {
+      const current = players.find((p) => p.id === id);
+      const newCpf = updates.cpf;
+      if (newCpf && current?.cpf !== newCpf) {
+        if (players.some((p) => p.id !== id && p.cpf === newCpf)) {
+          throw new Error('CPF_EXISTS');
+        }
+      }
+    }
     const updatedPlayers = players.map(player =>
       player.id === id
         ? { ...player, ...updates, updatedAt: new Date().toISOString() }
@@ -262,6 +284,36 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setRanking(rankingData);
   };
 
+  const addSuspension = async (suspensionData: Omit<Suspension, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    const newSuspension: Suspension = {
+      ...suspensionData,
+      id: `suspension_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedSuspensions = [...suspensions, newSuspension];
+    setSuspensions(updatedSuspensions);
+    await StorageService.setSuspensions(updatedSuspensions);
+  };
+
+  const updateSuspension = async (id: string, updates: Partial<Suspension>): Promise<void> => {
+    const updatedSuspensions = suspensions.map(suspension =>
+      suspension.id === id
+        ? { ...suspension, ...updates, updatedAt: new Date().toISOString() }
+        : suspension
+    );
+    
+    setSuspensions(updatedSuspensions);
+    await StorageService.setSuspensions(updatedSuspensions);
+  };
+
+  const deleteSuspension = async (id: string): Promise<void> => {
+    const updatedSuspensions = suspensions.filter(suspension => suspension.id !== id);
+    setSuspensions(updatedSuspensions);
+    await StorageService.setSuspensions(updatedSuspensions);
+  };
+
   const handleForceReinitializeData = async (): Promise<void> => {
     try {
       await forceReinitializeDataUtil();
@@ -277,6 +329,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     matches,
     financialTransactions,
     monthlyPayments,
+    suspensions,
     ranking,
     loading,
     login,
@@ -293,6 +346,9 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     addMonthlyPayment,
     updateMonthlyPayment,
     deleteMonthlyPayment,
+    addSuspension,
+    updateSuspension,
+    deleteSuspension,
     refreshData,
     forceReinitializeData: handleForceReinitializeData,
   };

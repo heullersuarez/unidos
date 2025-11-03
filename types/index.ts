@@ -3,6 +3,8 @@ export interface Player {
   cpf: string;
   fullName: string;
   birthDate: string;
+  category: 'novos' | 'veteranos';
+  jerseyNumber: number;
   position?: string;
   phoneNumber?: string;
   profilePhoto?: string;
@@ -65,6 +67,15 @@ export interface MonthlyPayment {
   updatedAt: string;
 }
 
+export interface Suspension {
+  id: string;
+  playerId: string;
+  reason: 'permanente' | 'saida_sem_debitos' | 'saida_com_debitos' | 'machucado';
+  debtAmount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PointsBreakdown {
   presence: number;
   victories: number;
@@ -112,5 +123,6 @@ export interface AppState {
   matches: Match[];
   financialTransactions: FinancialTransaction[];
   monthlyPayments: MonthlyPayment[];
+  suspensions: Suspension[];
   ranking: RankingEntry[];
 }

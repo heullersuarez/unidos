@@ -1,5 +1,6 @@
 import { StorageService } from './storage';
 import { forceReinitializeData } from './initializeData';
+import { migratePlayerData } from './migratePlayerData';
 
 export const DevTools = {
   /**
@@ -19,6 +20,17 @@ export const DevTools = {
   async forceReinitializeData(): Promise<void> {
     try {
       await forceReinitializeData();
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  /**
+   * Migra todos os jogadores existentes adicionando categoria e número de camisa
+   */
+  async migratePlayerData(): Promise<void> {
+    try {
+      await migratePlayerData();
     } catch (error) {
       throw error;
     }
