@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -62,6 +62,17 @@ export default function EditMatchScreen() {
   const errorAnchors = useRef<Record<string, number>>({});
   const setAnchor = (key: string) => (e: any) => {
     errorAnchors.current[key] = e.nativeEvent.layout.y;
+  };
+
+  const scrollToFirstError = (errs: Record<string, string>) => {
+    const order = ['date', 'goalsFor', 'goalsAgainst', 'lineup'];
+    const key = order.find(k => !!errs[k]);
+    if (key) {
+      const y = errorAnchors.current[key];
+      if (typeof y === 'number' && scrollRef.current?.scrollTo) {
+        scrollRef.current.scrollTo({ y: Math.max(0, y - 80), animated: true });
+      }
+    }
   };
 
   if (!match) {
@@ -236,6 +247,7 @@ export default function EditMatchScreen() {
     const currentErrors = validateForm();
     const hasErrors = Object.keys(currentErrors).length > 0;
     if (hasErrors) {
+      scrollToFirstError(currentErrors);
       return;
     }
 
@@ -354,11 +366,10 @@ export default function EditMatchScreen() {
               Placar final *
             </Text>
 
-            <View style={{ flexDirection: 'row', gap: 16 }}>
-              <View style={{ flex: 1 }} onLayout={setAnchor('goalsFor')}>
-                <Input
-                  label="Time 1"
-                  labelStyle={{ fontSize: 12 }}
+            {/* Placar compacto: [GF] x [GA] */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+              <View onLayout={setAnchor('goalsFor')}>
+                <TextInput
                   value={formData.goalsFor}
                   onChangeText={(text) => {
                     const onlyDigits = unmaskDigits(text);
@@ -369,15 +380,28 @@ export default function EditMatchScreen() {
                   }}
                   placeholder="0"
                   keyboardType="numeric"
-                  error={errors.goalsFor}
-                  success={!errors.goalsFor && formData.goalsFor.trim().length > 0}
+                  maxLength={2}
+                  style={{
+                    width: 56,
+                    height: 44,
+                    borderWidth: 1,
+                    borderColor: errors.goalsFor ? Colors.error : Colors.border,
+                    borderRadius: 10,
+                    backgroundColor: Colors.surface,
+                    textAlign: 'center',
+                    fontSize: 20,
+                    fontWeight: '700',
+                    color: Colors.text,
+                    paddingVertical: 6,
+                  }}
+                  placeholderTextColor={Colors.textMuted}
                 />
               </View>
 
-              <View style={{ flex: 1 }} onLayout={setAnchor('goalsAgainst')}>
-                <Input
-                  label="Time 2"
-                  labelStyle={{ fontSize: 12 }}
+              <Text style={{ marginHorizontal: 8, fontSize: 18, fontWeight: '700', color: Colors.textSecondary }}>x</Text>
+
+              <View onLayout={setAnchor('goalsAgainst')}>
+                <TextInput
                   value={formData.goalsAgainst}
                   onChangeText={(text) => {
                     const onlyDigits = unmaskDigits(text);
@@ -388,11 +412,32 @@ export default function EditMatchScreen() {
                   }}
                   placeholder="0"
                   keyboardType="numeric"
-                  error={errors.goalsAgainst}
-                  success={!errors.goalsAgainst && formData.goalsAgainst.trim().length > 0}
+                  maxLength={2}
+                  style={{
+                    width: 56,
+                    height: 44,
+                    borderWidth: 1,
+                    borderColor: errors.goalsAgainst ? Colors.error : Colors.border,
+                    borderRadius: 10,
+                    backgroundColor: Colors.surface,
+                    textAlign: 'center',
+                    fontSize: 20,
+                    fontWeight: '700',
+                    color: Colors.text,
+                    paddingVertical: 6,
+                  }}
+                  placeholderTextColor={Colors.textMuted}
                 />
               </View>
             </View>
+
+            {(errors.goalsFor || errors.goalsAgainst) && (
+              <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 6 }}>
+                <Text style={{ fontSize: 12, color: Colors.error }}>
+                  {errors.goalsFor || errors.goalsAgainst}
+                </Text>
+              </View>
+            )}
           </Card>
 
           {/* Jogadores disponíveis */}
@@ -450,6 +495,7 @@ export default function EditMatchScreen() {
           <Card style={{ marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => setTeam1Open(prev => !prev)}
+              onLayout={setAnchor('lineup')}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>Time 1</Text>

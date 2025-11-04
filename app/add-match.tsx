@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -468,55 +468,89 @@ export default function AddMatchScreen() {
               Placar final *
             </Text>
 
-            <View style={{ flexDirection: 'row', gap: 16 }}>
-              <View style={{ flex: 1 }} onLayout={setAnchor('goalsFor')}>
-                <Input
-                label="Time 1"
-                labelStyle={{ fontSize: 12 }}
-                value={formData.goalsFor}
-                onChangeText={(text) => {
-                  const onlyDigits = unmaskDigits(text);
-                  setFormData(prev => ({ ...prev, goalsFor: onlyDigits }));
-                  if (errors.goalsFor && onlyDigits.trim().length > 0) {
-                    setErrors(prev => ({ ...prev, goalsFor: '' }));
-                  }
-                }}
-                placeholder="0"
-                keyboardType="numeric"
-                error={errors.goalsFor}
-                success={!errors.goalsFor && formData.goalsFor.trim().length > 0}
-                onBlur={() => {
-                  if (!formData.goalsFor.trim()) {
-                    setErrors(prev => ({ ...prev, goalsFor: 'Campo obrigatório' }));
-                  }
-                }}
+            {/* Placar compacto: [GF] x [GA] */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+              <View onLayout={setAnchor('goalsFor')}>
+                <TextInput
+                  value={formData.goalsFor}
+                  onChangeText={(text) => {
+                    const onlyDigits = unmaskDigits(text);
+                    setFormData(prev => ({ ...prev, goalsFor: onlyDigits }));
+                    if (errors.goalsFor && onlyDigits.trim().length > 0) {
+                      setErrors(prev => ({ ...prev, goalsFor: '' }));
+                    }
+                  }}
+                  placeholder="0"
+                  keyboardType="numeric"
+                  maxLength={2}
+                  onBlur={() => {
+                    if (!formData.goalsFor.trim()) {
+                      setErrors(prev => ({ ...prev, goalsFor: 'Campo obrigatório' }));
+                    }
+                  }}
+                  style={{
+                    width: 56,
+                    height: 44,
+                    borderWidth: 1,
+                    borderColor: errors.goalsFor ? Colors.error : Colors.border,
+                    borderRadius: 10,
+                    backgroundColor: Colors.surface,
+                    textAlign: 'center',
+                    fontSize: 20,
+                    fontWeight: '700',
+                    color: Colors.text,
+                    paddingVertical: 6,
+                  }}
+                  placeholderTextColor={Colors.textMuted}
                 />
               </View>
 
-              <View style={{ flex: 1 }} onLayout={setAnchor('goalsAgainst')}>
-                <Input
-                label="Time 2"
-                labelStyle={{ fontSize: 12 }}
-                value={formData.goalsAgainst}
-                onChangeText={(text) => {
-                  const onlyDigits = unmaskDigits(text);
-                  setFormData(prev => ({ ...prev, goalsAgainst: onlyDigits }));
-                  if (errors.goalsAgainst && onlyDigits.trim().length > 0) {
-                    setErrors(prev => ({ ...prev, goalsAgainst: '' }));
-                  }
-                }}
-                placeholder="0"
-                keyboardType="numeric"
-                error={errors.goalsAgainst}
-                success={!errors.goalsAgainst && formData.goalsAgainst.trim().length > 0}
-                onBlur={() => {
-                  if (!formData.goalsAgainst.trim()) {
-                    setErrors(prev => ({ ...prev, goalsAgainst: 'Campo obrigatório' }));
-                  }
-                }}
+              <Text style={{ marginHorizontal: 8, fontSize: 18, fontWeight: '700', color: Colors.textSecondary }}>x</Text>
+
+              <View onLayout={setAnchor('goalsAgainst')}>
+                <TextInput
+                  value={formData.goalsAgainst}
+                  onChangeText={(text) => {
+                    const onlyDigits = unmaskDigits(text);
+                    setFormData(prev => ({ ...prev, goalsAgainst: onlyDigits }));
+                    if (errors.goalsAgainst && onlyDigits.trim().length > 0) {
+                      setErrors(prev => ({ ...prev, goalsAgainst: '' }));
+                    }
+                  }}
+                  placeholder="0"
+                  keyboardType="numeric"
+                  maxLength={2}
+                  onBlur={() => {
+                    if (!formData.goalsAgainst.trim()) {
+                      setErrors(prev => ({ ...prev, goalsAgainst: 'Campo obrigatório' }));
+                    }
+                  }}
+                  style={{
+                    width: 56,
+                    height: 44,
+                    borderWidth: 1,
+                    borderColor: errors.goalsAgainst ? Colors.error : Colors.border,
+                    borderRadius: 10,
+                    backgroundColor: Colors.surface,
+                    textAlign: 'center',
+                    fontSize: 20,
+                    fontWeight: '700',
+                    color: Colors.text,
+                    paddingVertical: 6,
+                  }}
+                  placeholderTextColor={Colors.textMuted}
                 />
               </View>
             </View>
+
+            {/* Mensagens de erro dos campos do placar */}
+            {(errors.goalsFor || errors.goalsAgainst) && (
+              <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 6 }}>
+                <Text style={{ fontSize: 12, color: Colors.error }}>
+                  {errors.goalsFor || errors.goalsAgainst}
+                </Text>
+              </View>
+            )}
           </Card>
 
           {/* Seleção global (Relacionados) antes do Time 1 */}
@@ -575,6 +609,7 @@ export default function AddMatchScreen() {
           <Card style={{ marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => setTeam1Open(prev => !prev)}
+              onLayout={setAnchor('team1')}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
               <View>
@@ -642,6 +677,7 @@ export default function AddMatchScreen() {
           <Card style={{ marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => setTeam2Open(prev => !prev)}
+              onLayout={setAnchor('team2')}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
               <View>
