@@ -1,5 +1,5 @@
 import React, { useState, useRef, useMemo } from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ScrollView } from 'react-native';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
@@ -191,7 +191,7 @@ export default function RecoverPasswordScreen() {
   };
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: Colors.background }}>
+    <View style={{ flex: 1, backgroundColor: Colors.background }}>
       <Dialog
         visible={dialog.visible}
         title={dialog.title}
@@ -203,6 +203,15 @@ export default function RecoverPasswordScreen() {
         onConfirm={dialog.onConfirm}
         onCancel={() => setDialog({ visible: false, title: '' })}
       />
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          padding: 24,
+        }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
       {step === 'phone' && (
         <>
           <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 8, color: Colors.text }}>Recuperar senha</Text>
@@ -292,7 +301,7 @@ export default function RecoverPasswordScreen() {
             leftIcon="lock-closed-outline"
             rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
             onRightIconPress={() => setShowPassword(!showPassword)}
-            success={pwValid}
+            success={newPassword.length > 0 && pwValid}
           />
 
           {/* Strength meter */}
@@ -326,7 +335,7 @@ export default function RecoverPasswordScreen() {
           <Button title="Salvar nova senha" onPress={handleSetNewPassword} disabled={!canSubmit} style={{ marginTop: 16 }} />
         </>
       )}
-      
+      </ScrollView>
     </View>
   );
 }

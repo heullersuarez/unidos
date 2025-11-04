@@ -30,7 +30,8 @@ export default function Input({
   const [touched, setTouched] = useState(false);
   const valueStr = String((props as any).value ?? '');
   const hasValue = valueStr.trim().length > 0;
-  const showInvalid = touched && !isFocused && hasValue && !success && !error;
+  // Não mostrar como inválido se success está definido (mesmo que seja false)
+  const showInvalid = touched && !isFocused && hasValue && success === undefined && !error;
 
   const handleBlur = (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
     setIsFocused(false);

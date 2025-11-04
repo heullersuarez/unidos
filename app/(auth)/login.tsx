@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Colors from '@/constants/Colors';
@@ -67,10 +67,7 @@ export default function LoginScreen() {
   return (
     <>
       <StatusBar style="light" />
-      <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: Colors.background }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <View style={{ flex: 1, backgroundColor: Colors.background }}>
         {/* Keep Dialog outside ScrollView to avoid layout shifts when it opens */}
         <Dialog
           visible={dialog.visible}
@@ -90,6 +87,7 @@ export default function LoginScreen() {
             paddingHorizontal: 24,
           }}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <View style={{ marginBottom: 48 }}>
             <Text style={{
@@ -163,7 +161,7 @@ export default function LoginScreen() {
             Entre em contato com o administrador para criar sua conta.
           </Text>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </>
   );
 }

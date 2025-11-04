@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import Colors from '@/constants/Colors';
@@ -79,13 +79,11 @@ export default function ChangePasswordScreen() {
   return (
     <>
       <StatusBar style="light" />
-      <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: Colors.background }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <View style={{ flex: 1, backgroundColor: Colors.background }}>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 }}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <Dialog
             visible={dialog.visible}
@@ -117,6 +115,7 @@ export default function ChangePasswordScreen() {
             leftIcon="lock-closed-outline"
             rightIcon={showPw ? 'eye-off-outline' : 'eye-outline'}
             onRightIconPress={() => setShowPw(!showPw)}
+            success={newPassword.length > 0 && pwValid}
           />
 
           {/* Strength meter */}
@@ -149,7 +148,7 @@ export default function ChangePasswordScreen() {
 
           <Button title="Salvar nova senha" onPress={handleSubmit} loading={loading} disabled={!canSubmit} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </>
   );
 }
