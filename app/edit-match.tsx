@@ -55,6 +55,7 @@ export default function EditMatchScreen() {
   const [relatedOpen, setRelatedOpen] = useState(true);
   const [team1Open, setTeam1Open] = useState(true);
   const [team2Open, setTeam2Open] = useState(true);
+  const [observationsOpen, setObservationsOpen] = useState(true);
   const [faltasOpen, setFaltasOpen] = useState(true);
 
   const scrollRef = useRef<ScrollView>(null);
@@ -586,31 +587,39 @@ export default function EditMatchScreen() {
             )}
           </Card>
 
-          {/* Observações */}
-          <View style={{ marginBottom: 16 }}>
-            <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.text, marginBottom: 6 }}>Observações</Text>
-            <View style={{ position: 'relative' }}>
-              <Input
-                multiline
-                label={undefined}
-                value={formData.observations || ''}
-                onChangeText={text => {
-                  if (text.length <= 500) {
-                    setFormData(prev => ({ ...prev, observations: text }));
-                  }
-                }}
-                placeholder="Digite observações do jogo (opcional)"
-                style={{ height: 140, maxHeight: 140, paddingTop: 10, paddingBottom: 40 }}
-                maxLength={500}
-                numberOfLines={6}
-                scrollEnabled
-                textAlignVertical="top"
-              />
-              <Text style={{ position: 'absolute', right: 8, bottom: -2, fontSize: 12, color: Colors.textSecondary }}>
-                {(formData.observations?.length || 0)}/500
-              </Text>
-            </View>
-          </View>
+          {/* Observações (Accordion) */}
+          <Card style={{ marginBottom: 16 }}>
+            <TouchableOpacity
+              onPress={() => setObservationsOpen(prev => !prev)}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.text }}>Observações</Text>
+              <Ionicons name={observationsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            {observationsOpen && (
+              <View style={{ position: 'relative' }}>
+                <Input
+                  multiline
+                  label={undefined}
+                  value={formData.observations || ''}
+                  onChangeText={text => {
+                    if (text.length <= 500) {
+                      setFormData(prev => ({ ...prev, observations: text }));
+                    }
+                  }}
+                  placeholder="Relate observações do jogo (opcional)"
+                  style={{ height: 140, maxHeight: 140, paddingTop: 10, paddingBottom: 40 }}
+                  maxLength={500}
+                  numberOfLines={6}
+                  scrollEnabled
+                  textAlignVertical="top"
+                />
+                <Text style={{ position: 'absolute', right: 8, bottom: -2, fontSize: 12, color: Colors.textSecondary }}>
+                  {(formData.observations?.length || 0)}/500
+                </Text>
+              </View>
+            )}
+          </Card>
 
           {/* Faltas - Jogadores que faltaram */}
           <Card style={{ marginBottom: 16 }}>
