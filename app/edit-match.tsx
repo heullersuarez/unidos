@@ -463,10 +463,10 @@ export default function EditMatchScreen() {
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <TouchableOpacity onPress={() => togglePlayerCard(player.id, 'yellowCards')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-                        <Ionicons name="square" size={18} color={Colors.warning} style={{ opacity: hasYellow ? 1 : 0.3 }} />
+                        <Ionicons name="square" size={22} color={Colors.warning} style={{ opacity: hasYellow ? 1 : 0.3 }} />
                       </TouchableOpacity>
                       <TouchableOpacity onPress={() => togglePlayerCard(player.id, 'redCards')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-                        <Ionicons name="square" size={18} color={Colors.error} style={{ opacity: hasRed ? 1 : 0.3 }} />
+                        <Ionicons name="square" size={22} color={Colors.error} style={{ opacity: hasRed ? 1 : 0.3 }} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => updateGoalScorer(player.id, goals > 0 ? 0 : 1)}

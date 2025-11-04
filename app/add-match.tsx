@@ -31,6 +31,7 @@ export default function AddMatchScreen() {
     result: 'win' as 'win' | 'draw' | 'loss',
     goalsFor: '',
     goalsAgainst: '',
+    observations: '',
   });
 
   const [lineup, setLineup] = useState({
@@ -38,6 +39,7 @@ export default function AddMatchScreen() {
     substitutes: [] as string[],
     goalScorers: [] as { playerId: string; goals: number }[],
     yellowCards: [] as string[],
+    yellowCards2: [] as string[],
     redCards: [] as string[],
   });
 
@@ -228,6 +230,7 @@ export default function AddMatchScreen() {
           substitutes: team1.subs,
           goalScorers: lineup.goalScorers,
           yellowCards: lineup.yellowCards,
+          yellowCards2: lineup.yellowCards2,
           redCards: lineup.redCards,
           team1Starters: team1.starters,
           team1Substitutes: team1.subs,
@@ -275,23 +278,51 @@ export default function AddMatchScreen() {
     });
   };
 
-  const togglePlayerCard = (playerId: string, cardType: 'yellowCards' | 'redCards') => {
+  const togglePlayerCard = (playerId: string, cardType: 'yellowCards' | 'yellowCards2' | 'redCards') => {
     setLineup(prev => {
       const currentList = prev[cardType];
-      const otherType = cardType === 'yellowCards' ? 'redCards' : 'yellowCards';
-      const otherList = prev[otherType];
-
-      if (currentList.includes(playerId)) {
-        return {
-          ...prev,
-          [cardType]: currentList.filter(id => id !== playerId),
-        };
+      
+      if (cardType === 'redCards') {
+        // Red card logic: can coexist with first yellow card only
+        if (currentList.includes(playerId)) {
+          return {
+            ...prev,
+            [cardType]: currentList.filter(id => id !== playerId),
+          };
+        } else {
+          return {
+            ...prev,
+            [cardType]: [...currentList, playerId],
+            yellowCards2: prev.yellowCards2.filter(id => id !== playerId),
+          };
+        }
+      } else if (cardType === 'yellowCards2') {
+        // Second yellow card logic: cannot coexist with red card
+        if (currentList.includes(playerId)) {
+          return {
+            ...prev,
+            [cardType]: currentList.filter(id => id !== playerId),
+          };
+        } else {
+          return {
+            ...prev,
+            [cardType]: [...currentList, playerId],
+            redCards: prev.redCards.filter(id => id !== playerId),
+          };
+        }
       } else {
-        return {
-          ...prev,
-          [cardType]: [...currentList, playerId],
-          [otherType]: otherList.filter(id => id !== playerId),
-        };
+        // First yellow card logic: can coexist with red card
+        if (currentList.includes(playerId)) {
+          return {
+            ...prev,
+            [cardType]: currentList.filter(id => id !== playerId),
+          };
+        } else {
+          return {
+            ...prev,
+            [cardType]: [...currentList, playerId],
+          };
+        }
       }
     });
   };
@@ -585,6 +616,7 @@ export default function AddMatchScreen() {
               sortPlayersByPosition(players.filter(p => [...team1.starters, ...team1.subs].includes(p.id))).map(p => {
                 const id = p.id;
                 const hasYellow = lineup.yellowCards.includes(id);
+                const hasYellow2 = lineup.yellowCards2.includes(id);
                 const hasRed = lineup.redCards.includes(id);
                 const goals = lineup.goalScorers.find(gs => gs.playerId === id)?.goals ?? 0;
                 return (
@@ -594,11 +626,14 @@ export default function AddMatchScreen() {
                       <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'yellowCards')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-                        <Ionicons name="square" size={18} color={Colors.warning} style={{ opacity: hasYellow ? 1 : 0.3 }} />
+                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'yellowCards')} style={{ paddingHorizontal: 6, paddingVertical: 4 }}>
+                        <View style={{ width: 16, height: 20, backgroundColor: hasYellow ? Colors.warning : 'transparent', borderRadius: 3, borderWidth: 1, borderColor: hasYellow ? Colors.warning : Colors.border, opacity: hasYellow ? 1 : 0.5 }} />
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'redCards')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-                        <Ionicons name="square" size={18} color={Colors.error} style={{ opacity: hasRed ? 1 : 0.3 }} />
+                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'yellowCards2')} style={{ paddingHorizontal: 6, paddingVertical: 4 }}>
+                        <View style={{ width: 16, height: 20, backgroundColor: hasYellow2 ? Colors.warning : 'transparent', borderRadius: 3, borderWidth: 1, borderColor: hasYellow2 ? Colors.warning : Colors.border, opacity: hasYellow2 ? 1 : 0.5 }} />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'redCards')} style={{ paddingHorizontal: 6, paddingVertical: 4 }}>
+                        <View style={{ width: 16, height: 20, backgroundColor: hasRed ? Colors.error : 'transparent', borderRadius: 3, borderWidth: 1, borderColor: hasRed ? Colors.error : Colors.border, opacity: hasRed ? 1 : 0.5 }} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => updateGoalScorer(id, goals > 0 ? 0 : 1)}
@@ -607,7 +642,7 @@ export default function AddMatchScreen() {
                         style={{ paddingHorizontal: 8, paddingVertical: 4 }}
                       >
                         <View style={{ position: 'relative' }}>
-                          <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
+                          <Ionicons name="football" size={20} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
                           {goals > 0 && (
                             <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.success, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                               <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{goals}</Text>
@@ -642,6 +677,7 @@ export default function AddMatchScreen() {
               sortPlayersByPosition(players.filter(p => [...team2.starters, ...team2.subs].includes(p.id))).map(p => {
                 const id = p.id;
                 const hasYellow = lineup.yellowCards.includes(id);
+                const hasYellow2 = lineup.yellowCards2.includes(id);
                 const hasRed = lineup.redCards.includes(id);
                 const goals = lineup.goalScorers.find(gs => gs.playerId === id)?.goals ?? 0;
                 return (
@@ -651,11 +687,14 @@ export default function AddMatchScreen() {
                       <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'yellowCards')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-                        <Ionicons name="square" size={18} color={Colors.warning} style={{ opacity: hasYellow ? 1 : 0.3 }} />
+                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'yellowCards')} style={{ paddingHorizontal: 6, paddingVertical: 4 }}>
+                        <View style={{ width: 16, height: 20, backgroundColor: hasYellow ? Colors.warning : 'transparent', borderRadius: 3, borderWidth: 1, borderColor: hasYellow ? Colors.warning : Colors.border, opacity: hasYellow ? 1 : 0.5 }} />
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'redCards')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-                        <Ionicons name="square" size={18} color={Colors.error} style={{ opacity: hasRed ? 1 : 0.3 }} />
+                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'yellowCards2')} style={{ paddingHorizontal: 6, paddingVertical: 4 }}>
+                        <View style={{ width: 16, height: 20, backgroundColor: hasYellow2 ? Colors.warning : 'transparent', borderRadius: 3, borderWidth: 1, borderColor: hasYellow2 ? Colors.warning : Colors.border, opacity: hasYellow2 ? 1 : 0.5 }} />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => togglePlayerCard(id, 'redCards')} style={{ paddingHorizontal: 6, paddingVertical: 4 }}>
+                        <View style={{ width: 16, height: 20, backgroundColor: hasRed ? Colors.error : 'transparent', borderRadius: 3, borderWidth: 1, borderColor: hasRed ? Colors.error : Colors.border, opacity: hasRed ? 1 : 0.5 }} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => updateGoalScorer(id, goals > 0 ? 0 : 1)}
@@ -664,7 +703,7 @@ export default function AddMatchScreen() {
                         style={{ paddingHorizontal: 8, paddingVertical: 4 }}
                       >
                         <View style={{ position: 'relative' }}>
-                          <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
+                          <Ionicons name="football" size={20} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
                           {goals > 0 && (
                             <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.success, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                               <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{goals}</Text>
@@ -681,6 +720,32 @@ export default function AddMatchScreen() {
               })
             )}
           </Card>
+
+          {/* Observações */}
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.text, marginBottom: 6 }}>Observações</Text>
+            <View style={{ position: 'relative' }}>
+              <Input
+                multiline
+                label={undefined}
+                value={formData.observations || ''}
+                onChangeText={text => {
+                  if (text.length <= 500) {
+                    setFormData(prev => ({ ...prev, observations: text }));
+                  }
+                }}
+                placeholder="Relate observações do jogo (opcional)"
+                style={{ height: 140, maxHeight: 140, paddingTop: 10, paddingBottom: 40 }}
+                maxLength={500}
+                numberOfLines={6}
+                scrollEnabled
+                textAlignVertical="top"
+              />
+              <Text style={{ position: 'absolute', right: 8, bottom: -2, fontSize: 12, color: Colors.textSecondary }}>
+                {(formData.observations?.length || 0)}/500
+              </Text>
+            </View>
+          </View>
 
           {/* Faltas - Jogadores que faltaram */}
           <Card style={{ marginBottom: 16 }}>
