@@ -7,10 +7,12 @@ import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
+import { DevTools } from '@/utils/devTools';
 
 export default function MenuScreen() {
   const { user, logout, players } = useApp();
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+  const [loading, setLoading] = useState(false);
   
   const player = players.find(p => p.id === user?.id);
 
@@ -24,6 +26,45 @@ export default function MenuScreen() {
         setDialog({ visible: false, title: '' });
         await logout();
         router.replace('/(auth)/login');
+      },
+    });
+  };
+
+  const handleResetData = () => {
+    setDialog({
+      visible: true,
+      title: 'Resetar dados',
+      message: 'Isso irá apagar todos os dados e recriar súmulas de exemplo atualizadas. Tem certeza?',
+      variant: 'warning',
+      onConfirm: async () => {
+        setLoading(true);
+        setDialog({ visible: false, title: '' });
+        try {
+          await DevTools.resetAllData();
+          setDialog({
+            visible: true,
+            title: 'Sucesso',
+            message: 'Dados resetados com sucesso! Faça login novamente.',
+            variant: 'success',
+            single: true,
+            onConfirm: async () => {
+              setDialog({ visible: false, title: '' });
+              await logout();
+              router.replace('/(auth)/login');
+            },
+          });
+        } catch (error) {
+          setDialog({
+            visible: true,
+            title: 'Erro',
+            message: 'Não foi possível resetar os dados.',
+            variant: 'destructive',
+            single: true,
+            onConfirm: () => setDialog({ visible: false, title: '' }),
+          });
+        } finally {
+          setLoading(false);
+        }
       },
     });
   };
@@ -56,6 +97,11 @@ export default function MenuScreen() {
       title: 'Desligamentos',
       icon: 'exit-outline' as const,
       onPress: () => router.push('/suspensions'),
+    },
+    {
+      title: 'Resetar dados (Dev)',
+      icon: 'refresh-outline' as const,
+      onPress: handleResetData,
     },
   ] : [];
 

@@ -23,6 +23,7 @@ export interface Match {
   goalsFor: number;
   goalsAgainst: number;
   lineup: MatchLineup;
+  observations?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,7 +33,6 @@ export interface MatchLineup {
   substitutes: string[];
   goalScorers: PlayerGoal[];
   yellowCards: string[];
-  yellowCards2?: string[];
   redCards: string[];
   team1Starters?: string[];
   team1Substitutes?: string[];
