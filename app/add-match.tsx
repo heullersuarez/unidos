@@ -23,6 +23,8 @@ const sortPlayersByPosition = (players: any[]) => {
 };
 
 export default function AddMatchScreen() {
+  // Categoria da súmula
+  const [category, setCategory] = useState<'' | 'novos' | 'veteranos'>('');
   // Craque do jogo
   const [ManOfTheMatchId, setManOfTheMatchId] = useState<string | null>(null);
   const [ManOfTheMatchDialog, setManOfTheMatchDialog] = useState<{ visible: boolean; playerId?: string; playerName?: string }>({ visible: false });
@@ -143,7 +145,11 @@ export default function AddMatchScreen() {
 
   const allAssigned = new Set([...team1.starters, ...team1.subs, ...team2.starters, ...team2.subs]);
   const suspendedIds = new Set(suspensions.map(s => s.playerId));
-  const relatedPlayers = players.filter(p => !allAssigned.has(p.id) && !suspendedIds.has(p.id));
+  const relatedPlayers = players.filter(p =>
+    (!!category ? p.category === category : true) &&
+    !allAssigned.has(p.id) &&
+    !suspendedIds.has(p.id)
+  );
 
   const removeFromTeams = (playerId: string) => {
     setTeam1(prev => ({
@@ -202,6 +208,16 @@ export default function AddMatchScreen() {
       showFloat('Jogador desligado/afastado não pode ser relacionado.');
       return;
     }
+    if (!category) {
+      showFloat('Selecione a categoria antes de relacionar jogadores.');
+      return;
+    }
+    // Impede relacionar jogador de outra categoria
+    const player = players.find(p => p.id === playerId);
+    if (player && player.category !== category) {
+      showFloat('Este jogador não pertence à categoria selecionada.');
+      return;
+    }
     // remove from all first
     removeFromTeams(playerId);
     if (team === 'team1') {
@@ -248,6 +264,10 @@ export default function AddMatchScreen() {
   };
 
   const handleSubmit = async () => {
+    if (!category) {
+      showFloat('Selecione a categoria da súmula.');
+      return;
+    }
     // First validate red errors and scroll
     const currentErrors = validateForm();
     const hasErrors = Object.keys(currentErrors).length > 0;
@@ -292,6 +312,7 @@ export default function AddMatchScreen() {
         result: formData.result,
         goalsFor: Number(formData.goalsFor),
         goalsAgainst: Number(formData.goalsAgainst),
+        category: category,
         manOfTheMatchId: ManOfTheMatchId as string,
         lineup: {
           starters: team1.starters,
@@ -527,6 +548,105 @@ export default function AddMatchScreen() {
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Categoria da súmula */}
+          <Card style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 18,
+              fontWeight: 'bold',
+              color: Colors.text,
+              marginBottom: 12,
+            }}>
+              Categoria
+            </Text>
+            <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>
+              Selecione a categoria antes de preencher os demais campos
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  // Ao trocar a categoria, limpa seleções e craque
+                  setCategory('novos');
+                  setManOfTheMatchId(null);
+                  setTeam1({ starters: [], subs: [] });
+                  setTeam2({ starters: [], subs: [] });
+                  setLineup({
+                    starters: [],
+                    substitutes: [],
+                    goalScorers: [],
+                    yellowCards: [],
+                    secondYellowCards: [],
+                    ownGoals: [],
+                    redCards: [],
+                  });
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: category === 'novos' ? Colors.primary : Colors.border,
+                  backgroundColor: category === 'novos' ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: category === 'novos' ? Colors.primary : Colors.text,
+                }}>
+                  +Novos
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setCategory('veteranos');
+                  setManOfTheMatchId(null);
+                  setTeam1({ starters: [], subs: [] });
+                  setTeam2({ starters: [], subs: [] });
+                  setLineup({
+                    starters: [],
+                    substitutes: [],
+                    goalScorers: [],
+                    yellowCards: [],
+                    secondYellowCards: [],
+                    ownGoals: [],
+                    redCards: [],
+                  });
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: category === 'veteranos' ? Colors.primary : Colors.border,
+                  backgroundColor: category === 'veteranos' ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: category === 'veteranos' ? Colors.primary : Colors.text,
+                }}>
+                  Veteranos
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </Card>
+
+          {!category && (
+            <Card style={{ marginBottom: 16 }}>
+              <Text style={{ fontSize: 14, color: Colors.textSecondary }}>
+                Escolha a categoria para continuar o preenchimento da súmula.
+              </Text>
+            </Card>
+          )}
+
+          {category && (
+          <>
           <Dialog
             visible={dialog.visible}
             title={dialog.title}
@@ -1046,6 +1166,8 @@ export default function AddMatchScreen() {
             loading={loading}
             style={{ marginTop: 16 }}
           />
+          </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </>

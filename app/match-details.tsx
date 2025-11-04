@@ -63,7 +63,7 @@ export default function MatchDetailsScreen() {
 
   const assignedPlayerIds = new Set([...team1All, ...team2All]);
   const missingPlayers = sortPlayersByPosition(
-    players.filter(p => !assignedPlayerIds.has(p.id))
+    players.filter(p => (match.category ? p.category === match.category : true) && !assignedPlayerIds.has(p.id))
   );
 
   return (
@@ -100,6 +100,20 @@ export default function MatchDetailsScreen() {
             }}>
               {format(parseISO(match.date), 'dd/MM/yyyy')}
             </Text>
+
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              paddingVertical: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: Colors.border,
+            }}>
+              <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Categoria</Text>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: Colors.text }}>
+                {match.category === 'novos' ? '+Novos' : match.category === 'veteranos' ? 'Veteranos' : '—'}
+              </Text>
+            </View>
 
             <View style={{
               flexDirection: 'row',
@@ -347,9 +361,7 @@ export default function MatchDetailsScreen() {
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.warning }}>Faltas</Text>
               <Ionicons name={faltasOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
-            <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12 }}>
-              {missingPlayers.length} jogadores
-            </Text>
+            {/* Contagem de faltas removida conforme solicitado */}
 
             {faltasOpen && (
               missingPlayers.length === 0 ? (

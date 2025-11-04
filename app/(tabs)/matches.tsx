@@ -36,12 +36,7 @@ export default function MatchesScreen() {
     });
   };
 
-  const calculateMissingPlayers = (match: any) => {
-    const team1Assigned = new Set([...(match.lineup.team1Starters || match.lineup.starters || []), ...(match.lineup.team1Substitutes || match.lineup.substitutes || [])]);
-    const team2Assigned = new Set([...(match.lineup.team2Starters || []), ...(match.lineup.team2Substitutes || [])]);
-    const allAssigned = new Set([...team1Assigned, ...team2Assigned]);
-    return players.filter(p => !allAssigned.has(p.id)).length;
-  };
+  // Removed faltas (missing players) metric from the list as requested
 
   const handleViewMatch = (matchId: string) => {
     router.push({
@@ -166,7 +161,8 @@ export default function MatchesScreen() {
                             color: Colors.text,
                             marginBottom: 4,
                           }}>
-                            {format(parseISO(match.date), 'dd/MM/yyyy')}
+                            {(match.category === 'novos' ? '+Novos' : match.category === 'veteranos' ? 'Veteranos' : '—')}
+                            {` - ${format(parseISO(match.date), 'dd/MM/yyyy')}`}
                           </Text>
                         </View>
 
@@ -203,21 +199,6 @@ export default function MatchesScreen() {
                                 color: Colors.text,
                               }}>
                                 {(match.lineup.team1Starters?.length || match.lineup.starters?.length || 0) + (match.lineup.team1Substitutes?.length || match.lineup.substitutes?.length || 0) + (match.lineup.team2Starters?.length || 0) + (match.lineup.team2Substitutes?.length || 0)}
-                              </Text>
-                            </View>
-                            <View style={{ flex: 1, marginLeft: 8 }}>
-                              <Text style={{
-                                fontSize: 11,
-                                color: Colors.textSecondary,
-                              }}>
-                                Faltas
-                              </Text>
-                              <Text style={{
-                                fontSize: 14,
-                                fontWeight: 'bold',
-                                color: Colors.text,
-                              }}>
-                                {calculateMissingPlayers(match)}
                               </Text>
                             </View>
                           </View>

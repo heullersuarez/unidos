@@ -182,6 +182,10 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     if (!matchData.manOfTheMatchId || !players.some(p => p.id === matchData.manOfTheMatchId)) {
       throw new Error('MAN_OF_THE_MATCH_REQUIRED');
     }
+    // Categoria obrigatória nas novas súmulas
+    if (!matchData.category) {
+      throw new Error('CATEGORY_REQUIRED');
+    }
     const newMatch: Match = {
       ...matchData,
       id: `match_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,

@@ -132,7 +132,10 @@ export default function EditMatchScreen() {
 
   const allAssigned = new Set([...lineup.team1Starters, ...lineup.team1Substitutes, ...lineup.team2Starters, ...lineup.team2Substitutes]);
   const suspendedIds = new Set(suspensions.map(s => s.playerId));
-  const relatedPlayers = players.filter(p => !allAssigned.has(p.id) && !suspendedIds.has(p.id));
+  const relatedPlayers = players.filter(p => {
+    const categoryOk = match?.category ? p.category === match.category : true;
+    return categoryOk && !allAssigned.has(p.id) && !suspendedIds.has(p.id);
+  });
   const team1Players = sortPlayersByPosition(players.filter(p => lineup.team1Starters.includes(p.id) || lineup.team1Substitutes.includes(p.id)));
   const team2Players = sortPlayersByPosition(players.filter(p => lineup.team2Starters.includes(p.id) || lineup.team2Substitutes.includes(p.id)));
 
@@ -209,6 +212,13 @@ export default function EditMatchScreen() {
   };
 
   const assignTo = (team: 'team1' | 'team2', role: 'starters' | 'substitutes', playerId: string) => {
+    // Impede relacionar jogador de outra categoria
+    if (match?.category) {
+      const player = players.find(p => p.id === playerId);
+      if (player && player.category !== match.category) {
+        return; // silently ignore to manter consistência
+      }
+    }
     removeFromLineup(playerId);
     const fieldName = `${team}${role === 'starters' ? 'Starters' : 'Substitutes'}` as keyof typeof lineup;
     setLineup(prev => ({
@@ -502,6 +512,19 @@ export default function EditMatchScreen() {
           />
 
           <Card style={{ marginBottom: 16 }}>
+            {/* Categoria da súmula (somente leitura) */}
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 6,
+              marginBottom: 8,
+            }}>
+              <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Categoria</Text>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: Colors.text }}>
+                {match?.category === 'novos' ? '+Novos' : match?.category === 'veteranos' ? 'Veteranos' : '—'}
+              </Text>
+            </View>
             <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 16 }}>
               Informações do jogo
             </Text>

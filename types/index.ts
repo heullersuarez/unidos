@@ -22,6 +22,11 @@ export interface Match {
   result: 'win' | 'draw' | 'loss';
   goalsFor: number;
   goalsAgainst: number;
+  /**
+   * Categoria da súmula: define quais jogadores podem ser relacionados
+   * Required for new matches; may be undefined in legacy data
+   */
+  category?: 'novos' | 'veteranos';
   lineup: MatchLineup;
   observations?: string;
   /**
