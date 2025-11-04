@@ -16,7 +16,7 @@ export const calculatePlayerRanking = (
     let draws = 0;
     let losses = 0;
     let goals = 0;
-    let yellowCards = 0;
+  let yellowCards = 0;
     let redCards = 0;
 
     let presencePoints = 0;
@@ -24,11 +24,22 @@ export const calculatePlayerRanking = (
     let drawPoints = 0;
     let goalsPoints = 0;
     let yellowCardsPoints = 0;
-    let redCardsPoints = 0;
+  let redCardsPoints = 0;
+    let manOfTheMatchPoints = 0;
 
     matches.forEach(match => {
-      const isInLineup = match.lineup.starters.includes(player.id) || 
-                        match.lineup.substitutes.includes(player.id);
+      // Consider both legacy fields (starters/substitutes) and new team1/team2 fields
+      const starters = match.lineup.starters || [];
+      const substitutes = match.lineup.substitutes || [];
+      const team1Starters = (match.lineup as any).team1Starters || starters;
+      const team1Substitutes = (match.lineup as any).team1Substitutes || substitutes;
+      const team2Starters = (match.lineup as any).team2Starters || [];
+      const team2Substitutes = (match.lineup as any).team2Substitutes || [];
+
+      const isInLineup = team1Starters.includes(player.id)
+        || team1Substitutes.includes(player.id)
+        || team2Starters.includes(player.id)
+        || team2Substitutes.includes(player.id);
 
       if (isInLineup) {
         matchesPlayed++;
@@ -61,6 +72,13 @@ export const calculatePlayerRanking = (
           points += playerGoals.goals;
         }
 
+        // Gols contra: -1 ponto por gol contra
+  const playerOwnGoals = (match.lineup.ownGoals || []).find(og => og.playerId === player.id);
+        if (playerOwnGoals && playerOwnGoals.goals > 0) {
+          points -= playerOwnGoals.goals;
+          goalsPoints -= playerOwnGoals.goals; // contabiliza no breakdown de gols como negativo
+        }
+
         // Cartão amarelo: -1 ponto
         if (match.lineup.yellowCards.includes(player.id)) {
           yellowCards++;
@@ -73,6 +91,12 @@ export const calculatePlayerRanking = (
           redCards++;
           redCardsPoints -= 2;
           points -= 2;
+        }
+
+        // Craque do jogo: +5 pontos
+        if (match.manOfTheMatchId === player.id) {
+          manOfTheMatchPoints += 5;
+          points += 5;
         }
       }
     });
@@ -98,6 +122,7 @@ export const calculatePlayerRanking = (
         yellowCards: yellowCardsPoints,
         redCards: redCardsPoints,
         monthlyPayment: 0,
+        manOfTheMatch: manOfTheMatchPoints,
       },
     };
   });

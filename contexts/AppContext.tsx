@@ -178,6 +178,10 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   };
 
   const addMatch = async (matchData: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    // Enforce craque do jogo obrigatório e válido
+    if (!matchData.manOfTheMatchId || !players.some(p => p.id === matchData.manOfTheMatchId)) {
+      throw new Error('MAN_OF_THE_MATCH_REQUIRED');
+    }
     const newMatch: Match = {
       ...matchData,
       id: `match_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,

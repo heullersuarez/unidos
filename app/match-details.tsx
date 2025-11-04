@@ -3,6 +3,7 @@ import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
@@ -144,8 +145,11 @@ export default function MatchDetailsScreen() {
               ) : (
                 team1Players.map(player => {
                   const hasYellow = match.lineup.yellowCards.includes(player.id);
+                  const hasSecondYellow = (match.lineup.secondYellowCards || []).includes(player.id);
                   const hasRed = match.lineup.redCards.includes(player.id);
                   const goals = match.lineup.goalScorers.find(gs => gs.playerId === player.id)?.goals ?? 0;
+                  const own = (match.lineup.ownGoals || []).find(og => og.playerId === player.id)?.goals ?? 0;
+                  const isManOfTheMatch = (match as any).manOfTheMatchId === player.id;
 
                   return (
                     <View key={player.id} style={{
@@ -155,38 +159,61 @@ export default function MatchDetailsScreen() {
                     }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
-                            {player.fullName}
-                          </Text>
+                          <View style={{ alignItems: 'flex-start', justifyContent: 'center' }}>
+                            {isManOfTheMatch && (
+                              <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
+                            )}
+                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
+                              {player.fullName}
+                            </Text>
+                          </View>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
                             {player.position || 'Sem posição'}
                           </Text>
                         </View>
 
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          {hasYellow && (
-                            <View style={{
-                              width: 14,
-                              height: 18,
-                              backgroundColor: Colors.warning,
-                              borderRadius: 1,
-                            }} />
-                          )}
-                          {hasRed && (
-                            <View style={{
-                              width: 14,
-                              height: 18,
-                              backgroundColor: Colors.error,
-                              borderRadius: 1,
-                            }} />
-                          )}
-                          {goals > 0 && (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                              {Array.from({ length: goals }).map((_, idx) => (
-                                <Ionicons key={idx} name="football" size={16} color={Colors.success} />
-                              ))}
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'flex-end', paddingBottom: 4 }}>
+                          {/* Gols contra */}
+                          <View style={{ paddingHorizontal: 4 }}>
+                            <View style={{ position: 'relative' }}>
+                              <Ionicons name="football" size={18} color={Colors.error} style={{ opacity: own > 0 ? 1 : 0.3 }} />
+                              {own > 1 && (
+                                <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.error, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+                                  <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{own}</Text>
+                                </View>
+                              )}
                             </View>
-                          )}
+                          </View>
+
+                          {/* Amarelos (1º e 2º) com área fixa */}
+                          <View style={{ marginRight: 4 }}>
+                            <View style={{ position: 'relative', alignItems: 'center', justifyContent: 'flex-end', minWidth: 72, height: 26 }}>
+                              {(hasYellow && hasSecondYellow) && (
+                                <Text style={{ position: 'absolute', top: -12, color: Colors.error, fontSize: 10, fontWeight: '700' }}>EXPULSO</Text>
+                              )}
+                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasYellow ? 1 : 0.3, marginHorizontal: 4 }} />
+                                <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasSecondYellow ? 1 : 0.3, marginHorizontal: 4 }} />
+                              </View>
+                            </View>
+                          </View>
+
+                          {/* Vermelho */}
+                          <View style={{ paddingHorizontal: 4 }}>
+                            <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2, opacity: hasRed ? 1 : 0.3 }} />
+                          </View>
+
+                          {/* Gols marcados */}
+                          <View style={{ paddingHorizontal: 4 }}>
+                            <View style={{ position: 'relative' }}>
+                              <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
+                              {goals > 1 && (
+                                <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.success, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+                                  <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{goals}</Text>
+                                </View>
+                              )}
+                            </View>
+                          </View>
                         </View>
                       </View>
                     </View>
@@ -215,8 +242,11 @@ export default function MatchDetailsScreen() {
               ) : (
                 team2Players.map(player => {
                   const hasYellow = match.lineup.yellowCards.includes(player.id);
+                  const hasSecondYellow = (match.lineup.secondYellowCards || []).includes(player.id);
                   const hasRed = match.lineup.redCards.includes(player.id);
                   const goals = match.lineup.goalScorers.find(gs => gs.playerId === player.id)?.goals ?? 0;
+                  const own = (match.lineup.ownGoals || []).find(og => og.playerId === player.id)?.goals ?? 0;
+                  const isManOfTheMatch = (match as any).manOfTheMatchId === player.id;
 
                   return (
                     <View key={player.id} style={{
@@ -226,38 +256,61 @@ export default function MatchDetailsScreen() {
                     }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
-                            {player.fullName}
-                          </Text>
+                          <View style={{ alignItems: 'flex-start', justifyContent: 'center' }}>
+                            {isManOfTheMatch && (
+                              <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
+                            )}
+                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
+                              {player.fullName}
+                            </Text>
+                          </View>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
                             {player.position || 'Sem posição'}
                           </Text>
                         </View>
 
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          {hasYellow && (
-                            <View style={{
-                              width: 14,
-                              height: 18,
-                              backgroundColor: Colors.warning,
-                              borderRadius: 1,
-                            }} />
-                          )}
-                          {hasRed && (
-                            <View style={{
-                              width: 14,
-                              height: 18,
-                              backgroundColor: Colors.error,
-                              borderRadius: 1,
-                            }} />
-                          )}
-                          {goals > 0 && (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                              {Array.from({ length: goals }).map((_, idx) => (
-                                <Ionicons key={idx} name="football" size={16} color={Colors.success} />
-                              ))}
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'flex-end', paddingBottom: 4 }}>
+                          {/* Gols contra */}
+                          <View style={{ paddingHorizontal: 4 }}>
+                            <View style={{ position: 'relative' }}>
+                              <Ionicons name="football" size={18} color={Colors.error} style={{ opacity: own > 0 ? 1 : 0.3 }} />
+                              {own > 1 && (
+                                <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.error, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+                                  <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{own}</Text>
+                                </View>
+                              )}
                             </View>
-                          )}
+                          </View>
+
+                          {/* Amarelos (1º e 2º) com área fixa */}
+                          <View style={{ marginRight: 4 }}>
+                            <View style={{ position: 'relative', alignItems: 'center', justifyContent: 'flex-end', minWidth: 72, height: 26 }}>
+                              {(hasYellow && hasSecondYellow) && (
+                                <Text style={{ position: 'absolute', top: -12, color: Colors.error, fontSize: 10, fontWeight: '700' }}>EXPULSO</Text>
+                              )}
+                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasYellow ? 1 : 0.3, marginHorizontal: 4 }} />
+                                <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasSecondYellow ? 1 : 0.3, marginHorizontal: 4 }} />
+                              </View>
+                            </View>
+                          </View>
+
+                          {/* Vermelho */}
+                          <View style={{ paddingHorizontal: 4 }}>
+                            <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2, opacity: hasRed ? 1 : 0.3 }} />
+                          </View>
+
+                          {/* Gols marcados */}
+                          <View style={{ paddingHorizontal: 4 }}>
+                            <View style={{ position: 'relative' }}>
+                              <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
+                              {goals > 1 && (
+                                <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.success, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+                                  <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{goals}</Text>
+                                </View>
+                              )}
+                            </View>
+                          </View>
                         </View>
                       </View>
                     </View>

@@ -53,7 +53,7 @@ export default function EditMatchScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; content?: React.ReactNode; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; onCancel?: () => void; single?: boolean; confirmText?: string; cancelText?: string }>({ visible: false, title: '' });
   const [goalPrompt, setGoalPrompt] = useState<{ playerId?: string; value: string }>({ playerId: undefined, value: '0' });
-  const [ManOfTheMatchId, setManOfTheMatchId] = useState<string | null>(null);
+  const [ManOfTheMatchId, setManOfTheMatchId] = useState<string | null>(match?.manOfTheMatchId || null);
   const [ManOfTheMatchDialog, setManOfTheMatchDialog] = useState<{ visible: boolean; playerId?: string; playerName?: string }>({ visible: false });
   // Função para abrir o diálogo de Man Of The Match
   const openManOfTheMatchDialog = (playerId: string, playerName: string) => {
@@ -367,13 +367,40 @@ export default function EditMatchScreen() {
       return;
     }
 
+    // Conferência: gols marcados e gols contra devem bater com o placar
+  const gf = Number(formData.goalsFor || '0');
+  const ga = Number(formData.goalsAgainst || '0');
+  const ownGoalsArr = (lineup.ownGoals as { playerId: string; goals: number }[]) || [];
+    const sumGoalsTeam1For = lineup.goalScorers.reduce((acc, gs) => acc + ((lineup.team1Starters.includes(gs.playerId) || lineup.team1Substitutes.includes(gs.playerId)) ? gs.goals : 0), 0);
+    const sumGoalsTeam2For = lineup.goalScorers.reduce((acc, gs) => acc + ((lineup.team2Starters.includes(gs.playerId) || lineup.team2Substitutes.includes(gs.playerId)) ? gs.goals : 0), 0);
+  const ownForTeam1 = ownGoalsArr.reduce((acc: number, og: { playerId: string; goals: number }) => acc + ((lineup.team2Starters.includes(og.playerId) || lineup.team2Substitutes.includes(og.playerId)) ? og.goals : 0), 0);
+  const ownForTeam2 = ownGoalsArr.reduce((acc: number, og: { playerId: string; goals: number }) => acc + ((lineup.team1Starters.includes(og.playerId) || lineup.team1Substitutes.includes(og.playerId)) ? og.goals : 0), 0);
+    const sumGoalsTeam1 = sumGoalsTeam1For + ownForTeam1;
+    const sumGoalsTeam2 = sumGoalsTeam2For + ownForTeam2;
+    const mismatch = (gf !== sumGoalsTeam1) || (ga !== sumGoalsTeam2);
+    if (mismatch) {
+      setDialog({
+        visible: true,
+        title: 'Placar inconsistente',
+        message: 'Gols assinalados incorretamente. Informe corretamente o placar e os jogadores que marcaram os gols.',
+        variant: 'warning',
+        single: true,
+        onConfirm: () => setDialog({ visible: false, title: '' })
+      });
+      return;
+    }
+
     setLoading(true);
     try {
+      // Ajustar resultado conforme placar
+      const result: 'win' | 'draw' | 'loss' = gf > ga ? 'win' : (gf === ga ? 'draw' : 'loss');
       await updateMatch(match.id, {
         date: brToIsoDate(formData.date),
-        goalsFor: Number(formData.goalsFor),
-        goalsAgainst: Number(formData.goalsAgainst),
+        goalsFor: gf,
+        goalsAgainst: ga,
+        result,
         observations: formData.observations,
+        manOfTheMatchId: ManOfTheMatchId as string,
         lineup: {
           starters: lineup.team1Starters,
           substitutes: lineup.team1Substitutes,
@@ -686,7 +713,7 @@ export default function EditMatchScreen() {
                             >
                               <View style={{ position: 'relative' }}>
                                 <Ionicons name="football" size={18} color={Colors.error} style={{ opacity: own > 0 ? 1 : 0.3 }} />
-                                {own > 0 && (
+                                {own > 1 && (
                                   <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.error, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                                     <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{own}</Text>
                                   </View>
@@ -722,7 +749,7 @@ export default function EditMatchScreen() {
                         >
                           <View style={{ position: 'relative' }}>
                             <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
-                            {goals > 0 && (
+                            {goals > 1 && (
                               <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.success, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                                 <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{goals}</Text>
                               </View>
@@ -801,7 +828,7 @@ export default function EditMatchScreen() {
                             >
                               <View style={{ position: 'relative' }}>
                                 <Ionicons name="football" size={18} color={Colors.error} style={{ opacity: own > 0 ? 1 : 0.3 }} />
-                                {own > 0 && (
+                                {own > 1 && (
                                   <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.error, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                                     <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{own}</Text>
                                   </View>
@@ -837,7 +864,7 @@ export default function EditMatchScreen() {
                         >
                           <View style={{ position: 'relative' }}>
                             <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
-                            {goals > 0 && (
+                            {goals > 1 && (
                               <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.success, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                                 <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{goals}</Text>
                               </View>

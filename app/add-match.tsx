@@ -292,6 +292,7 @@ export default function AddMatchScreen() {
         result: formData.result,
         goalsFor: Number(formData.goalsFor),
         goalsAgainst: Number(formData.goalsAgainst),
+        manOfTheMatchId: ManOfTheMatchId as string,
         lineup: {
           starters: team1.starters,
           substitutes: team1.subs,
@@ -800,7 +801,7 @@ export default function AddMatchScreen() {
                               >
                                 <View style={{ position: 'relative' }}>
                                   <Ionicons name="football" size={18} color={Colors.error} style={{ opacity: own > 0 ? 1 : 0.3 }} />
-                                  {own > 0 && (
+                                  {own > 1 && (
                                     <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.error, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                                       <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{own}</Text>
                                     </View>
@@ -836,7 +837,7 @@ export default function AddMatchScreen() {
                           >
                             <View style={{ position: 'relative' }}>
                               <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
-                              {goals > 0 && (
+                              {goals > 1 && (
                                 <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.success, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                                   <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{goals}</Text>
                                 </View>
@@ -913,7 +914,7 @@ export default function AddMatchScreen() {
                               >
                                 <View style={{ position: 'relative' }}>
                                   <Ionicons name="football" size={18} color={Colors.error} style={{ opacity: own > 0 ? 1 : 0.3 }} />
-                                  {own > 0 && (
+                                  {own > 1 && (
                                     <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.error, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                                       <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{own}</Text>
                                     </View>
@@ -949,7 +950,7 @@ export default function AddMatchScreen() {
                           >
                             <View style={{ position: 'relative' }}>
                               <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
-                              {goals > 0 && (
+                              {goals > 1 && (
                                 <View style={{ position: 'absolute', right: -8, top: -6, backgroundColor: Colors.success, minWidth: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                                   <Text style={{ color: Colors.background, fontSize: 10, fontWeight: '700' }}>{goals}</Text>
                                 </View>

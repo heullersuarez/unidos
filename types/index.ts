@@ -24,6 +24,10 @@ export interface Match {
   goalsAgainst: number;
   lineup: MatchLineup;
   observations?: string;
+  /**
+   * Craque do jogo (MVP) - id do jogador destacado na súmula
+   */
+  manOfTheMatchId: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -88,6 +92,7 @@ export interface PointsBreakdown {
   yellowCards: number;
   redCards: number;
   monthlyPayment: number;
+  manOfTheMatch: number;
 }
 
 export interface RankingEntry {
