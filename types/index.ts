@@ -33,7 +33,9 @@ export interface MatchLineup {
   substitutes: string[];
   goalScorers: PlayerGoal[];
   yellowCards: string[];
+  secondYellowCards?: string[];
   redCards: string[];
+  ownGoals?: PlayerGoal[];
   team1Starters?: string[];
   team1Substitutes?: string[];
   team2Starters?: string[];
