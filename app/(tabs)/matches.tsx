@@ -95,49 +95,142 @@ export default function MatchesScreen() {
 
           {matches.length > 0 ? (
             <>
-              <Card style={{ marginBottom: 16 }}>
-                <Text style={{
-                  fontSize: 16,
-                  color: Colors.textSecondary,
-                  marginBottom: 16,
-                }}>
-                  Jogos realizados: {matches.length}
-                </Text>
+              {/* Estatísticas por categoria - cards lado a lado */}
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
+                {['novos', 'veteranos'].map((category) => {
+                  const categoryMatches = matches.filter(m => m.category === category);
+                  if (categoryMatches.length === 0) return null;
 
-                <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{
-                      fontSize: 20,
-                      fontWeight: 'bold',
-                      color: Colors.success,
-                    }}>
-                      {matches.filter(m => m.result === 'win').length}
-                    </Text>
-                    <Text style={{
-                      fontSize: 12,
-                      color: Colors.textSecondary,
-                    }}>
-                      Vitórias
-                    </Text>
-                  </View>
+                  const totalGames = categoryMatches.length;
+                  const totalYellowCards = categoryMatches.reduce((sum, m) => sum + (m.lineup.yellowCards?.length || 0), 0);
+                  const totalSecondYellowCards = categoryMatches.reduce((sum, m) => sum + ((m.lineup.secondYellowCards as string[] | undefined)?.length || 0), 0);
+                  const totalRedCards = categoryMatches.reduce((sum, m) => {
+                    const directReds = (m.lineup.redCards || []).filter(id => !((m.lineup.secondYellowCards as string[] | undefined) || []).includes(id));
+                    return sum + directReds.length;
+                  }, 0);
+                  const totalGoals = categoryMatches.reduce((sum, m) => sum + m.goalsFor, 0);
 
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{
-                      fontSize: 20,
-                      fontWeight: 'bold',
-                      color: Colors.warning,
-                    }}>
-                      {matches.filter(m => m.result === 'draw').length}
-                    </Text>
-                    <Text style={{
-                      fontSize: 12,
-                      color: Colors.textSecondary,
-                    }}>
-                      Empates
-                    </Text>
-                  </View>
-                </View>
-              </Card>
+                  // Calcular craque(s) do jogo mais frequente(s)
+                  const manOfTheMatchCount: Record<string, number> = {};
+                  categoryMatches.forEach(m => {
+                    if (m.manOfTheMatchId) {
+                      manOfTheMatchCount[m.manOfTheMatchId] = (manOfTheMatchCount[m.manOfTheMatchId] || 0) + 1;
+                    }
+                  });
+                  const maxCount = Math.max(0, ...Object.values(manOfTheMatchCount));
+                  const topPlayers = maxCount > 0 
+                    ? Object.entries(manOfTheMatchCount)
+                        .filter(([_, count]) => count === maxCount)
+                        .map(([playerId]) => players.find(p => p.id === playerId)?.fullName || '—')
+                    : [];
+
+                  // Calcular artilheiro(s) - quem mais marcou gols
+                  const goalScorersCount: Record<string, number> = {};
+                  categoryMatches.forEach(m => {
+                    m.lineup.goalScorers?.forEach(gs => {
+                      goalScorersCount[gs.playerId] = (goalScorersCount[gs.playerId] || 0) + gs.goals;
+                    });
+                  });
+                  const maxGoals = Math.max(0, ...Object.values(goalScorersCount));
+                  const topScorers = maxGoals > 0
+                    ? Object.entries(goalScorersCount)
+                        .filter(([_, goals]) => goals === maxGoals)
+                        .map(([playerId]) => players.find(p => p.id === playerId)?.fullName || '—')
+                    : [];
+
+                  return (
+                    <Card key={category} style={{ flex: 1 }}>
+                      <Text style={{
+                        fontSize: 16,
+                        fontWeight: 'bold',
+                        color: Colors.text,
+                        marginBottom: 12,
+                      }}>
+                        {category === 'novos' ? '+Novos' : 'Veteranos'}
+                      </Text>
+
+                      <View>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                          <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Jogos</Text>
+                          <Text style={{ fontSize: 12, fontWeight: 'bold', color: Colors.text }}>{totalGames}</Text>
+                        </View>
+
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+                          <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Gols</Text>
+                          <Text style={{ fontSize: 12, fontWeight: 'bold', color: Colors.text }}>{totalGoals}</Text>
+                        </View>
+
+                        {/* Cartões com ícones visuais */}
+                        <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border }}>
+                          <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12, fontWeight: 'bold', textAlign: 'center' }}>Cartões</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+                            {/* Amarelos */}
+                            <View style={{ paddingRight: 16, alignItems: 'center', justifyContent: 'center' }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <View style={{ width: 10, height: 14, backgroundColor: Colors.warning, borderRadius: 2 }} />
+                                <Text style={{ marginLeft: 4, fontSize: 13, fontWeight: '800', color: Colors.text }}>
+                                  {totalYellowCards}
+                                </Text>
+                              </View>
+                            </View>
+
+                            {/* Expulsões */}
+                            <View style={{ position: 'relative' }}>
+                              <View style={{ position: 'absolute', top: -16, left: 0, right: 0, alignItems: 'center' }}>
+                                <Text style={{ fontSize: 10, color: Colors.textSecondary }}>Expulsões</Text>
+                              </View>
+                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                {/* 2 amarelos */}
+                                <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+                                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <View style={{ width: 10, height: 14, backgroundColor: Colors.warning, borderRadius: 2, marginRight: 2 }} />
+                                    <View style={{ width: 10, height: 14, backgroundColor: Colors.warning, borderRadius: 2 }} />
+                                  </View>
+                                  <Text style={{ marginLeft: 4, fontSize: 13, fontWeight: '800', color: Colors.text }}>
+                                    {totalSecondYellowCards}
+                                  </Text>
+                                </View>
+                                {/* Vermelho direto */}
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                  <View style={{ width: 10, height: 14, backgroundColor: Colors.error, borderRadius: 2 }} />
+                                  <Text style={{ marginLeft: 4, fontSize: 13, fontWeight: '800', color: Colors.text }}>
+                                    {totalRedCards}
+                                  </Text>
+                                </View>
+                              </View>
+                            </View>
+                          </View>
+
+                          {/* Craque e Artilheiro embaixo dos cartões, empilhados */}
+                          <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border }}>
+                            {/* Craque */}
+                            <View style={{ alignItems: 'center', marginBottom: 12 }}>
+                              <MaterialCommunityIcons name="crown-outline" size={20} color={Colors.warning} style={{ marginBottom: 4 }} />
+                              <Text style={{ fontSize: 10, color: Colors.textSecondary, marginBottom: 4, fontWeight: 'bold' }}>
+                                Craque {topPlayers.length > 1 ? '(s)' : ''}
+                              </Text>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
+                                {topPlayers.length > 0 ? topPlayers.join(', ') : '—'}
+                              </Text>
+                            </View>
+
+                            {/* Artilheiro */}
+                            <View style={{ alignItems: 'center', paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border }}>
+                              <Ionicons name="football" size={20} color={Colors.success} style={{ marginBottom: 4 }} />
+                              <Text style={{ fontSize: 10, color: Colors.textSecondary, marginBottom: 4, fontWeight: 'bold' }}>
+                                Artilharia
+                              </Text>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
+                                {topScorers.length > 0 ? topScorers.join(', ') : '—'}
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
+                      </View>
+                    </Card>
+                  );
+                })}
+              </View>
 
               {matches
                 .sort((a, b) => {
