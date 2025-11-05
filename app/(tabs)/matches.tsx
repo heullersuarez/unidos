@@ -14,6 +14,8 @@ export default function MatchesScreen() {
   const { matches, user, deleteMatch, players } = useApp();
   const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+  const [recentFilter, setRecentFilter] = useState<'all' | 'novos' | 'veteranos'>('all');
+  const [overviewOpen, setOverviewOpen] = useState(true);
 
   const handleDeleteMatch = (matchId: string, opponents: string) => {
     setDialog({
@@ -95,11 +97,20 @@ export default function MatchesScreen() {
 
           {matches.length > 0 ? (
             <>
-              {/* Visão geral das estatísticas */}
-              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8, fontWeight: 'bold' }}>
-                Visão geral
-              </Text>
-              {/* Estatísticas por categoria - cards lado a lado */}
+              {/* Cabeçalho da visão geral (accordion) */}
+              <TouchableOpacity
+                onPress={() => setOverviewOpen(prev => !prev)}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4, marginBottom: overviewOpen ? 8 : 12 }}
+                activeOpacity={0.7}
+              >
+                <Text style={{ fontSize: 12, color: Colors.textSecondary, fontWeight: 'bold' }}>
+                  Visão geral
+                </Text>
+                <Ionicons name={overviewOpen ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.textSecondary} />
+              </TouchableOpacity>
+
+              {/* Estatísticas por categoria - cards lado a lado (conteúdo do accordion) */}
+              {overviewOpen && (
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
                 {['novos', 'veteranos'].map((category) => {
                   const categoryMatches = matches.filter(m => m.category === category);
@@ -241,13 +252,45 @@ export default function MatchesScreen() {
                   );
                 })}
               </View>
+              )}
 
               {/* Seção das últimas súmulas */}
               <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8, fontWeight: 'bold' }}>
                 Recentes
               </Text>
 
+              {/* Filtros: Todas, +Novos, Veteranos */}
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                {(['all', 'novos', 'veteranos'] as const).map((key) => {
+                  const active = recentFilter === key;
+                  const label = key === 'all' ? 'Todas' : key === 'novos' ? '+Novos' : 'Veteranos';
+                  return (
+                    <TouchableOpacity
+                      key={key}
+                      onPress={() => setRecentFilter(key)}
+                      style={{
+                        paddingVertical: 8,
+                        paddingHorizontal: 12,
+                        borderRadius: 8,
+                        backgroundColor: active ? Colors.primary : Colors.background,
+                        borderWidth: active ? 0 : 1,
+                        borderColor: Colors.border,
+                      }}
+                    >
+                      <Text style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: active ? Colors.background : Colors.text,
+                      }}>
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               {matches
+                .filter((m) => (recentFilter === 'all' ? true : m.category === recentFilter))
                 .sort((a, b) => {
                   const dateComparison = new Date(b.date).getTime() - new Date(a.date).getTime();
                   if (dateComparison !== 0) return dateComparison;
