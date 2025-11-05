@@ -516,18 +516,15 @@ export default function EditMatchScreen() {
             <View style={{
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-between',
               paddingVertical: 6,
-              marginBottom: 8,
+              marginBottom: 12,
+              justifyContent: 'space-between',
             }}>
-              <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Categoria</Text>
+              <Text style={{ fontSize: 14, color: Colors.textSecondary, marginRight: 12 }}>Categoria</Text>
               <Text style={{ fontSize: 16, fontWeight: '600', color: Colors.text }}>
                 {match?.category === 'novos' ? '+Novos' : match?.category === 'veteranos' ? 'Veteranos' : '—'}
               </Text>
             </View>
-            <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 16 }}>
-              Informações do jogo
-            </Text>
 
             <View onLayout={setAnchor('date')}>
               <Input

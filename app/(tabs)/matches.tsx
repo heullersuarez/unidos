@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
@@ -140,7 +140,14 @@ export default function MatchesScreen() {
               </Card>
 
               {matches
-                .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                .sort((a, b) => {
+                  const dateComparison = new Date(b.date).getTime() - new Date(a.date).getTime();
+                  if (dateComparison !== 0) return dateComparison;
+                  // Se as datas são iguais, veteranos vem antes de novos
+                  if (a.category === 'veteranos' && b.category === 'novos') return -1;
+                  if (a.category === 'novos' && b.category === 'veteranos') return 1;
+                  return 0;
+                })
                 .map((match) => (
                   <TouchableOpacity 
                     key={match.id}
@@ -151,89 +158,31 @@ export default function MatchesScreen() {
                       <View style={{
                         flexDirection: 'row',
                         justifyContent: 'space-between',
-                        alignItems: 'flex-start',
+                        alignItems: 'center',
                         marginBottom: 12,
                       }}>
-                        <View style={{ flex: 1 }}>
+                        <View>
                           <Text style={{
                             fontSize: 18,
                             fontWeight: 'bold',
                             color: Colors.text,
-                            marginBottom: 4,
+                            marginBottom: 2,
                           }}>
                             {(match.category === 'novos' ? '+Novos' : match.category === 'veteranos' ? 'Veteranos' : '—')}
-                            {` - ${format(parseISO(match.date), 'dd/MM/yyyy')}`}
+                          </Text>
+                          <Text style={{
+                            fontSize: 12,
+                            color: Colors.textSecondary,
+                          }}>
+                            {format(parseISO(match.date), 'dd/MM/yyyy')}
                           </Text>
                         </View>
 
                         <View style={{ alignItems: 'center' }}>
-                          <Text style={{
-                            fontSize: 16,
-                            fontWeight: 'bold',
-                            color: Colors.text,
-                          }}>
+                          <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 2 }}>Placar final</Text>
+                          <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>
                             {match.goalsFor} x {match.goalsAgainst}
                           </Text>
-                        </View>
-                      </View>
-
-                      <View style={{
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        paddingTop: 12,
-                        borderTopWidth: 1,
-                        borderTopColor: Colors.border,
-                      }}>
-                        <View style={{ flex: 1 }}>
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{
-                                fontSize: 11,
-                                color: Colors.textSecondary,
-                              }}>
-                                Presentes
-                              </Text>
-                              <Text style={{
-                                fontSize: 14,
-                                fontWeight: 'bold',
-                                color: Colors.text,
-                              }}>
-                                {(match.lineup.team1Starters?.length || match.lineup.starters?.length || 0) + (match.lineup.team1Substitutes?.length || match.lineup.substitutes?.length || 0) + (match.lineup.team2Starters?.length || 0) + (match.lineup.team2Substitutes?.length || 0)}
-                              </Text>
-                            </View>
-                          </View>
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{
-                                fontSize: 11,
-                                color: Colors.textSecondary,
-                              }}>
-                                Amarelos 
-                              </Text>
-                              <Text style={{
-                                fontSize: 14,
-                                fontWeight: 'bold',
-                                color: Colors.text,
-                              }}>
-                                {match.lineup.yellowCards?.length || 0}
-                              </Text>
-                            </View>
-                            <View style={{ flex: 1, marginLeft: 8 }}>
-                              <Text style={{
-                                fontSize: 11,
-                                color: Colors.textSecondary,
-                              }}>
-                                Vermelhos 
-                              </Text>
-                              <Text style={{
-                                fontSize: 14,
-                                fontWeight: 'bold',
-                                color: Colors.text,
-                              }}>
-                                {match.lineup.redCards?.length || 0}
-                              </Text>
-                            </View>
-                          </View>
                         </View>
 
                         {user?.isAdmin && (
@@ -272,6 +221,71 @@ export default function MatchesScreen() {
                             </TouchableOpacity>
                           </View>
                         )}
+                      </View>
+
+                      <View style={{
+                        flexDirection: 'column',
+                        paddingTop: 12,
+                        borderTopWidth: 1,
+                        borderTopColor: Colors.border,
+                      }}>
+                        {/* Cartões e Craque do jogo lado a lado */}
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          {/* Seção Cartões à esquerda */}
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 20, fontWeight: '700' }}>Cartões</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' }}>
+                              {/* Amarelos com ícone : valor */}
+                              <View style={{ paddingRight: 24, alignItems: 'center', justifyContent: 'center' }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                  <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2 }} />
+                                  <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
+                                  <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                                    {match.lineup.yellowCards?.length || 0}
+                                  </Text>
+                                </View>
+                              </View>
+
+                              {/* Expulsões sem bordas/linhas, com ícones : valor */}
+                              <View style={{ position: 'relative' }}>
+                                {/* Cabeçalho posicionado sem afetar o alinhamento vertical dos ícones */}
+                                <View style={{ position: 'absolute', top: -18, left: 0, right: 0, alignItems: 'center' }}>
+                                  <Text style={{ fontSize: 11, color: Colors.textSecondary }}>Expulsões</Text>
+                                </View>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                  {/* 2 amarelos */}
+                                  <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 16 }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                      <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, marginRight: 3 }} />
+                                      <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2 }} />
+                                    </View>
+                                    <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
+                                    <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                                      {(match.lineup.secondYellowCards?.length || 0)}
+                                    </Text>
+                                  </View>
+                                  {/* Vermelho direto */}
+                                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2 }} />
+                                    <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
+                                    <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                                      {(match.lineup.redCards || []).filter(id => !((match.lineup.secondYellowCards || []).includes(id))).length}
+                                    </Text>
+                                  </View>
+                                </View>
+                              </View>
+                            </View>
+                          </View>
+
+                          {/* Craque do jogo à direita */}
+                          <View style={{ alignItems: 'center', paddingLeft: 16 }}>
+                            <MaterialCommunityIcons name="crown-outline" size={24} color={Colors.warning} style={{ marginBottom: 4 }} />
+                            <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 4 }}>Craque do jogo</Text>
+                            <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
+                              {match.manOfTheMatchId ? players.find(p => p.id === match.manOfTheMatchId)?.fullName || '—' : '—'}
+                            </Text>
+                          </View>
+                        </View>
                       </View>
                     </Card>
                   </TouchableOpacity>

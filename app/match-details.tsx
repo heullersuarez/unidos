@@ -92,29 +92,23 @@ export default function MatchDetailsScreen() {
         >
           {/* Informações gerais */}
           <Card style={{ marginBottom: 16 }}>
-            <Text style={{
-              fontSize: 18,
-              fontWeight: 'bold',
-              color: Colors.text,
-              marginBottom: 12,
-            }}>
-              {format(parseISO(match.date), 'dd/MM/yyyy')}
-            </Text>
-
-            <View style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              paddingVertical: 12,
-              borderBottomWidth: 1,
-              borderBottomColor: Colors.border,
-            }}>
-              <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Categoria</Text>
-              <Text style={{ fontSize: 16, fontWeight: '600', color: Colors.text }}>
+            {/* Categoria como título e data abaixo em fonte menor */}
+            <View style={{ marginBottom: 8 }}>
+              <Text style={{
+                fontSize: 18,
+                fontWeight: 'bold',
+                color: Colors.text,
+                marginBottom: 2,
+              }}>
                 {match.category === 'novos' ? '+Novos' : match.category === 'veteranos' ? 'Veteranos' : '—'}
+              </Text>
+              <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
+                {format(parseISO(match.date), 'dd/MM/yyyy')}
               </Text>
             </View>
 
+            <View style={{ height: 1, backgroundColor: Colors.border, marginBottom: 8 }} />
+
             <View style={{
               flexDirection: 'row',
               justifyContent: 'space-between',
@@ -123,21 +117,60 @@ export default function MatchDetailsScreen() {
               borderBottomWidth: 1,
               borderBottomColor: Colors.border,
             }}>
-              <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Placar</Text>
-              <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>
+              <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Placar final</Text>
+              <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>
                 {match.goalsFor} x {match.goalsAgainst}
               </Text>
             </View>
 
-            <View style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              paddingVertical: 12,
-            }}>
-              <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Presentes</Text>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
-                {team1All.length + team2All.length}
-              </Text>
+            {/* Cartões: Amarelos fora da mini-tabela; mini-tabela só para Expulsões */}
+            <View style={{ height: 1, backgroundColor: Colors.border }} />
+            <View style={{ paddingTop: 12 }}>
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 6, fontWeight: '700' }}>Cartões</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {/* Amarelos com ícone : valor */}
+                <View style={{ flex: 1, paddingRight: 8, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2 }} />
+                    <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>{match.lineup.yellowCards.length}</Text>
+                  </View>
+                </View>
+
+                {/* Expulsões sem linhas, com ícones : valor */}
+                <View style={{ flex: 2, position: 'relative' }}>
+                  {/* Cabeçalho posicionado sem deslocar os ícones */}
+                  <View style={{ position: 'absolute', top: -14, left: 0, right: 0, alignItems: 'center' }}>
+                    <Text style={{ fontSize: 11, color: Colors.textSecondary }}>Expulsões</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' }}>
+                    {/* 2 amarelos */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, marginRight: 3 }} />
+                        <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2 }} />
+                      </View>
+                      <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
+                      <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>{(match.lineup.secondYellowCards || []).length}</Text>
+                    </View>
+                    {/* Vermelho direto */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2 }} />
+                      <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
+                      <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>{(match.lineup.redCards || []).filter(id => !((match.lineup.secondYellowCards || []).includes(id))).length}</Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+
+              {/* Craque do jogo */}
+              <View style={{ marginTop: 12, alignItems: 'center' }}>
+                <MaterialCommunityIcons name="crown-outline" size={24} color={Colors.warning} style={{ marginBottom: 4 }} />
+                <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 4 }}>Craque do jogo</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.text }}>
+                  {match.manOfTheMatchId ? players.find(p => p.id === match.manOfTheMatchId)?.fullName || '—' : '—'}
+                </Text>
+              </View>
             </View>
           </Card>
           {/* Time 1 */}
