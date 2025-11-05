@@ -221,112 +221,62 @@ export default function ProfileScreen() {
             onCancel={() => setDialog({ visible: false, title: '' })}
             actions={dialog.actions}
           />
-          <Card style={{ marginBottom: 16 }}>
-            <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-              <View style={{ alignItems: 'center', marginBottom: 12 }}>
-                <View
-                  style={{
-                    width: 100,
-                    height: 100,
-                    borderRadius: 50,
-                    backgroundColor: Colors.surface,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderWidth: 3,
-                    borderColor: Colors.primary,
-                    overflow: 'hidden',
-                  }}
-                >
-                  {player.profilePhoto ? (
-                    <Image
-                      source={{ uri: player.profilePhoto }}
-                      style={{
-                        width: 94,
-                        height: 94,
-                        borderRadius: 47,
-                      }}
-                    />
-                  ) : (
-                    <Text
-                      style={{
-                        fontSize: 36,
-                        fontWeight: 'bold',
-                        color: Colors.primary,
-                      }}
-                    >
-                      {player.fullName.charAt(0).toUpperCase()}
-                    </Text>
-                  )}
+          {/* Card único com layout similar à imagem solicitada */}
+          <Card style={{ marginBottom: 16, padding: 0, backgroundColor: '#fff', borderRadius: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } }}>
+            {/* Header: faixa escura com nome */}
+            <View style={{ backgroundColor: Colors.surface, paddingVertical: 12, paddingHorizontal: 16, borderTopLeftRadius: 12, borderTopRightRadius: 12, marginBottom: 12 }}>
+              <Text style={{ fontSize: 26, fontWeight: '800', color: '#fff', letterSpacing: 0.5 }}>
+                #{player.jerseyNumber ?? '—'}  {player.fullName}
+              </Text>
+            </View>
+
+            {/* Foto e informações lado a lado */}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12 }}>
+              {/* Foto: proporção aumentada, altura bem maior que largura */}
+              <View style={{ alignItems: 'center' }}>
+                <TouchableOpacity onPress={handleSelectProfilePhoto} disabled={photoLoading} activeOpacity={0.9}>
+                  <View style={{ width: 120, height: 140, overflow: 'hidden', backgroundColor: Colors.surface }}>
+                    {player.profilePhoto ? (
+                      <Image source={{ uri: player.profilePhoto }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+                    ) : (
+                      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ fontSize: 36, fontWeight: '700', color: Colors.primary }}>{player.fullName.charAt(0).toUpperCase()}</Text>
+                      </View>
+                    )}
+                  </View>
+                </TouchableOpacity>
+                {/* Faixa azul com valor em euros, exatamente igual à imagem */}
+                <View style={{ width: 120, backgroundColor: '#5db9f6', paddingVertical: 6, alignItems: 'center', marginTop: 0, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
+                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, fontFamily: 'sans-serif' }}>
+                    {playerRanking ? `€${playerRanking.points.toFixed(2).replace('.', ',')} mi.` : '€0,00 mi.'}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Informações à direita da foto */}
+              <View style={{ flex: 1, marginLeft: 18 }}>
+                {/* Escudo Unidos, nome Unidos, categoria */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <Image source={require('../assets/images/logo.png')} style={{ width: 32, height: 32, marginRight: 8, resizeMode: 'contain' }} />
+                  <View>
+                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#222' }}>UNIDOS</Text>
+                    <Text style={{ fontSize: 13, color: '#0074d9', fontWeight: 'bold' }}>{player.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                  </View>
                 </View>
 
-                <TouchableOpacity
-                  onPress={handleSelectProfilePhoto}
-                  disabled={photoLoading}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    backgroundColor: Colors.surface,
-                    borderWidth: 1,
-                    borderColor: Colors.border,
-                    paddingVertical: 8,
-                    paddingHorizontal: 12,
-                    borderRadius: 12,
-                    marginTop: 10,
-                    opacity: photoLoading ? 0.7 : 1,
-                  }}
-                >
-                  <Ionicons name="camera" size={18} color={Colors.text} style={{ marginRight: 6 }} />
-                  <Text style={{ color: Colors.text, fontWeight: '600' }}>
-                    {photoLoading ? 'Alterando foto...' : 'Alterar foto'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              
-              <Text style={{
-                fontSize: 24,
-                fontWeight: 'bold',
-                color: Colors.text,
-                marginBottom: 4,
-                textAlign: 'center',
-              }}>
-                {player.fullName}
-              </Text>
-              
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                {player.position && (
-                  <View style={{
-                    backgroundColor: Colors.primary,
-                    paddingHorizontal: 12,
-                    paddingVertical: 4,
-                    borderRadius: 12,
-                    marginRight: 8,
-                  }}>
-                    <Text style={{
-                      fontSize: 12,
-                      fontWeight: '600',
-                      color: Colors.background,
-                    }}>
-                      {player.position.toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-                
-                {player.isAdmin && (
-                  <View style={{
-                    backgroundColor: Colors.warning,
-                    paddingHorizontal: 12,
-                    paddingVertical: 4,
-                    borderRadius: 12,
-                  }}>
-                    <Text style={{
-                      fontSize: 12,
-                      fontWeight: '600',
-                      color: Colors.background,
-                    }}>
-                      ADMINISTRADOR
-                    </Text>
-                  </View>
-                )}
+                {/* Nasc/Idade, Nacionalidade, Posição, Altura */}
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontSize: 13, color: '#555' }}>Nasc/Idade</Text>
+                  <Text style={{ fontSize: 15, color: '#222', fontWeight: 'bold' }}>{formattedBirthDate} ({age} anos)</Text>
+                </View>
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontSize: 13, color: '#555' }}>Nacionalidade</Text>
+                  <Text style={{ fontSize: 15, color: '#222', fontWeight: 'bold' }}>🇧🇷 Brasil</Text>
+                </View>
+                <View style={{ marginBottom: 30 }}>
+                  <Text style={{ fontSize: 13, color: '#555' }}>Posição</Text>
+                  <Text style={{ fontSize: 15, color: '#222', fontWeight: 'bold' }}>{player.position ?? '—'}</Text>
+                </View>
               </View>
             </View>
           </Card>
