@@ -95,6 +95,10 @@ export default function MatchesScreen() {
 
           {matches.length > 0 ? (
             <>
+              {/* Visão geral das estatísticas */}
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8, fontWeight: 'bold' }}>
+                Visão geral
+              </Text>
               {/* Estatísticas por categoria - cards lado a lado */}
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
                 {['novos', 'veteranos'].map((category) => {
@@ -209,6 +213,9 @@ export default function MatchesScreen() {
                               <Text style={{ fontSize: 10, color: Colors.textSecondary, marginBottom: 4, fontWeight: 'bold' }}>
                                 Craque {topPlayers.length > 1 ? '(s)' : ''}
                               </Text>
+                              <Text style={{ fontSize: 10, color: Colors.textSecondary, marginBottom: 4 }}>
+                                {maxCount} {maxCount === 1 ? 'vez' : 'vezes'}
+                              </Text>
                               <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
                                 {topPlayers.length > 0 ? topPlayers.join(', ') : '—'}
                               </Text>
@@ -219,6 +226,9 @@ export default function MatchesScreen() {
                               <Ionicons name="football" size={20} color={Colors.success} style={{ marginBottom: 4 }} />
                               <Text style={{ fontSize: 10, color: Colors.textSecondary, marginBottom: 4, fontWeight: 'bold' }}>
                                 Artilharia
+                              </Text>
+                              <Text style={{ fontSize: 10, color: Colors.textSecondary, marginBottom: 4 }}>
+                                {maxGoals} {maxGoals === 1 ? 'gol' : 'gols'}
                               </Text>
                               <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
                                 {topScorers.length > 0 ? topScorers.join(', ') : '—'}
@@ -231,6 +241,11 @@ export default function MatchesScreen() {
                   );
                 })}
               </View>
+
+              {/* Seção das últimas súmulas */}
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8, fontWeight: 'bold' }}>
+                Recentes
+              </Text>
 
               {matches
                 .sort((a, b) => {

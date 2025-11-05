@@ -95,7 +95,7 @@ export default function MenuScreen() {
     },
     {
       title: 'Desligamentos',
-      icon: 'exit-outline' as const,
+      icon: 'code-download-outline' as const,
       onPress: () => router.push('/suspensions'),
     },
     {
