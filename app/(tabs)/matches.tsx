@@ -233,14 +233,13 @@ export default function MatchesScreen() {
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                           {/* Seção Cartões à esquerda */}
                           <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 20, fontWeight: '700' }}>Cartões</Text>
+                            <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 20, fontWeight: 'bold' }}>Cartões</Text>
                             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' }}>
                               {/* Amarelos com ícone : valor */}
                               <View style={{ paddingRight: 24, alignItems: 'center', justifyContent: 'center' }}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                   <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2 }} />
-                                  <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
-                                  <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                                  <Text style={{ marginLeft: 6, fontSize: 15, fontWeight: '800', color: Colors.text }}>
                                     {match.lineup.yellowCards?.length || 0}
                                   </Text>
                                 </View>
@@ -250,7 +249,7 @@ export default function MatchesScreen() {
                               <View style={{ position: 'relative' }}>
                                 {/* Cabeçalho posicionado sem afetar o alinhamento vertical dos ícones */}
                                 <View style={{ position: 'absolute', top: -18, left: 0, right: 0, alignItems: 'center' }}>
-                                  <Text style={{ fontSize: 11, color: Colors.textSecondary }}>Expulsões</Text>
+                                  <Text style={{ fontSize: 10, color: Colors.textSecondary }}>Expulsões</Text>
                                 </View>
                                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                   {/* 2 amarelos */}
@@ -259,16 +258,14 @@ export default function MatchesScreen() {
                                       <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, marginRight: 3 }} />
                                       <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2 }} />
                                     </View>
-                                    <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
-                                    <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                                    <Text style={{ marginLeft: 6, fontSize: 15, fontWeight: '800', color: Colors.text }}>
                                       {(match.lineup.secondYellowCards?.length || 0)}
                                     </Text>
                                   </View>
                                   {/* Vermelho direto */}
                                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                     <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2 }} />
-                                    <Text style={{ marginHorizontal: 6, color: Colors.textSecondary }}>:</Text>
-                                    <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                                    <Text style={{ marginLeft: 6, fontSize: 15, fontWeight: '800', color: Colors.text }}>
                                       {(match.lineup.redCards || []).filter(id => !((match.lineup.secondYellowCards || []).includes(id))).length}
                                     </Text>
                                   </View>
