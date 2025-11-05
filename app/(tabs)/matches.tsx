@@ -162,7 +162,7 @@ export default function MatchesScreen() {
 
                         {/* Cartões com ícones visuais */}
                         <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border }}>
-                          <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12, fontWeight: 'bold', textAlign: 'center' }}>Cartões</Text>
+                          <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 20, fontWeight: 'bold', textAlign: 'center' }}>Cartões</Text>
                           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
                             {/* Amarelos */}
                             <View style={{ paddingRight: 16, alignItems: 'center', justifyContent: 'center' }}>

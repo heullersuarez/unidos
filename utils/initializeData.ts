@@ -707,6 +707,36 @@ const createSampleData = async (): Promise<void> => {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     },
+    {
+      id: 'match_3',
+      date: format(subDays(new Date(), 21), 'yyyy-MM-dd'),
+      opponents: '',
+      result: 'win',
+      goalsFor: 4,
+      goalsAgainst: 1,
+      category: 'novos',
+      manOfTheMatchId: 'player_5',
+      observations: 'Vitória convincente do Time 1. Ótima atuação coletiva com destaque para André Costa.',
+      lineup: {
+        starters: ['player_1', 'player_3', 'player_5', 'player_7', 'player_8', 'player_10', 'player_12', 'player_15', 'player_18', 'player_19', 'player_23'],
+        substitutes: [],
+        goalScorers: [
+          { playerId: 'player_1', goals: 1 },
+          { playerId: 'player_5', goals: 3 },
+          { playerId: 'player_24', goals: 1 },
+        ],
+        yellowCards: ['player_7', 'player_24'],
+        secondYellowCards: [],
+        redCards: ['player_28'],
+        ownGoals: [],
+        team1Starters: ['player_1', 'player_3', 'player_5', 'player_7', 'player_8', 'player_10', 'player_12', 'player_15', 'player_18', 'player_19', 'player_23'],
+        team1Substitutes: [],
+        team2Starters: ['player_13', 'player_21', 'player_24', 'player_27', 'player_28', 'player_31', 'player_34', 'player_35', 'player_37', 'player_38', 'player_41'],
+        team2Substitutes: [],
+      },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
   ];
 
   const currentMonth = format(new Date(), 'MM');

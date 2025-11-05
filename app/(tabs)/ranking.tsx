@@ -6,12 +6,48 @@ import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 
 export default function RankingScreen() {
-  const { ranking } = useApp();
+  const { ranking, matches } = useApp();
   const [expandedPlayerId, setExpandedPlayerId] = React.useState<string | null>(null);
+  const [activeTab, setActiveTab] = React.useState<'geral' | 'novos' | 'veteranos'>('geral');
 
   const toggleExpanded = (playerId: string) => {
     setExpandedPlayerId(expandedPlayerId === playerId ? null : playerId);
   };
+
+  // Calcular total de jogos por categoria
+  const getTotalMatchesByCategory = () => {
+    if (activeTab === 'geral') {
+      return matches.length;
+    }
+    return matches.filter(match => match.category === activeTab).length;
+  };
+
+  // Filtrar ranking por categoria
+  const getFilteredRanking = () => {
+    if (activeTab === 'geral') {
+      return ranking;
+    }
+    
+    // Filtrar por categoria e recalcular posições
+    const filtered = ranking.filter(entry => entry.player.category === activeTab);
+    
+    // Recalcular posições para o ranking filtrado
+    let currentPosition = 1;
+    let previousPoints = filtered[0]?.points;
+    
+    return filtered.map((entry, index) => {
+      if (entry.points < previousPoints) {
+        currentPosition = index + 1;
+        previousPoints = entry.points;
+      }
+      return {
+        ...entry,
+        position: currentPosition,
+      };
+    });
+  };
+
+  const filteredRanking = getFilteredRanking();
 
   const renderPlayerAvatar = (player: any, size: number = 60) => (
     <View style={{
@@ -58,14 +94,14 @@ export default function RankingScreen() {
       }}>
         <View style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-            <Text style={{ color: Colors.text, fontSize: 13 }}>Presença</Text>
+            <Text style={{ color: Colors.text, fontSize: 13 }}>Presença ({entry.matches})</Text>
             <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
               +{pointsBreakdown.presence}
             </Text>
           </View>
           {pointsBreakdown.victories > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ color: Colors.text, fontSize: 13 }}>Vitórias ({entry.wins})</Text>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Vitória ({entry.wins})</Text>
               <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.victories}
               </Text>
@@ -73,7 +109,7 @@ export default function RankingScreen() {
           )}
           {pointsBreakdown.draws > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ color: Colors.text, fontSize: 13 }}>Empates ({entry.draws})</Text>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Empate ({entry.draws})</Text>
               <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.draws}
               </Text>
@@ -81,7 +117,7 @@ export default function RankingScreen() {
           )}
           {pointsBreakdown.goals > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ color: Colors.text, fontSize: 13 }}>Gols marcados ({entry.goals})</Text>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Gol ({entry.goals})</Text>
               <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.goals}
               </Text>
@@ -89,15 +125,23 @@ export default function RankingScreen() {
           )}
           {pointsBreakdown.yellowCards < 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ color: Colors.text, fontSize: 13 }}>Cartões amarelos ({entry.yellowCards})</Text>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Cartão amarelo ({entry.yellowCards})</Text>
               <Text style={{ color: '#FF6B6B', fontWeight: 'bold', fontSize: 13 }}>
                 {pointsBreakdown.yellowCards}
               </Text>
             </View>
           )}
+          {pointsBreakdown.secondYellowCards < 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Expulsão por 2 amarelos ({entry.secondYellowCards})</Text>
+              <Text style={{ color: '#FF0000', fontWeight: 'bold', fontSize: 13 }}>
+                {pointsBreakdown.secondYellowCards}
+              </Text>
+            </View>
+          )}
           {pointsBreakdown.redCards < 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 0 }}>
-              <Text style={{ color: Colors.text, fontSize: 13 }}>Cartões vermelhos ({entry.redCards})</Text>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Expulsão por vermelho direto ({entry.redCards})</Text>
               <Text style={{ color: '#FF0000', fontWeight: 'bold', fontSize: 13 }}>
                 {pointsBreakdown.redCards}
               </Text>
@@ -123,18 +167,97 @@ export default function RankingScreen() {
             fontWeight: 'bold',
             color: Colors.text,
             textAlign: 'center',
+            marginBottom: 16,
           }}>
-            Ranking geral
+            Ranking
           </Text>
+
+          {/* Tabs */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => setActiveTab('geral')}
+              style={{
+                flex: 1,
+                paddingVertical: 10,
+                borderRadius: 8,
+                backgroundColor: activeTab === 'geral' ? Colors.primary : Colors.surface,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{
+                fontSize: 14,
+                fontWeight: 'bold',
+                color: activeTab === 'geral' ? Colors.background : Colors.text,
+              }}>
+                Geral
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setActiveTab('novos')}
+              style={{
+                flex: 1,
+                paddingVertical: 10,
+                borderRadius: 8,
+                backgroundColor: activeTab === 'novos' ? Colors.primary : Colors.surface,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{
+                fontSize: 14,
+                fontWeight: 'bold',
+                color: activeTab === 'novos' ? Colors.background : Colors.text,
+              }}>
+                +Novos
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setActiveTab('veteranos')}
+              style={{
+                flex: 1,
+                paddingVertical: 10,
+                borderRadius: 8,
+                backgroundColor: activeTab === 'veteranos' ? Colors.primary : Colors.surface,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{
+                fontSize: 14,
+                fontWeight: 'bold',
+                color: activeTab === 'veteranos' ? Colors.background : Colors.text,
+              }}>
+                Veteranos
+              </Text>
+            </TouchableOpacity>
+          </View>
+          
+          {/* Total de jogos - apenas para categorias específicas */}
+          {activeTab !== 'geral' && (
+            <View style={{ 
+              marginTop: 12, 
+              paddingTop: 12,
+              borderTopWidth: 1,
+              borderTopColor: Colors.border,
+            }}>
+              <Text style={{
+                fontSize: 13,
+                color: Colors.textSecondary,
+                textAlign: 'center',
+              }}>
+                {getTotalMatchesByCategory()} {getTotalMatchesByCategory() === 1 ? 'jogo realizado' : 'jogos realizados'}
+              </Text>
+            </View>
+          )}
         </View>
 
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 100 }}
         >
-          {ranking.length > 0 && (
+          {filteredRanking.length > 0 && (
             <Card style={{ marginHorizontal: 16, marginBottom: 16, marginTop: 16 }}>
-              {ranking.map((entry: any) => (
+              {filteredRanking.map((entry: any) => (
                 <View key={entry.playerId}>
                   <TouchableOpacity
                     onPress={() => toggleExpanded(entry.playerId)}
@@ -171,15 +294,8 @@ export default function RankingScreen() {
                         fontSize: 16,
                         fontWeight: '600',
                         color: Colors.text,
-                        marginBottom: 2,
                       }}>
                         {entry.player.fullName}
-                      </Text>
-                      <Text style={{
-                        fontSize: 14,
-                        color: Colors.textSecondary,
-                      }}>
-                        {entry.matches} jogos • {entry.goals} gols
                       </Text>
                     </View>
 
@@ -207,7 +323,7 @@ export default function RankingScreen() {
             </Card>
           )}
 
-          {ranking.length === 0 && (
+          {filteredRanking.length === 0 && (
             <Card style={{ margin: 16 }}>
               <Text style={{
                 fontSize: 16,

@@ -16,7 +16,8 @@ export const calculatePlayerRanking = (
     let draws = 0;
     let losses = 0;
     let goals = 0;
-  let yellowCards = 0;
+    let yellowCards = 0;
+    let secondYellowCards = 0;
     let redCards = 0;
 
     let presencePoints = 0;
@@ -24,7 +25,8 @@ export const calculatePlayerRanking = (
     let drawPoints = 0;
     let goalsPoints = 0;
     let yellowCardsPoints = 0;
-  let redCardsPoints = 0;
+    let secondYellowCardsPoints = 0;
+    let redCardsPoints = 0;
     let manOfTheMatchPoints = 0;
 
     matches.forEach(match => {
@@ -73,21 +75,29 @@ export const calculatePlayerRanking = (
         }
 
         // Gols contra: -1 ponto por gol contra
-  const playerOwnGoals = (match.lineup.ownGoals || []).find(og => og.playerId === player.id);
+        const playerOwnGoals = (match.lineup.ownGoals || []).find(og => og.playerId === player.id);
         if (playerOwnGoals && playerOwnGoals.goals > 0) {
           points -= playerOwnGoals.goals;
           goalsPoints -= playerOwnGoals.goals; // contabiliza no breakdown de gols como negativo
         }
 
-        // Cartão amarelo: -1 ponto
-        if (match.lineup.yellowCards.includes(player.id)) {
+        // Verificar se foi expulso por 2 amarelos
+        const hasSecondYellow = ((match.lineup as any).secondYellowCards || []).includes(player.id);
+        
+        if (hasSecondYellow) {
+          // Expulsão por 2 amarelos: -3 pontos (conta como expulsão, não como amarelo)
+          secondYellowCards++;
+          secondYellowCardsPoints -= 3;
+          points -= 3;
+        } else if (match.lineup.yellowCards.includes(player.id)) {
+          // Cartão amarelo simples: -1 ponto
           yellowCards++;
           yellowCardsPoints -= 1;
           points -= 1;
         }
 
-        // Cartão vermelho: -2 pontos
-        if (match.lineup.redCards.includes(player.id)) {
+        // Cartão vermelho direto: -2 pontos (apenas vermelhos que não são por 2 amarelos)
+        if (match.lineup.redCards.includes(player.id) && !hasSecondYellow) {
           redCards++;
           redCardsPoints -= 2;
           points -= 2;
@@ -111,6 +121,7 @@ export const calculatePlayerRanking = (
       losses,
       goals,
       yellowCards,
+      secondYellowCards,
       redCards,
       monthlyPayments: 0,
       position: 0,
@@ -120,6 +131,7 @@ export const calculatePlayerRanking = (
         draws: drawPoints,
         goals: goalsPoints,
         yellowCards: yellowCardsPoints,
+        secondYellowCards: secondYellowCardsPoints,
         redCards: redCardsPoints,
         monthlyPayment: 0,
         manOfTheMatch: manOfTheMatchPoints,

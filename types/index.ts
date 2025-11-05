@@ -95,6 +95,7 @@ export interface PointsBreakdown {
   draws: number;
   goals: number;
   yellowCards: number;
+  secondYellowCards: number;
   redCards: number;
   monthlyPayment: number;
   manOfTheMatch: number;
@@ -110,6 +111,7 @@ export interface RankingEntry {
   losses: number;
   goals: number;
   yellowCards: number;
+  secondYellowCards: number;
   redCards: number;
   monthlyPayments: number;
   position: number;
