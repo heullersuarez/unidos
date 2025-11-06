@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image, Modal, Share } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +27,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(false);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean; actions?: Array<{ label: string; onPress: () => void; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info' }> }>({ visible: false, title: '' });
+  const [showCardModal, setShowCardModal] = useState(false);
 
   const player = players.find(p => p.id === user?.id);
   const playerRanking = ranking.find(r => r.playerId === user?.id);
@@ -95,17 +97,43 @@ export default function ProfileScreen() {
   };
 
   const handleSelectProfilePhoto = () => {
-    console.log('🔥 FOTO CLICADA NO PERFIL - Abrindo opções de foto');
+    const actions: Array<{ label: string; onPress: () => void; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info' }> = [
+      { label: 'Câmera', onPress: () => { setDialog({ visible: false, title: '' }); openImagePicker('camera'); }, variant: 'info' },
+      { label: 'Galeria', onPress: () => { setDialog({ visible: false, title: '' }); openImagePicker('library'); }, variant: 'default' },
+    ];
+
+    // Adiciona opção de remover foto se o jogador tiver foto
+    if (player?.profilePhoto) {
+      actions.push({ 
+        label: 'Remover foto', 
+        onPress: () => { setDialog({ visible: false, title: '' }); handleRemovePhoto(); }, 
+        variant: 'destructive' 
+      });
+    }
+
     setDialog({
       visible: true,
       title: 'Foto de Perfil',
       message: 'Escolha uma opção',
-      actions: [
-        { label: 'Câmera', onPress: () => { setDialog({ visible: false, title: '' }); openImagePicker('camera'); }, variant: 'info' },
-        { label: 'Galeria', onPress: () => { setDialog({ visible: false, title: '' }); openImagePicker('library'); }, variant: 'default' },
-      ],
+      actions,
       onConfirm: () => setDialog({ visible: false, title: '' }),
     });
+  };
+
+  const handleRemovePhoto = async () => {
+    if (!player) return;
+    
+    try {
+      setPhotoLoading(true);
+      await updatePlayer(player.id, {
+        profilePhoto: undefined,
+      });
+      setDialog({ visible: true, title: 'Sucesso', message: 'Foto de perfil removida!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+    } catch (error) {
+      setDialog({ visible: true, title: 'Erro', message: 'Não foi possível remover a foto de perfil', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+    } finally {
+      setPhotoLoading(false);
+    }
   };
 
   const openImagePicker = async (source: 'camera' | 'library') => {
@@ -146,6 +174,16 @@ export default function ProfileScreen() {
       setDialog({ visible: true, title: 'Erro', message: 'Não foi possível atualizar a foto de perfil', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setPhotoLoading(false);
+    }
+  };
+
+  const handleShareCard = async () => {
+    try {
+      await Share.share({
+        message: `⚽ ${player?.fullName}\n🏆 Posição: ${playerRanking?.position}°\n💰 Valor: €${playerRanking?.points.toFixed(2)} mi.\n⚡ Gols: ${playerRanking?.goals}\n\nUnidos FC`,
+      });
+    } catch (error) {
+      // Erro ao compartilhar
     }
   };
 
@@ -222,16 +260,39 @@ export default function ProfileScreen() {
             actions={dialog.actions}
           />
           {/* Card único com layout similar à imagem solicitada */}
-          <Card style={{ marginBottom: 16, padding: 0, backgroundColor: '#fff', borderRadius: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } }}>
-            {/* Header: faixa escura com nome */}
-            <View style={{ backgroundColor: Colors.surface, paddingVertical: 12, paddingHorizontal: 16, borderTopLeftRadius: 12, borderTopRightRadius: 12, marginBottom: 12 }}>
-              <Text style={{ fontSize: 26, fontWeight: '800', color: '#fff', letterSpacing: 0.5 }}>
-                #{player.jerseyNumber ?? '—'}  {player.fullName}
-              </Text>
-            </View>
+          <TouchableOpacity activeOpacity={0.9} onPress={() => setShowCardModal(true)}>
+            <Card style={{ marginBottom: 16, padding: 0, overflow: 'hidden' }}>
+            <LinearGradient
+              colors={['#b8b8b8', '#d8d8d8', '#f0f0f0', '#d8d8d8', '#b8b8b8']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ flex: 1, position: 'relative' }}
+            >
+              {/* Efeito de brilho radial central */}
+              <View style={{
+                position: 'absolute',
+                top: '20%',
+                left: '30%',
+                right: '30%',
+                bottom: '40%',
+                backgroundColor: '#fff',
+                opacity: 0.4,
+                borderRadius: 9999,
+                shadowColor: '#fff',
+                shadowOpacity: 0.8,
+                shadowRadius: 80,
+                shadowOffset: { width: 0, height: 0 }
+              }} />
+
+              {/* Header: faixa com nome */}
+              <View style={{ paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12, position: 'relative', zIndex: 1 }}>
+                <Text style={{ fontSize: 26, fontWeight: '800', color: '#2a2a2a', letterSpacing: 0.5 }}>
+                  #{player.jerseyNumber ?? '—'}  {player.fullName}
+                </Text>
+              </View>
 
             {/* Foto e informações lado a lado */}
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, position: 'relative', zIndex: 1 }}>
               {/* Foto: proporção aumentada, altura bem maior que largura */}
               <View style={{ alignItems: 'center' }}>
                 <TouchableOpacity onPress={handleSelectProfilePhoto} disabled={photoLoading} activeOpacity={0.9}>
@@ -239,15 +300,16 @@ export default function ProfileScreen() {
                     {player.profilePhoto ? (
                       <Image source={{ uri: player.profilePhoto }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
                     ) : (
-                      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                         <Text style={{ fontSize: 36, fontWeight: '700', color: Colors.primary }}>{player.fullName.charAt(0).toUpperCase()}</Text>
+                        <Ionicons name="camera-outline" size={24} color={Colors.textSecondary} />
                       </View>
                     )}
                   </View>
                 </TouchableOpacity>
-                {/* Faixa azul com valor em euros, exatamente igual à imagem */}
-                <View style={{ width: 120, backgroundColor: '#5db9f6', paddingVertical: 6, alignItems: 'center', marginTop: 0, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
-                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, fontFamily: 'sans-serif' }}>
+                {/* Faixa com valor em euros */}
+                <View style={{ width: 120, backgroundColor: Colors.primary, paddingVertical: 6, alignItems: 'center', marginTop: 0, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
+                  <Text style={{ color: '#1a1a1a', fontWeight: '700', fontSize: 18, fontFamily: 'sans-serif' }}>
                     {playerRanking ? `€${playerRanking.points.toFixed(2).replace('.', ',')} mi.` : '€0,00 mi.'}
                   </Text>
                 </View>
@@ -259,196 +321,145 @@ export default function ProfileScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                   <Image source={require('../assets/images/logo.png')} style={{ width: 32, height: 32, marginRight: 8, resizeMode: 'contain' }} />
                   <View>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#222' }}>UNIDOS</Text>
-                    <Text style={{ fontSize: 13, color: '#0074d9', fontWeight: 'bold' }}>{player.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#2a2a2a' }}>UNIDOS</Text>
+                    <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>{player.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
                   </View>
                 </View>
 
                 {/* Nasc/Idade, Nacionalidade, Posição, Altura */}
                 <View style={{ marginBottom: 8 }}>
-                  <Text style={{ fontSize: 13, color: '#555' }}>Nasc/Idade</Text>
-                  <Text style={{ fontSize: 15, color: '#222', fontWeight: 'bold' }}>{formattedBirthDate} ({age} anos)</Text>
+                  <Text style={{ fontSize: 13, color: '#4a4a4a' }}>Nasc/Idade</Text>
+                  <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>{formattedBirthDate} ({age} anos)</Text>
                 </View>
                 <View style={{ marginBottom: 8 }}>
-                  <Text style={{ fontSize: 13, color: '#555' }}>Nacionalidade</Text>
-                  <Text style={{ fontSize: 15, color: '#222', fontWeight: 'bold' }}>🇧🇷 Brasil</Text>
+                  <Text style={{ fontSize: 13, color: '#4a4a4a' }}>Nacionalidade</Text>
+                  <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>🇧🇷 Brasil</Text>
                 </View>
                 <View style={{ marginBottom: 30 }}>
-                  <Text style={{ fontSize: 13, color: '#555' }}>Posição</Text>
-                  <Text style={{ fontSize: 15, color: '#222', fontWeight: 'bold' }}>{player.position ?? '—'}</Text>
+                  <Text style={{ fontSize: 13, color: '#4a4a4a' }}>Posição</Text>
+                  <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>{player.position ?? '—'}</Text>
                 </View>
               </View>
             </View>
+            </LinearGradient>
           </Card>
+          </TouchableOpacity>
 
-          {playerRanking && (
-            <Card style={{ marginBottom: 16 }}>
-              <Text style={{
-                fontSize: 18,
-                fontWeight: 'bold',
-                color: Colors.text,
-                marginBottom: 16,
-                textAlign: 'center',
-              }}>
-                Estatísticas no ranking
-              </Text>
+          {/* Modal para visualização do card em tela cheia */}
+          <Modal
+            visible={showCardModal}
+            transparent={true}
+            animationType="fade"
+            onRequestClose={() => setShowCardModal(false)}
+          >
+            <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.9)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+              {/* Botão fechar */}
+              <TouchableOpacity
+                onPress={() => setShowCardModal(false)}
+                style={{ position: 'absolute', top: 60, right: 20, zIndex: 10 }}
+              >
+                <Ionicons name="close" size={32} color="#fff" />
+              </TouchableOpacity>
 
-              <View style={{
-                flexDirection: 'row',
-                justifyContent: 'space-around',
-                marginBottom: 16,
-              }}>
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 24,
-                    fontWeight: 'bold',
-                    color: Colors.primary,
-                  }}>
-                    {playerRanking.position}°
-                  </Text>
-                  <Text style={{
-                    fontSize: 12,
-                    color: Colors.textSecondary,
-                  }}>
-                    Posição
-                  </Text>
-                </View>
+              {/* Card ampliado */}
+              <View style={{ width: '100%', maxWidth: 400 }}>
+                <Card style={{ padding: 0, overflow: 'hidden' }}>
+                  <LinearGradient
+                    colors={['#b8b8b8', '#d8d8d8', '#f0f0f0', '#d8d8d8', '#b8b8b8']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={{ position: 'relative' }}
+                  >
+                    {/* Efeito de brilho radial central */}
+                    <View style={{
+                      position: 'absolute',
+                      top: '20%',
+                      left: '30%',
+                      right: '30%',
+                      bottom: '40%',
+                      backgroundColor: '#fff',
+                      opacity: 0.4,
+                      borderRadius: 9999,
+                      shadowColor: '#fff',
+                      shadowOpacity: 0.8,
+                      shadowRadius: 80,
+                      shadowOffset: { width: 0, height: 0 }
+                    }} />
 
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 24,
-                    fontWeight: 'bold',
-                    color: Colors.primary,
-                  }}>
-                    {playerRanking.points}
-                  </Text>
-                  <Text style={{
-                    fontSize: 12,
-                    color: Colors.textSecondary,
-                  }}>
-                    Pontos
-                  </Text>
-                </View>
+                    {/* Header */}
+                    <View style={{ paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12, position: 'relative', zIndex: 1 }}>
+                      <Text style={{ fontSize: 26, fontWeight: '800', color: '#2a2a2a', letterSpacing: 0.5 }}>
+                        #{player.jerseyNumber ?? '—'}  {player.fullName}
+                      </Text>
+                    </View>
 
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 24,
-                    fontWeight: 'bold',
-                    color: Colors.primary,
-                  }}>
-                    {playerRanking.matches}
-                  </Text>
-                  <Text style={{
-                    fontSize: 12,
-                    color: Colors.textSecondary,
-                  }}>
-                    Jogos
-                  </Text>
-                </View>
+                    {/* Conteúdo */}
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, position: 'relative', zIndex: 1, paddingBottom: 16 }}>
+                      {/* Foto */}
+                      <View style={{ alignItems: 'center' }}>
+                        <View style={{ width: 120, height: 140, overflow: 'hidden', backgroundColor: Colors.surface }}>
+                          {player.profilePhoto ? (
+                            <Image source={{ uri: player.profilePhoto }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+                          ) : (
+                            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                              <Text style={{ fontSize: 36, fontWeight: '700', color: Colors.primary }}>{player.fullName.charAt(0).toUpperCase()}</Text>
+                            </View>
+                          )}
+                        </View>
+                        {/* Faixa valor */}
+                        <View style={{ width: 120, backgroundColor: Colors.primary, paddingVertical: 6, alignItems: 'center', borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
+                          <Text style={{ color: '#1a1a1a', fontWeight: '700', fontSize: 18 }}>
+                            {playerRanking ? `€${playerRanking.points.toFixed(2).replace('.', ',')} mi.` : '€0,00 mi.'}
+                          </Text>
+                        </View>
+                      </View>
 
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 24,
-                    fontWeight: 'bold',
-                    color: Colors.primary,
-                  }}>
-                    {playerRanking.goals}
-                  </Text>
-                  <Text style={{
-                    fontSize: 12,
-                    color: Colors.textSecondary,
-                  }}>
-                    Gols
-                  </Text>
-                </View>
+                      {/* Informações */}
+                      <View style={{ flex: 1, marginLeft: 18 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                          <Image source={require('../assets/images/logo.png')} style={{ width: 32, height: 32, marginRight: 8, resizeMode: 'contain' }} />
+                          <View>
+                            <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#2a2a2a' }}>UNIDOS</Text>
+                            <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>{player.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                          </View>
+                        </View>
+                        <View style={{ marginBottom: 8 }}>
+                          <Text style={{ fontSize: 13, color: '#4a4a4a' }}>Nasc/Idade</Text>
+                          <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>{formattedBirthDate} ({age} anos)</Text>
+                        </View>
+                        <View style={{ marginBottom: 8 }}>
+                          <Text style={{ fontSize: 13, color: '#4a4a4a' }}>Nacionalidade</Text>
+                          <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>🇧🇷 Brasil</Text>
+                        </View>
+                        <View style={{ marginBottom: 8 }}>
+                          <Text style={{ fontSize: 13, color: '#4a4a4a' }}>Posição</Text>
+                          <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>{player.position ?? '—'}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </LinearGradient>
+                </Card>
               </View>
 
-              <View style={{
-                flexDirection: 'row',
-                justifyContent: 'space-around',
-              }}>
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 16,
-                    fontWeight: '600',
-                    color: Colors.success,
-                  }}>
-                    {playerRanking.wins}
-                  </Text>
-                  <Text style={{
-                    fontSize: 10,
-                    color: Colors.textSecondary,
-                  }}>
-                    Vitórias
-                  </Text>
-                </View>
-
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 16,
-                    fontWeight: '600',
-                    color: Colors.warning,
-                  }}>
-                    {playerRanking.draws}
-                  </Text>
-                  <Text style={{
-                    fontSize: 10,
-                    color: Colors.textSecondary,
-                  }}>
-                    Empates
-                  </Text>
-                </View>
-
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 16,
-                    fontWeight: '600',
-                    color: Colors.error,
-                  }}>
-                    {playerRanking.losses}
-                  </Text>
-                  <Text style={{
-                    fontSize: 10,
-                    color: Colors.textSecondary,
-                  }}>
-                    Derrotas
-                  </Text>
-                </View>
-
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 16,
-                    fontWeight: '600',
-                    color: Colors.warning,
-                  }}>
-                    {playerRanking.yellowCards}
-                  </Text>
-                  <Text style={{
-                    fontSize: 10,
-                    color: Colors.textSecondary,
-                  }}>
-                    Amarelos
-                  </Text>
-                </View>
-
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{
-                    fontSize: 16,
-                    fontWeight: '600',
-                    color: Colors.error,
-                  }}>
-                    {playerRanking.redCards}
-                  </Text>
-                  <Text style={{
-                    fontSize: 10,
-                    color: Colors.textSecondary,
-                  }}>
-                    Vermelhos
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          )}
+              {/* Botão compartilhar */}
+              <TouchableOpacity
+                onPress={handleShareCard}
+                style={{
+                  marginTop: 24,
+                  backgroundColor: Colors.primary,
+                  paddingVertical: 14,
+                  paddingHorizontal: 32,
+                  borderRadius: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8
+                }}
+              >
+                <Ionicons name="share-social" size={20} color="#1a1a1a" />
+                <Text style={{ color: '#1a1a1a', fontSize: 16, fontWeight: 'bold' }}>Compartilhar</Text>
+              </TouchableOpacity>
+            </View>
+          </Modal>
 
           <Card style={{ marginBottom: 16 }}>
             <Text style={{
