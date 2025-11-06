@@ -272,7 +272,6 @@ export default function AddPlayerScreen() {
             maxLength={14}
             leftIcon="card-outline"
             error={errors.cpf}
-            success={!errors.cpf && formData.cpf.length > 0 && AuthService.validateCPF(formData.cpf.replace(/[^\d]/g, ''))}
             onBlur={() => {
               if (!formData.cpf.trim()) {
                 setErrors(prev => ({ ...prev, cpf: 'CPF é obrigatório' }));
@@ -296,7 +295,6 @@ export default function AddPlayerScreen() {
             placeholder="Digite o nome completo"
             leftIcon="person-outline"
             error={errors.fullName}
-            success={!errors.fullName && formData.fullName.trim().length > 0}
             onBlur={() => {
               if (!formData.fullName.trim()) {
                 setErrors(prev => ({ ...prev, fullName: 'Nome completo é obrigatório' }));
@@ -319,7 +317,6 @@ export default function AddPlayerScreen() {
             maxLength={10}
             leftIcon="calendar-outline"
             error={errors.birthDate}
-            success={!errors.birthDate && formData.birthDate.length === 10 && validateDateBR(formData.birthDate)}
             onBlur={() => {
               if (!formData.birthDate.trim()) {
                 setErrors(prev => ({ ...prev, birthDate: 'Data de nascimento é obrigatória' }));
@@ -445,7 +442,6 @@ export default function AddPlayerScreen() {
             maxLength={2}
             leftIcon="shirt-outline"
             error={errors.jerseyNumber}
-            success={!errors.jerseyNumber && !!formData.jerseyNumber && parseInt(formData.jerseyNumber) >= 1 && parseInt(formData.jerseyNumber) <= 99}
             onBlur={() => {
               if (!formData.jerseyNumber.trim()) {
                 setErrors(prev => ({ ...prev, jerseyNumber: 'Número da camisa é obrigatório' }));
@@ -476,7 +472,7 @@ export default function AddPlayerScreen() {
               backgroundColor: Colors.surface,
               borderRadius: 12,
               borderWidth: 1,
-              borderColor: errors.position ? Colors.error : (formData.position ? Colors.success : Colors.border),
+              borderColor: errors.position ? Colors.error : Colors.border,
               overflow: 'hidden',
             }}>
               <Picker
@@ -522,7 +518,6 @@ export default function AddPlayerScreen() {
             maxLength={15}
             leftIcon="call-outline"
             error={errors.phoneNumber}
-            success={!errors.phoneNumber && unmaskDigits(formData.phoneNumber).length === 11}
             onBlur={() => {
               const phoneDigits = unmaskDigits(formData.phoneNumber);
               if (!phoneDigits) {

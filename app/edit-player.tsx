@@ -322,7 +322,6 @@ export default function EditPlayerScreen() {
             placeholder="Digite o nome completo"
             leftIcon="person-outline"
             error={errors.fullName}
-            success={!errors.fullName && formData.fullName.trim().length > 0}
             onBlur={() => {
               if (!formData.fullName.trim()) {
                 setErrors(prev => ({ ...prev, fullName: 'Nome completo é obrigatório' }));
@@ -345,7 +344,6 @@ export default function EditPlayerScreen() {
             maxLength={10}
             leftIcon="calendar-outline"
             error={errors.birthDate}
-            success={!errors.birthDate && formData.birthDate.length === 10 && validateDateBR(formData.birthDate)}
             onBlur={() => {
               if (!formData.birthDate.trim()) {
                 setErrors(prev => ({ ...prev, birthDate: 'Data de Nascimento é obrigatória' }));
@@ -445,7 +443,6 @@ export default function EditPlayerScreen() {
             maxLength={2}
             leftIcon="shirt-outline"
             error={errors.jerseyNumber}
-            success={!errors.jerseyNumber && !!formData.jerseyNumber && parseInt(formData.jerseyNumber) >= 1 && parseInt(formData.jerseyNumber) <= 99}
             onBlur={() => {
               if (!formData.jerseyNumber.trim()) {
                 setErrors(prev => ({ ...prev, jerseyNumber: 'Número da camisa é obrigatório' }));
@@ -476,7 +473,7 @@ export default function EditPlayerScreen() {
               backgroundColor: Colors.surface,
               borderRadius: 12,
               borderWidth: 1,
-              borderColor: errors.position ? Colors.error : (formData.position ? Colors.success : Colors.border),
+              borderColor: errors.position ? Colors.error : Colors.border,
               overflow: 'hidden',
             }}>
               <Picker
@@ -522,7 +519,6 @@ export default function EditPlayerScreen() {
             maxLength={15}
             leftIcon="call-outline"
             error={errors.phoneNumber}
-            success={!errors.phoneNumber && unmaskDigits(formData.phoneNumber).length === 11}
             onBlur={() => {
               const phoneDigits = unmaskDigits(formData.phoneNumber);
               if (!phoneDigits) {

@@ -22,6 +22,11 @@ export default function ProfileScreen() {
     new: '',
     confirm: '',
   });
+  const [passwordErrors, setPasswordErrors] = useState({
+    current: '',
+    new: '',
+    confirm: '',
+  });
   const [showNewPw, setShowNewPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -58,24 +63,29 @@ export default function ProfileScreen() {
   const canSubmitPw = pwScore.valid && confirmValid && passwords.current.trim().length > 0 && !loading;
 
   const handleChangePassword = async () => {
+    // Reset errors
+    setPasswordErrors({ current: '', new: '', confirm: '' });
+
     if (!passwords.current || !passwords.new || !passwords.confirm) {
-      setDialog({ visible: true, title: 'Erro', message: 'Preencha todos os campos', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      if (!passwords.current) setPasswordErrors(prev => ({ ...prev, current: 'Senha atual é obrigatória' }));
+      if (!passwords.new) setPasswordErrors(prev => ({ ...prev, new: 'Nova senha é obrigatória' }));
+      if (!passwords.confirm) setPasswordErrors(prev => ({ ...prev, confirm: 'Confirmação é obrigatória' }));
       return;
     }
 
     if (passwords.new !== passwords.confirm) {
-      setDialog({ visible: true, title: 'Erro', message: 'Nova senha e confirmação não coincidem', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      setPasswordErrors(prev => ({ ...prev, confirm: 'As senhas não coincidem' }));
       return;
     }
 
     // Política de senha: 8+ e pelo menos 3 tipos (minúscula, maiúscula, número, símbolo)
     if (!pwScore.valid) {
-      setDialog({ visible: true, title: 'Erro', message: 'Senha fraca. Use 8+ caracteres e combine letras minúsculas/maiúsculas, números e símbolos.', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      setPasswordErrors(prev => ({ ...prev, new: 'Senha fraca. Use 8+ caracteres e combine letras, números e símbolos' }));
       return;
     }
 
     if (!player || player.password !== passwords.current) {
-      setDialog({ visible: true, title: 'Erro', message: 'Senha atual incorreta', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      setPasswordErrors(prev => ({ ...prev, current: 'Senha atual incorreta' }));
       return;
     }
 
@@ -85,12 +95,13 @@ export default function ProfileScreen() {
       if (success) {
         setDialog({ visible: true, title: 'Sucesso', message: 'Senha alterada com sucesso', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
         setPasswords({ current: '', new: '', confirm: '' });
+        setPasswordErrors({ current: '', new: '', confirm: '' });
         setShowPasswordChange(false);
       } else {
-        setDialog({ visible: true, title: 'Erro', message: 'Não foi possível alterar a senha', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+        setPasswordErrors(prev => ({ ...prev, current: 'Não foi possível alterar a senha' }));
       }
     } catch (error) {
-      setDialog({ visible: true, title: 'Erro', message: 'Ocorreu um erro ao alterar a senha', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      setPasswordErrors(prev => ({ ...prev, current: 'Ocorreu um erro ao alterar a senha' }));
     } finally {
       setLoading(false);
     }
@@ -300,9 +311,18 @@ export default function ProfileScreen() {
                     {player.profilePhoto ? (
                       <Image source={{ uri: player.profilePhoto }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
                     ) : (
-                      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                        <Text style={{ fontSize: 36, fontWeight: '700', color: Colors.primary }}>{player.fullName.charAt(0).toUpperCase()}</Text>
-                        <Ionicons name="camera-outline" size={24} color={Colors.textSecondary} />
+                      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                        {/* Letra inicial centralizada */}
+                        <Text style={{ fontSize: 36, fontWeight: '700', color: Colors.primary }}>
+                          {player.fullName.charAt(0).toUpperCase()}
+                        </Text>
+                        {/* Ícone da câmera mais para baixo */}
+                        <Ionicons
+                          name="camera-outline"
+                          size={24}
+                          color={Colors.textSecondary}
+                          style={{ position: 'absolute', bottom: 8, alignSelf: 'center', opacity: 0.9 }}
+                        />
                       </View>
                     )}
                   </View>
@@ -615,23 +635,29 @@ export default function ProfileScreen() {
                 <Input
                   label="Senha atual"
                   value={passwords.current}
-                  onChangeText={(text) => setPasswords(prev => ({ ...prev, current: text }))}
+                  onChangeText={(text) => {
+                    setPasswords(prev => ({ ...prev, current: text }));
+                    if (passwordErrors.current) setPasswordErrors(prev => ({ ...prev, current: '' }));
+                  }}
                   placeholder="Digite sua senha atual"
                   secureTextEntry
                   leftIcon="lock-closed-outline"
-                  success={passwords.current.length > 0}
+                  error={passwordErrors.current}
                 />
 
                 <Input
                   label="Nova senha"
                   value={passwords.new}
-                  onChangeText={(text) => setPasswords(prev => ({ ...prev, new: text }))}
+                  onChangeText={(text) => {
+                    setPasswords(prev => ({ ...prev, new: text }));
+                    if (passwordErrors.new) setPasswordErrors(prev => ({ ...prev, new: '' }));
+                  }}
                   placeholder="Mínimo 8 caracteres"
                   secureTextEntry={!showNewPw}
                   leftIcon="key-outline"
                   rightIcon={showNewPw ? 'eye-off-outline' : 'eye-outline'}
                   onRightIconPress={() => setShowNewPw(!showNewPw)}
-                  success={pwScore.valid}
+                  error={passwordErrors.new}
                 />
 
                 {/* Medidor de força */}
@@ -652,14 +678,16 @@ export default function ProfileScreen() {
                 <Input
                   label="Confirmar nova senha"
                   value={passwords.confirm}
-                  onChangeText={(text) => setPasswords(prev => ({ ...prev, confirm: text }))}
+                  onChangeText={(text) => {
+                    setPasswords(prev => ({ ...prev, confirm: text }));
+                    if (passwordErrors.confirm) setPasswordErrors(prev => ({ ...prev, confirm: '' }));
+                  }}
                   placeholder="Confirme a nova senha"
                   secureTextEntry={!showConfirmPw}
                   leftIcon="key-outline"
                   rightIcon={showConfirmPw ? 'eye-off-outline' : 'eye-outline'}
                   onRightIconPress={() => setShowConfirmPw(!showConfirmPw)}
-                  success={confirmValid}
-                  error={passwords.confirm.length > 0 && !confirmValid ? 'Senhas não coincidem' : undefined}
+                  error={passwordErrors.confirm}
                 />
 
                 <Button

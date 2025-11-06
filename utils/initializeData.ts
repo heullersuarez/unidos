@@ -1,4 +1,4 @@
-import { Player, Match, MonthlyPayment } from '@/types';
+import { Player, Match, MonthlyPayment, FinancialTransaction } from '@/types';
 import { StorageService } from './storage';
 import { format, subDays, addDays } from 'date-fns';
 
@@ -754,10 +754,13 @@ const createSampleData = async (): Promise<void> => {
     updatedAt: new Date().toISOString(),
   }));
 
+  // Sem transações financeiras de exemplo
+  const sampleTransactions: FinancialTransaction[] = [];
+
   await Promise.all([
     StorageService.setPlayers(samplePlayers),
     StorageService.setMatches(sampleMatches),
     StorageService.setMonthlyPayments(samplePayments),
-    StorageService.setFinancialTransactions([]),
+    StorageService.setFinancialTransactions(sampleTransactions),
   ]);
 };

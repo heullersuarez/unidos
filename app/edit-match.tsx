@@ -536,7 +536,6 @@ export default function EditMatchScreen() {
                 maxLength={10}
                 leftIcon="calendar-outline"
                 error={errors.date}
-                success={!errors.date && formData.date.length === 10 && validateDateBR(formData.date)}
               />
             </View>
 

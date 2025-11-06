@@ -26,6 +26,7 @@ export default function ChangePasswordScreen() {
   const [showPw, setShowPw] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({ newPassword: '', confirmPassword: '' });
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
   useEffect(() => {
@@ -56,6 +57,8 @@ export default function ChangePasswordScreen() {
     if (!canSubmit) return;
 
     setLoading(true);
+    setErrors({ newPassword: '', confirmPassword: '' });
+    
     try {
       await updatePlayer(user.id, { password: newPassword, mustChangePassword: false });
       setDialog({
@@ -70,7 +73,7 @@ export default function ChangePasswordScreen() {
         },
       });
     } catch (e) {
-      setDialog({ visible: true, title: 'Erro', message: 'Não foi possível atualizar a senha. Tente novamente.', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      setErrors({ newPassword: 'Não foi possível atualizar a senha. Tente novamente.', confirmPassword: '' });
     } finally {
       setLoading(false);
     }
@@ -109,13 +112,16 @@ export default function ChangePasswordScreen() {
           <Input
             label="Nova senha"
             value={newPassword}
-            onChangeText={setNewPassword}
+            onChangeText={(text) => {
+              setNewPassword(text);
+              if (errors.newPassword) setErrors(prev => ({ ...prev, newPassword: '' }));
+            }}
             placeholder="Mínimo 8 caracteres"
             secureTextEntry={!showPw}
             leftIcon="lock-closed-outline"
             rightIcon={showPw ? 'eye-off-outline' : 'eye-outline'}
             onRightIconPress={() => setShowPw(!showPw)}
-            success={newPassword.length > 0 && pwValid}
+            error={errors.newPassword}
           />
 
           {/* Strength meter */}
@@ -136,14 +142,16 @@ export default function ChangePasswordScreen() {
           <Input
             label="Confirmar nova senha"
             value={confirmPassword}
-            onChangeText={setConfirmPassword}
+            onChangeText={(text) => {
+              setConfirmPassword(text);
+              if (errors.confirmPassword) setErrors(prev => ({ ...prev, confirmPassword: '' }));
+            }}
             placeholder="Repita a senha"
             secureTextEntry={!showConfirm}
             leftIcon="lock-closed-outline"
             rightIcon={showConfirm ? 'eye-off-outline' : 'eye-outline'}
             onRightIconPress={() => setShowConfirm(!showConfirm)}
-            error={confirmPassword.length > 0 && newPassword !== confirmPassword ? 'As senhas não coincidem' : undefined}
-            success={confirmPassword.length > 0 && newPassword === confirmPassword}
+            error={errors.confirmPassword || (confirmPassword.length > 0 && newPassword !== confirmPassword ? 'As senhas não coincidem' : undefined)}
           />
 
           <Button title="Salvar nova senha" onPress={handleSubmit} loading={loading} disabled={!canSubmit} />

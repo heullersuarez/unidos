@@ -64,3 +64,10 @@ export const maskMoney = (s: string) => {
 export const applyMoneyMask = (s: string) => {
   return maskMoney(s);
 };
+
+export const removeMask = (s: string) => {
+  const digits = unmaskDigits(s);
+  if (!digits) return '0';
+  const num = parseInt(digits, 10);
+  return (num / 100).toString();
+};

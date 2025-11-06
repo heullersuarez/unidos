@@ -119,15 +119,6 @@ export default function Input({
             style={{ marginLeft: 12 }}
           />
         )}
-        
-        {error && !rightIcon && (
-          <Ionicons
-            name="close-circle"
-            size={20}
-            color={Colors.error}
-            style={{ marginLeft: 12 }}
-          />
-        )}
       </View>
       
       {error && (

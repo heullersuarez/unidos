@@ -1,51 +1,96 @@
 import React, { useState, useMemo } from 'react';
-import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
-import { format, getMonth, getYear } from 'date-fns';
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, eachMonthOfInterval, startOfYear, endOfYear } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import Colors from '@/constants/Colors';
-import Card from '@/components/ui/Card';
-import Button from '@/components/ui/Button';
+import { router } from 'expo-router';
+import Svg, { Path, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
+
+type Period = 'monthly' | 'annual';
+
+interface Transaction {
+  id: string;
+  description: string;
+  amount: number;
+  type: 'income' | 'expense';
+  date: string;
+  category?: string;
+}
 
 export default function FinancialScreen() {
-  const { user, players, financialTransactions, monthlyPayments } = useApp();
-  const [selectedTab, setSelectedTab] = useState<'overview' | 'payments' | 'transactions'>('overview');
+  const { user, players, financialTransactions = [], monthlyPayments = [] } = useApp();
+  const [period, setPeriod] = useState<Period>('monthly');
 
-  const currentMonth = format(new Date(), 'MM');
-  const currentYear = getYear(new Date());
+  const screenWidth = Dimensions.get('window').width;
+  const chartWidth = screenWidth - 32;
+  const chartHeight = 200;
 
-  const financialSummary = useMemo(() => {
-    const totalIncome = financialTransactions
+  // Calcular dados financeiros
+  const financialData = useMemo(() => {
+    const now = new Date();
+    const startDate = period === 'monthly' ? startOfMonth(now) : startOfYear(now);
+    const endDate = period === 'monthly' ? endOfMonth(now) : endOfYear(now);
+
+    // Filtrar transações do período
+    const transactions = (financialTransactions as Transaction[]).filter(t => {
+      const date = new Date(t.date);
+      return date >= startDate && date <= endDate;
+    });
+
+    const income = transactions
       .filter(t => t.type === 'income')
       .reduce((sum, t) => sum + t.amount, 0);
 
-    const totalExpenses = financialTransactions
+    const expenses = transactions
       .filter(t => t.type === 'expense')
       .reduce((sum, t) => sum + t.amount, 0);
 
-    const monthlyFees = monthlyPayments
-      .filter(p => p.paid && p.month === currentMonth && p.year === currentYear)
-      .reduce((sum, p) => sum + p.amount, 0);
+    const balance = income - expenses;
 
-    const balance = totalIncome + monthlyFees - totalExpenses;
+    // Gerar pontos do gráfico
+    const points = period === 'monthly'
+      ? eachDayOfInterval({ start: startDate, end: endDate })
+      : eachMonthOfInterval({ start: startDate, end: endDate });
 
-    const paidPlayers = monthlyPayments.filter(
-      p => p.paid && p.month === currentMonth && p.year === currentYear
-    ).length;
+    const chartData = points.map(point => {
+      const periodTransactions = transactions.filter(t => {
+        const date = new Date(t.date);
+        if (period === 'monthly') {
+          return format(date, 'yyyy-MM-dd') === format(point, 'yyyy-MM-dd');
+        } else {
+          return format(date, 'yyyy-MM') === format(point, 'yyyy-MM');
+        }
+      });
 
-    const unpaidPlayers = players.length - paidPlayers;
+      const periodIncome = periodTransactions
+        .filter(t => t.type === 'income')
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      const periodExpenses = periodTransactions
+        .filter(t => t.type === 'expense')
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      return periodIncome - periodExpenses;
+    });
+
+    // Calcular saldo acumulado para o gráfico
+    let accumulated = 0;
+    const accumulatedData = chartData.map(value => {
+      accumulated += value;
+      return accumulated;
+    });
 
     return {
-      totalIncome: totalIncome + monthlyFees,
-      totalExpenses,
+      income,
+      expenses,
       balance,
-      monthlyFees,
-      paidPlayers,
-      unpaidPlayers,
+      chartData: accumulatedData,
+      transactions,
     };
-  }, [financialTransactions, monthlyPayments, currentMonth, currentYear, players]);
+  }, [financialTransactions, period]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -54,495 +99,196 @@ export default function FinancialScreen() {
     }).format(amount);
   };
 
-  const getPaymentStatus = (playerId: string) => {
-    return monthlyPayments.find(
-      p => p.playerId === playerId && p.month === currentMonth && p.year === currentYear
-    )?.paid || false;
+  const generateChartPath = () => {
+    if (financialData.chartData.length === 0) return '';
+
+    const data = financialData.chartData;
+    const max = Math.max(...data.map(Math.abs));
+    const min = Math.min(...data);
+    const range = max - min || 1;
+
+    const points = data.map((value, index) => {
+      const x = (index / (data.length - 1)) * chartWidth;
+      const y = chartHeight - ((value - min) / range) * (chartHeight - 40) - 20;
+      return { x, y };
+    });
+
+    let path = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < points.length; i++) {
+      path += ` L ${points[i].x} ${points[i].y}`;
+    }
+
+    return path;
+  };
+
+  const renderChart = () => {
+    const path = generateChartPath();
+    const isPositive = financialData.balance >= 0;
+
+    return (
+      <View style={{ height: chartHeight, marginTop: 20, marginBottom: 20 }}>
+        <Svg width={chartWidth} height={chartHeight}>
+          <Defs>
+            <SvgLinearGradient id="gradient" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={isPositive ? Colors.success : Colors.error} stopOpacity="0.3" />
+              <Stop offset="1" stopColor={isPositive ? Colors.success : Colors.error} stopOpacity="0" />
+            </SvgLinearGradient>
+          </Defs>
+          {path && (
+            <>
+              <Path
+                d={`${path} L ${chartWidth} ${chartHeight} L 0 ${chartHeight} Z`}
+                fill="url(#gradient)"
+              />
+              <Path
+                d={path}
+                stroke={isPositive ? Colors.success : Colors.error}
+                strokeWidth="2"
+                fill="none"
+              />
+            </>
+          )}
+        </Svg>
+      </View>
+    );
   };
 
   const renderOverview = () => (
-    <>
-      <Card style={{ marginBottom: 16 }}>
-        <Text style={{
-          fontSize: 18,
-          fontWeight: 'bold',
-          color: Colors.text,
-          marginBottom: 16,
-          textAlign: 'center',
-        }}>
-          Resumo Financeiro - {format(new Date(), 'MMMM/yyyy')}
-        </Text>
-
-        <View style={{
-          flexDirection: 'row',
-          justifyContent: 'space-around',
-          marginBottom: 16,
-        }}>
-          <View style={{ alignItems: 'center' }}>
-            <Text style={{
-              fontSize: 20,
-              fontWeight: 'bold',
-              color: Colors.success,
-            }}>
-              {formatCurrency(financialSummary.totalIncome)}
-            </Text>
-            <Text style={{
-              fontSize: 12,
-              color: Colors.textSecondary,
-            }}>
-              Receitas
-            </Text>
-          </View>
-
-          <View style={{ alignItems: 'center' }}>
-            <Text style={{
-              fontSize: 20,
-              fontWeight: 'bold',
-              color: Colors.error,
-            }}>
-              {formatCurrency(financialSummary.totalExpenses)}
-            </Text>
-            <Text style={{
-              fontSize: 12,
-              color: Colors.textSecondary,
-            }}>
-              Despesas
-            </Text>
-          </View>
-
-          <View style={{ alignItems: 'center' }}>
-            <Text style={{
-              fontSize: 20,
-              fontWeight: 'bold',
-              color: financialSummary.balance >= 0 ? Colors.primary : Colors.error,
-            }}>
-              {formatCurrency(financialSummary.balance)}
-            </Text>
-            <Text style={{
-              fontSize: 12,
-              color: Colors.textSecondary,
-            }}>
-              Saldo
-            </Text>
-          </View>
-        </View>
-
-        <View style={{
-          backgroundColor: Colors.surface,
-          padding: 12,
-          borderRadius: 8,
-        }}>
-          <Text style={{
-            fontSize: 14,
-            color: Colors.textSecondary,
-            marginBottom: 4,
-          }}>
-            Mensalidades deste mês:
+    <ScrollView 
+      style={{ flex: 1 }} 
+      contentContainerStyle={{ paddingBottom: 100 }}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Balanço e Período */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <Text style={{ fontSize: 14, color: Colors.textSecondary }}>
+            {period === 'monthly' ? 'Balanço mensal' : 'Balanço anual'}
           </Text>
-          <Text style={{
-            fontSize: 16,
-            fontWeight: '600',
-            color: Colors.text,
-          }}>
-            {financialSummary.paidPlayers} pagos • {financialSummary.unpaidPlayers} pendentes
-          </Text>
-        </View>
-      </Card>
-
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
-        <Button
-          title="Registrar Receita"
-          onPress={() => {}
-            // router.push('/add-transaction?type=income')
-          }
-          style={{ flex: 1 }}
-          size="small"
-        />
-        <Button
-          title="Registrar Despesa"
-          onPress={() => {}
-            // router.push('/add-transaction?type=expense')
-          }
-          variant="outline"
-          style={{ flex: 1 }}
-          size="small"
-        />
-      </View>
-
-      <Card>
-        <Text style={{
-          fontSize: 16,
-          fontWeight: 'bold',
-          color: Colors.text,
-          marginBottom: 12,
-        }}>
-          Últimas Transações
-        </Text>
-
-        {financialTransactions.slice(0, 5).map((transaction) => (
-          <View
-            key={transaction.id}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingVertical: 8,
-              borderBottomWidth: 1,
-              borderBottomColor: Colors.border,
-            }}
-          >
-            <Ionicons
-              name={transaction.type === 'income' ? 'trending-up' : 'trending-down'}
-              size={20}
-              color={transaction.type === 'income' ? Colors.success : Colors.error}
-              style={{ marginRight: 12 }}
-            />
-
-            <View style={{ flex: 1 }}>
-              <Text style={{
-                fontSize: 14,
-                fontWeight: '500',
-                color: Colors.text,
-              }}>
-                {transaction.description}
-              </Text>
-              <Text style={{
-                fontSize: 12,
-                color: Colors.textSecondary,
-              }}>
-                {format(new Date(transaction.date), 'dd/MM/yyyy')}
-              </Text>
-            </View>
-
-            <Text style={{
-              fontSize: 14,
-              fontWeight: 'bold',
-              color: transaction.type === 'income' ? Colors.success : Colors.error,
-            }}>
-              {transaction.type === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}
-            </Text>
-          </View>
-        ))}
-
-        {financialTransactions.length === 0 && (
-          <Text style={{
-            fontSize: 14,
-            color: Colors.textSecondary,
-            textAlign: 'center',
-            paddingVertical: 16,
-          }}>
-            Nenhuma transação registrada
-          </Text>
-        )}
-      </Card>
-    </>
-  );
-
-  const renderPayments = () => (
-    <Card>
-      <View style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 16,
-      }}>
-        <Text style={{
-          fontSize: 16,
-          fontWeight: 'bold',
-          color: Colors.text,
-        }}>
-          Mensalidades - {format(new Date(), 'MMMM/yyyy')}
-        </Text>
-
-        {user?.isAdmin && (
           <TouchableOpacity
-            onPress={() => {}}
-              // router.push('/manage-payments')
+            onPress={() => setPeriod(period === 'monthly' ? 'annual' : 'monthly')}
             style={{
-              backgroundColor: Colors.primary,
-              borderRadius: 16,
-              width: 32,
-              height: 32,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="settings" size={16} color={Colors.background} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {players.map((player) => {
-        const isPaid = getPaymentStatus(player.id);
-        
-        return (
-          <View
-            key={player.id}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingVertical: 12,
-              borderBottomWidth: 1,
-              borderBottomColor: Colors.border,
-            }}
-          >
-            <View style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
               backgroundColor: Colors.surface,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginRight: 12,
-              borderWidth: 2,
-              borderColor: isPaid ? Colors.success : Colors.error,
-            }}>
-              <Text style={{
-                fontSize: 16,
-                fontWeight: 'bold',
-                color: isPaid ? Colors.success : Colors.error,
-              }}>
-                {player.fullName.charAt(0).toUpperCase()}
-              </Text>
-            </View>
-
-            <View style={{ flex: 1 }}>
-              <Text style={{
-                fontSize: 14,
-                fontWeight: '500',
-                color: Colors.text,
-              }}>
-                {player.fullName}
-              </Text>
-              <Text style={{
-                fontSize: 12,
-                color: Colors.textSecondary,
-              }}>
-                R$ 50,00
-              </Text>
-            </View>
-
-            <View style={{
-              backgroundColor: isPaid ? Colors.success : Colors.error,
               paddingHorizontal: 12,
-              paddingVertical: 4,
-              borderRadius: 12,
-            }}>
-              <Text style={{
-                fontSize: 12,
-                fontWeight: '600',
-                color: Colors.background,
-              }}>
-                {isPaid ? 'PAGO' : 'PENDENTE'}
-              </Text>
-            </View>
-          </View>
-        );
-      })}
-    </Card>
-  );
-
-  const renderTransactions = () => (
-    <Card>
-      <View style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 16,
-      }}>
-        <Text style={{
-          fontSize: 16,
-          fontWeight: 'bold',
-          color: Colors.text,
-        }}>
-          Todas as Transações
-        </Text>
-
-        {user?.isAdmin && (
-          <TouchableOpacity
-            onPress={ () => {}
-              // () => router.push('/add-transaction')
-            }
-            style={{
-              backgroundColor: Colors.primary,
+              paddingVertical: 6,
               borderRadius: 16,
-              width: 32,
-              height: 32,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="add" size={16} color={Colors.background} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {financialTransactions
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-        .map((transaction) => (
-          <View
-            key={transaction.id}
-            style={{
               flexDirection: 'row',
               alignItems: 'center',
-              paddingVertical: 8,
-              borderBottomWidth: 1,
-              borderBottomColor: Colors.border,
+              gap: 4,
             }}
           >
-            <Ionicons
-              name={transaction.type === 'income' ? 'trending-up' : 'trending-down'}
-              size={20}
-              color={transaction.type === 'income' ? Colors.success : Colors.error}
-              style={{ marginRight: 12 }}
-            />
+            <Text style={{ fontSize: 12, color: Colors.text, fontWeight: '600' }}>
+              {period === 'monthly' ? 'Mensal' : 'Anual'}
+            </Text>
+            <Ionicons name="chevron-down" size={14} color={Colors.text} />
+          </TouchableOpacity>
+        </View>
 
-            <View style={{ flex: 1 }}>
-              <Text style={{
-                fontSize: 14,
-                fontWeight: '500',
-                color: Colors.text,
-              }}>
-                {transaction.description}
-              </Text>
-              <Text style={{
-                fontSize: 12,
-                color: Colors.textSecondary,
-              }}>
-                {transaction.category} • {format(new Date(transaction.date), 'dd/MM/yyyy')}
+        <Text style={{
+          fontSize: 40,
+          fontWeight: 'bold',
+          color: financialData.balance >= 0 ? Colors.success : Colors.error,
+        }}>
+          {formatCurrency(financialData.balance)}
+        </Text>
+
+        {renderChart()}
+      </View>
+
+      {/* Cards de Entrada e Saída */}
+      <View style={{ 
+        flexDirection: 'row', 
+        paddingHorizontal: 16, 
+        gap: 12,
+        marginBottom: 24,
+      }}>
+        <TouchableOpacity
+          onPress={() => router.push({ pathname: '/financial-transactions', params: { type: 'income' } })}
+          style={{ flex: 1 }}
+        >
+          <View style={{
+            backgroundColor: Colors.surface,
+            borderRadius: 16,
+            padding: 16,
+          }}>
+            <View style={{
+              backgroundColor: 'rgba(76, 175, 80, 0.2)',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 8,
+              alignSelf: 'flex-start',
+              marginBottom: 8,
+            }}>
+              <Text style={{ fontSize: 12, color: Colors.success, fontWeight: '600' }}>
+                Entradas
               </Text>
             </View>
-
             <Text style={{
-              fontSize: 14,
+              fontSize: 20,
               fontWeight: 'bold',
-              color: transaction.type === 'income' ? Colors.success : Colors.error,
+              color: Colors.text,
             }}>
-              {transaction.type === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}
+              {formatCurrency(financialData.income)}
             </Text>
           </View>
-        ))}
+        </TouchableOpacity>
 
-      {financialTransactions.length === 0 && (
-        <Text style={{
-          fontSize: 14,
-          color: Colors.textSecondary,
-          textAlign: 'center',
-          paddingVertical: 16,
-        }}>
-          Nenhuma transação registrada
-        </Text>
-      )}
-    </Card>
+        <TouchableOpacity
+          onPress={() => router.push({ pathname: '/financial-transactions', params: { type: 'expense' } })}
+          style={{ flex: 1 }}
+        >
+          <View style={{
+            backgroundColor: Colors.surface,
+            borderRadius: 16,
+            padding: 16,
+          }}>
+            <View style={{
+              backgroundColor: 'rgba(244, 67, 54, 0.2)',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 8,
+              alignSelf: 'flex-start',
+              marginBottom: 8,
+            }}>
+              <Text style={{ fontSize: 12, color: Colors.error, fontWeight: '600' }}>
+                Saídas
+              </Text>
+            </View>
+            <Text style={{
+              fontSize: 20,
+              fontWeight: 'bold',
+              color: Colors.text,
+            }}>
+              {formatCurrency(financialData.expenses)}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
   );
 
   return (
     <>
       <StatusBar style="light" />
       <View style={{ flex: 1, backgroundColor: Colors.background }}>
+        {/* Header */}
         <View style={{
           paddingTop: 60,
           paddingHorizontal: 16,
           paddingBottom: 16,
-          backgroundColor: Colors.surface,
+          backgroundColor: Colors.background,
         }}>
           <Text style={{
-            fontSize: 24,
+            fontSize: 28,
             fontWeight: 'bold',
             color: Colors.text,
-            textAlign: 'center',
-            marginBottom: 16,
           }}>
             Financeiro
           </Text>
-
-          <View style={{
-            flexDirection: 'row',
-            backgroundColor: Colors.background,
-            borderRadius: 8,
-            padding: 4,
-            opacity: 0.5,
-          }}>
-            {[
-              { key: 'overview', label: 'Resumo' },
-              { key: 'payments', label: 'Mensalidades' },
-              { key: 'transactions', label: 'Transações' },
-            ].map((tab) => (
-              <TouchableOpacity
-                key={tab.key}
-                onPress={() => setSelectedTab(tab.key as any)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 8,
-                  paddingHorizontal: 12,
-                  backgroundColor: selectedTab === tab.key ? Colors.primary : 'transparent',
-                  borderRadius: 6,
-                  alignItems: 'center',
-                }}
-                disabled
-              >
-                <Text style={{
-                  fontSize: 12,
-                  fontWeight: '600',
-                  color: selectedTab === tab.key ? Colors.background : Colors.textSecondary,
-                }}>
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
         </View>
 
-        <ScrollView
-          style={{ flex: 1, opacity: 0.5 }}
-          contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
-          scrollEnabled={false}
-        >
-          {selectedTab === 'overview' && renderOverview()}
-          {selectedTab === 'payments' && renderPayments()}
-          {selectedTab === 'transactions' && renderTransactions()}
-        </ScrollView>
-
-        <View style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 999,
-        }}>
-          <View style={{
-            backgroundColor: Colors.surface,
-            borderRadius: 16,
-            padding: 32,
-            alignItems: 'center',
-          }}>
-            <Ionicons
-              name="hammer-outline"
-              size={64}
-              color={Colors.primary}
-              style={{ marginBottom: 16 }}
-            />
-            <Text style={{
-              fontSize: 24,
-              fontWeight: 'bold',
-              color: Colors.text,
-              marginBottom: 8,
-              textAlign: 'center',
-            }}>
-              Em desenvolvimento
-            </Text>
-            <Text style={{
-              fontSize: 14,
-              color: Colors.textSecondary,
-              textAlign: 'center',
-            }}>
-              Esta funcionalidade está sendo aprimorada
-            </Text>
-          </View>
-        </View>
+        {/* Content */}
+        {renderOverview()}
       </View>
     </>
   );

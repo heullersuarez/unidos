@@ -45,10 +45,10 @@ export default function LoginScreen() {
       const success = await login(cleanedCpf, password);
       
       if (!success) {
-        setDialog({ visible: true, title: 'Erro', message: 'CPF ou senha incorretos', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+        setErrors({ cpf: 'CPF ou senha incorretos', password: '' });
       }
     } catch (error) {
-      setDialog({ visible: true, title: 'Erro', message: 'Ocorreu um erro ao fazer login', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      setErrors({ cpf: 'Ocorreu um erro ao fazer login', password: '' });
     } finally {
       setLoading(false);
     }
@@ -118,7 +118,6 @@ export default function LoginScreen() {
               maxLength={14}
               leftIcon="person-outline"
               error={errors.cpf}
-              success={!errors.cpf && cpf.length > 0 && AuthService.validateCPF(cpf.replace(/[^\d]/g, ''))}
             />
 
             <Input
@@ -136,7 +135,6 @@ export default function LoginScreen() {
               rightIcon={showPassword ? "eye-off-outline" : "eye-outline"}
               onRightIconPress={() => setShowPassword(!showPassword)}
               error={errors.password}
-              success={!errors.password && password.length > 0}
             />
 
             <Pressable onPress={() => router.push('/(auth)/recover-password')} style={{ alignSelf: 'flex-end', marginTop: 6 }}>

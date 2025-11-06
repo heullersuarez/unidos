@@ -704,7 +704,6 @@ export default function AddMatchScreen() {
               maxLength={10}
               leftIcon="calendar-outline"
               error={errors.date}
-              success={!errors.date && formData.date.length === 10 && validateDateBR(formData.date)}
               onBlur={() => {
                 if (!formData.date.trim()) {
                   setErrors(prev => ({ ...prev, date: 'Data é obrigatória' }));

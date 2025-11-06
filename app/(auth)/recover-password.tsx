@@ -227,7 +227,6 @@ export default function RecoverPasswordScreen() {
             maxLength={14}
             leftIcon="person-outline"
             error={errors.cpf}
-            success={!errors.cpf && cpf.length > 0 && AuthService.validateCPF(cpf.replace(/[^\d]/g, ''))}
           />
           <Input
             label="Telefone *"
@@ -238,7 +237,6 @@ export default function RecoverPasswordScreen() {
             maxLength={15}
             leftIcon="call-outline"
             error={errors.phone}
-            success={!errors.phone && unmaskDigits(phone).length === 11}
             onBlur={() => {
               const phoneDigits = unmaskDigits(phone);
               if (!phoneDigits) {
@@ -301,7 +299,6 @@ export default function RecoverPasswordScreen() {
             leftIcon="lock-closed-outline"
             rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
             onRightIconPress={() => setShowPassword(!showPassword)}
-            success={newPassword.length > 0 && pwValid}
           />
 
           {/* Strength meter */}
@@ -329,7 +326,6 @@ export default function RecoverPasswordScreen() {
             rightIcon={showConfirm ? 'eye-off-outline' : 'eye-outline'}
             onRightIconPress={() => setShowConfirm(!showConfirm)}
             error={confirmPassword.length > 0 && newPassword !== confirmPassword ? 'As senhas não coincidem' : undefined}
-            success={confirmPassword.length > 0 && newPassword === confirmPassword}
           />
 
           <Button title="Salvar nova senha" onPress={handleSetNewPassword} disabled={!canSubmit} style={{ marginTop: 16 }} />
