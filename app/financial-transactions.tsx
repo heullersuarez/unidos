@@ -3,7 +3,6 @@ import { View, Text, ScrollView, TouchableOpacity, FlatList } from 'react-native
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
-import { ReceiptAttachment } from '@/types';
 import { format, isBefore } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import Colors from '@/constants/Colors';
@@ -180,8 +179,8 @@ export default function FinancialTransactionsScreen() {
           ? `Mensalidade - ${playerName ?? 'Jogador'}`
           : transaction.description;
         const subtitle = isMonthlyFee && relatedPayment
-          ? `${format(new Date(relatedPayment.year, parseInt(relatedPayment.month) - 1, 1), "MMMM", { locale: ptBR })} • ${format(new Date(relatedPayment.paidAt ?? transaction.date), 'dd/MM/yyyy')}`
-          : format(new Date(transaction.date), "d 'de' MMMM", { locale: ptBR });
+          ? format(new Date(relatedPayment.paidAt ?? transaction.date), 'dd/MM/yyyy HH:mm')
+          : format(new Date(transaction.date), 'dd/MM/yyyy HH:mm');
         return (
           <View
             key={transaction.id}
@@ -212,12 +211,8 @@ export default function FinancialTransactionsScreen() {
             </View>
 
             <View style={{ flex: 1 }}>
-              <Text style={{
-                fontSize: 14,
-                fontWeight: '500',
-                color: Colors.text,
-              }}>
-                {title}
+              <Text style={{ fontSize: 14, fontWeight: '500', color: Colors.text }}>
+                {isMonthlyFee ? 'Mensalidade' : title}
               </Text>
               <Text style={{
                 fontSize: 12,
@@ -261,8 +256,6 @@ export default function FinancialTransactionsScreen() {
     amount: number;
     paid: boolean;
     paidAt?: string;
-    paymentMethod?: 'dinheiro' | 'pix';
-    receiptAttachment?: ReceiptAttachment;
   }
 
   interface MonthStats {
@@ -292,16 +285,27 @@ export default function FinancialTransactionsScreen() {
       const [yearStr, monthStr] = key.split('-');
       const year = parseInt(yearStr, 10);
       const monthDate = new Date(year, parseInt(monthStr, 10) - 1);
-      const paid = payments.filter(p => p.paid).length;
-      const pending = payments.filter(p => !p.paid && monthDate >= new Date(now.getFullYear(), now.getMonth())).length;
-      const overdue = payments.filter(p => !p.paid && monthDate < new Date(now.getFullYear(), now.getMonth())).length;
+      const baseline = new Date(now.getFullYear(), now.getMonth());
+      const paidPayments = payments
+        .filter(p => p.paid)
+        .sort((a,b) => {
+          const dateA = a.paidAt ? new Date(a.paidAt).getTime() : 0;
+          const dateB = b.paidAt ? new Date(b.paidAt).getTime() : 0;
+          return dateB - dateA; // recentes primeiro
+        });
+      const overduePayments = payments
+        .filter(p => !p.paid && monthDate < baseline)
+        .sort((a,b) => a.playerName.localeCompare(b.playerName));
+      const pendingPayments = payments
+        .filter(p => !p.paid && monthDate >= baseline)
+        .sort((a,b) => a.playerName.localeCompare(b.playerName));
       monthStats.push({
         month: monthStr,
         year,
-        paid,
-        pending,
-        overdue,
-        payments: payments.sort((a,b) => a.paid === b.paid ? a.playerName.localeCompare(b.playerName) : (a.paid ? 1 : -1)),
+        paid: paidPayments.length,
+        pending: pendingPayments.length,
+        overdue: overduePayments.length,
+        payments: [...overduePayments, ...pendingPayments, ...paidPayments],
       });
     });
     return monthStats.sort((a,b) => a.year === b.year ? parseInt(b.month)-parseInt(a.month) : b.year - a.year);
@@ -313,14 +317,12 @@ export default function FinancialTransactionsScreen() {
     setDialogVisible(true);
   };
 
-  const handleConfirmPayment = async (paymentMethod: 'dinheiro' | 'pix', receipt?: ReceiptAttachment) => {
+  const handleConfirmPayment = async () => {
     if (!selectedPayment) return;
     try {
       await updateMonthlyPayment(selectedPayment.id, {
         paid: true,
         paidAt: new Date().toISOString(),
-        paymentMethod,
-        receiptAttachment: receipt,
       });
       await refreshData();
       setDialogVisible(false);
@@ -355,24 +357,35 @@ export default function FinancialTransactionsScreen() {
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>
-                {monthNames[monthStat.month]} de {monthStat.year}
-              </Text>
+              <View style={{ marginBottom: 8, alignItems: 'flex-start' }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>
+                  {monthNames[monthStat.month]}
+                </Text>
+                <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
+                  {monthStat.year}
+                </Text>
+              </View>
               <View style={{ flexDirection: 'row', gap: 16 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <View style={{ width:8, height:8, borderRadius:4, backgroundColor: Colors.success }} />
-                  <Text style={{ fontSize:14, color: Colors.textSecondary }}>{monthStat.paid} pagos</Text>
+                  <Text style={{ fontSize:14, color: Colors.textSecondary }}>
+                    {monthStat.paid} {monthStat.paid === 1 ? 'pago' : 'pagos'}
+                  </Text>
                 </View>
                 {monthStat.pending>0 && (
                   <View style={{ flexDirection:'row', alignItems:'center', gap:4 }}>
                     <View style={{ width:8, height:8, borderRadius:4, backgroundColor: Colors.warning }} />
-                    <Text style={{ fontSize:14, color: Colors.textSecondary }}>{monthStat.pending} pendentes</Text>
+                    <Text style={{ fontSize:14, color: Colors.textSecondary }}>
+                      {monthStat.pending} {monthStat.pending === 1 ? 'pendente' : 'pendentes'}
+                    </Text>
                   </View>
                 )}
                 {monthStat.overdue>0 && (
                   <View style={{ flexDirection:'row', alignItems:'center', gap:4 }}>
                     <View style={{ width:8, height:8, borderRadius:4, backgroundColor: Colors.error }} />
-                    <Text style={{ fontSize:14, color: Colors.textSecondary }}>{monthStat.overdue} atrasados</Text>
+                    <Text style={{ fontSize:14, color: Colors.textSecondary }}>
+                      {monthStat.overdue} {monthStat.overdue === 1 ? 'atrasado' : 'atrasados'}
+                    </Text>
                   </View>
                 )}
               </View>
@@ -396,11 +409,10 @@ export default function FinancialTransactionsScreen() {
                   <View style={{ flex:1 }}>
                     <Text style={{ fontSize:16, fontWeight:'600', color: Colors.text }}>{payment.playerName}</Text>
                     <Text style={{ fontSize:14, color: Colors.textSecondary, marginTop:2 }}>{formatCurrency(payment.amount)}</Text>
-                    {payment.paid && payment.paymentMethod && (
-                      <View style={{ flexDirection:'row', alignItems:'center', gap:4, marginTop:4 }}>
-                        <Ionicons name={payment.paymentMethod==='pix' ? 'qr-code-outline':'cash-outline'} size={14} color={Colors.textSecondary} />
-                        <Text style={{ fontSize:12, color: Colors.textSecondary }}>{payment.paymentMethod==='pix' ? 'PIX':'Dinheiro'}</Text>
-                      </View>
+                    {payment.paid && payment.paidAt && (
+                      <Text style={{ fontSize:12, color: Colors.textSecondary, marginTop:2 }}>
+                        {format(new Date(payment.paidAt), 'dd/MM/yyyy HH:mm')}
+                      </Text>
                     )}
                   </View>
                   <View style={{ flexDirection:'row', alignItems:'center', gap:8 }}>

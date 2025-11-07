@@ -741,20 +741,23 @@ const createSampleData = async (): Promise<void> => {
 
   const currentYear = new Date().getFullYear();
 
-  // Mensalidades de Outubro - Todas pagas em ambas categorias
-  const octoberPayments: MonthlyPayment[] = samplePlayers.map(player => ({
-    id: `payment_${player.id}_10_${currentYear}`,
-    playerId: player.id,
-    month: '10',
-    year: currentYear,
-    amount: 50,
-    paid: true,
-    paidAt: `${currentYear}-10-${Math.floor(Math.random() * 20) + 5}T10:00:00.000Z`,
-    paymentMethod: Math.random() > 0.5 ? 'pix' : 'dinheiro',
-    financialTransactionId: `transaction_${player.id}_10_${currentYear}`,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  }));
+  // Mensalidades de Outubro (currentYear). Criamos uma mensalidade atrasada: jogador_3 não pagou outubro.
+  const octoberPayments: MonthlyPayment[] = samplePlayers.map(player => {
+    const isOverduePlayer = player.id === 'player_3';
+    const paid = !isOverduePlayer; // Todos pagam exceto player_3
+    return {
+      id: `payment_${player.id}_10_${currentYear}`,
+      playerId: player.id,
+      month: '10',
+      year: currentYear,
+      amount: 50,
+      paid,
+      paidAt: paid ? `${currentYear}-10-${String(Math.floor(Math.random() * 20) + 5).padStart(2,'0')}T10:00:00.000Z` : undefined,
+      financialTransactionId: paid ? `transaction_${player.id}_10_${currentYear}` : undefined,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  });
 
   // Mensalidades de Novembro
   const novosPlayers = samplePlayers.filter(p => p.category === 'novos');
@@ -769,7 +772,6 @@ const createSampleData = async (): Promise<void> => {
     amount: 50,
     paid: index < 3, // Primeiros 3 já pagaram
     paidAt: index < 3 ? `${currentYear}-11-0${index + 2}T10:00:00.000Z` : undefined,
-    paymentMethod: index < 3 ? (index % 2 === 0 ? 'pix' : 'dinheiro') : undefined,
     financialTransactionId: index < 3 ? `transaction_${player.id}_11_${currentYear}` : undefined,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -784,7 +786,6 @@ const createSampleData = async (): Promise<void> => {
     amount: 50,
     paid: index < 7, // Primeiros 7 já pagaram
     paidAt: index < 7 ? `${currentYear}-11-0${index + 1}T10:00:00.000Z` : undefined,
-    paymentMethod: index < 7 ? (index % 2 === 0 ? 'dinheiro' : 'pix') : undefined,
     financialTransactionId: index < 7 ? `transaction_${player.id}_11_${currentYear}` : undefined,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

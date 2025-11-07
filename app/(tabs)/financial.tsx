@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Dimensions, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons, Octicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
@@ -7,6 +7,7 @@ import { format, startOfMonth, endOfMonth, eachDayOfInterval, eachMonthOfInterva
 import { ptBR } from 'date-fns/locale';
 import Colors from '@/constants/Colors';
 import { router } from 'expo-router';
+import Dialog from '@/components/ui/Dialog';
 import Svg, { Path, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 
 type Period = 'monthly' | 'annual';
@@ -23,6 +24,9 @@ interface Transaction {
 export default function FinancialScreen() {
   const { user, players, financialTransactions = [], monthlyPayments = [] } = useApp();
   const [period, setPeriod] = useState<Period>('monthly');
+  const [search, setSearch] = useState('');
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const [showPaymentsDialog, setShowPaymentsDialog] = useState(false);
 
   const screenWidth = Dimensions.get('window').width;
   const chartWidth = screenWidth - 32;
@@ -153,6 +157,24 @@ export default function FinancialScreen() {
     );
   };
 
+  const stripAccents = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '');
+  const filteredPlayers = useMemo(() => {
+    const term = stripAccents(search.trim().toLowerCase());
+    return players.filter(p => term !== '' && stripAccents(p.fullName.toLowerCase()).includes(term));
+  }, [players, search]);
+
+  const selectedPlayerPayments = useMemo(() => {
+    if (!selectedPlayerId) return [];
+    return monthlyPayments
+      .filter(mp => mp.playerId === selectedPlayerId && mp.paid)
+      .sort((a,b) => new Date(b.paidAt ?? b.updatedAt).getTime() - new Date(a.paidAt ?? a.updatedAt).getTime());
+  }, [monthlyPayments, selectedPlayerId]);
+
+  const openPlayerPayments = (playerId: string) => {
+    setSelectedPlayerId(playerId);
+    setShowPaymentsDialog(true);
+  };
+
   const renderOverview = () => (
     <ScrollView 
       style={{ flex: 1 }} 
@@ -266,6 +288,43 @@ export default function FinancialScreen() {
           </View>
         </TouchableOpacity>
       </View>
+
+      {/* Busca de Jogador */}
+      <View style={{ paddingHorizontal:16, marginBottom: 24 }}>
+        <Text style={{ fontSize:16, fontWeight:'600', color: Colors.text, marginBottom:12 }}>Buscar mensalidades pagas</Text>
+        <View style={{ flexDirection:'row', gap:8, marginBottom:12 }}>
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Digite o nome do jogador"
+            placeholderTextColor="rgba(136,136,136,0.5)"
+            style={{ flex:1, backgroundColor: Colors.surface, borderRadius:12, paddingHorizontal:14, paddingVertical:12, fontSize:14, color: Colors.text, borderWidth:1, borderColor: Colors.border }}
+          />
+        </View>
+        {search.trim() !== '' ? (
+          filteredPlayers.length > 0 ? (
+            <View style={{ backgroundColor: Colors.surface, borderRadius:12, borderWidth:1, borderColor: Colors.border, overflow:'hidden' }}>
+              {filteredPlayers.map(p => (
+                <TouchableOpacity
+                  key={p.id}
+                  onPress={() => openPlayerPayments(p.id)}
+                  style={{ padding:12, flexDirection:'row', alignItems:'center', justifyContent:'space-between', borderBottomWidth:1, borderBottomColor: Colors.border }}
+                >
+                  <View style={{ flex:1 }}>
+                    <Text style={{ fontSize:14, fontWeight:'600', color: Colors.text }}>{p.fullName}</Text>
+                    <Text style={{ fontSize:12, color: Colors.textSecondary }}>{p.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <Text style={{ fontSize:14, color: Colors.textSecondary }}>Nenhum jogador encontrado</Text>
+          )
+        ) : (
+          ""
+        )}
+      </View>
     </ScrollView>
   );
 
@@ -291,6 +350,28 @@ export default function FinancialScreen() {
 
         {/* Content */}
         {renderOverview()}
+        <Dialog
+          visible={showPaymentsDialog}
+          title="Mensalidades pagas"
+          variant="info"
+          singleButton
+          confirmText="Fechar"
+          onConfirm={() => { setShowPaymentsDialog(false); setSelectedPlayerId(null); }}
+          content={<View style={{ gap:12 }}>
+            {selectedPlayerPayments.length === 0 && (
+              <Text style={{ fontSize:14, color: Colors.textSecondary }}>Nenhuma mensalidade paga encontrada.</Text>
+            )}
+            {selectedPlayerPayments.map(mp => (
+              <View key={mp.id} style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', backgroundColor: Colors.background, padding:10, borderRadius:8, borderWidth:1, borderColor: Colors.border }}>
+                <View>
+                  <Text style={{ fontSize:14, fontWeight:'600', color: Colors.text }}>{format(new Date(mp.paidAt ?? mp.updatedAt), 'dd/MM/yyyy')}</Text>
+                  <Text style={{ fontSize:12, color: Colors.textSecondary }}>Valor: {formatCurrency(mp.amount)}</Text>
+                </View>
+                <Ionicons name="checkmark-circle" size={22} color={Colors.success} />
+              </View>
+            ))}
+          </View>}
+        />
       </View>
     </>
   );

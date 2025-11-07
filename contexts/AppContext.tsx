@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, ReceiptAttachment } from '@/types';
+import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension } from '@/types';
 import { StorageService } from '@/utils/storage';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking } from '@/utils/ranking';

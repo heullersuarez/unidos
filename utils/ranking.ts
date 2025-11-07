@@ -111,6 +111,11 @@ export const calculatePlayerRanking = (
       }
     });
 
+    // Mensalidades pagas: +5 pontos cada
+    const paidMonthlyPayments = monthlyPayments.filter(mp => mp.playerId === player.id && mp.paid);
+    const monthlyPaymentPoints = paidMonthlyPayments.length * 5;
+    points += monthlyPaymentPoints;
+
     return {
       playerId: player.id,
       player,
@@ -123,7 +128,7 @@ export const calculatePlayerRanking = (
       yellowCards,
       secondYellowCards,
       redCards,
-      monthlyPayments: 0,
+      monthlyPayments: paidMonthlyPayments.length,
       position: 0,
       pointsBreakdown: {
         presence: presencePoints,
@@ -133,7 +138,7 @@ export const calculatePlayerRanking = (
         yellowCards: yellowCardsPoints,
         secondYellowCards: secondYellowCardsPoints,
         redCards: redCardsPoints,
-        monthlyPayment: 0,
+        monthlyPayment: monthlyPaymentPoints,
         manOfTheMatch: manOfTheMatchPoints,
       },
     };

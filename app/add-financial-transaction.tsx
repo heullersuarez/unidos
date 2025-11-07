@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import { applyMoneyMask, removeMask, maskDateBR, validateDateBR, brToIsoDate, isoToBrDate } from '@/helpers/mask';
+import Dialog from '@/components/ui/Dialog';
 
 export default function AddFinancialTransactionScreen() {
   const params = useLocalSearchParams();
@@ -14,7 +15,16 @@ export default function AddFinancialTransactionScreen() {
 
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(isoToBrDate(new Date().toISOString().split('T')[0]));
+  // Mostrar apenas a data atual (sem horário) desabilitada no formulário
+  const formatDateBR = (d: Date) => {
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    const day = pad(d.getDate());
+    const month = pad(d.getMonth() + 1);
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  };
+  const [date, setDate] = useState(formatDateBR(new Date()));
+  const [successVisible, setSuccessVisible] = useState(false);
 
   const isIncome = type === 'income';
 
@@ -35,37 +45,18 @@ export default function AddFinancialTransactionScreen() {
       return;
     }
 
-    if (!date) {
-      Alert.alert('Erro', 'Por favor, informe a data');
-      return;
-    }
-
-    if (!validateDateBR(date)) {
-      Alert.alert('Erro', 'Por favor, informe uma data válida no formato dd/mm/aaaa');
-      return;
-    }
-
     try {
       const newTransaction = {
         type,
         category: (type === 'income' ? 'other' : 'other') as 'other',
         amount: numericAmount,
         description: description.trim(),
-        date: new Date(brToIsoDate(date)).toISOString(),
+        // Data/hora sempre atuais com horário salvo no banco
+        date: new Date().toISOString(),
       };
 
       await addFinancialTransaction(newTransaction);
-
-      Alert.alert(
-        'Sucesso',
-        `${isIncome ? 'Entrada' : 'Saída'} adicionada com sucesso!`,
-        [
-          {
-            text: 'OK',
-            onPress: () => router.back(),
-          },
-        ]
-      );
+      setSuccessVisible(true);
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível salvar a transação');
       console.error('Error saving transaction:', error);
@@ -77,10 +68,7 @@ export default function AddFinancialTransactionScreen() {
     setAmount(masked);
   };
 
-  const handleDateChange = (text: string) => {
-    const masked = maskDateBR(text);
-    setDate(masked);
-  };
+  // Campo de data está desabilitado, sem edição pelo usuário
 
   return (
     <>
@@ -177,7 +165,7 @@ export default function AddFinancialTransactionScreen() {
               />
             </View>
 
-            {/* Data */}
+            {/* Data (desabilitada) */}
             <View>
               <Text style={{
                 fontSize: 14,
@@ -189,11 +177,10 @@ export default function AddFinancialTransactionScreen() {
               </Text>
               <TextInput
                 value={date}
-                onChangeText={handleDateChange}
+                editable={false}
+                selectTextOnFocus={false}
                 placeholder="dd/mm/aaaa"
                 placeholderTextColor="rgba(136, 136, 136, 0.5)"
-                keyboardType="numeric"
-                maxLength={10}
                 style={{
                   backgroundColor: Colors.background,
                   borderRadius: 12,
@@ -228,6 +215,18 @@ export default function AddFinancialTransactionScreen() {
           </TouchableOpacity>
         </ScrollView>
       </View>
+
+      {/* Success Dialog */}
+      <Dialog
+        visible={successVisible}
+        title="Sucesso"
+        message={`${isIncome ? 'Entrada' : 'Saída'} adicionada com sucesso!`}
+        variant="success"
+        singleButton
+        confirmText="OK"
+        onConfirm={() => { setSuccessVisible(false); router.back(); }}
+        onCancel={() => { setSuccessVisible(false); router.back(); }}
+      />
     </>
   );
 }

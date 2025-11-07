@@ -27,8 +27,6 @@ interface PaymentWithPlayer {
   amount: number;
   paid: boolean;
   paidAt?: string;
-  paymentMethod?: 'dinheiro' | 'pix';
-  receiptPhoto?: string;
 }
 
 export default function MonthlyFeesScreen() {
@@ -68,24 +66,27 @@ export default function MonthlyFeesScreen() {
     paymentsByMonth.forEach((payments, key) => {
       const [year, month] = key.split('-');
       const monthDate = new Date(parseInt(year), parseInt(month) - 1);
-      
-      const paid = payments.filter(p => p.paid).length;
-      const pending = payments.filter(p => !p.paid && monthDate >= currentDate).length;
-      const overdue = payments.filter(p => !p.paid && monthDate < currentDate).length;
-      
+      const baseline = new Date(currentDate.getFullYear(), currentDate.getMonth());
+      const paidPayments = payments
+        .filter(p => p.paid)
+        .sort((a,b) => {
+          const dateA = a.paidAt ? new Date(a.paidAt).getTime() : 0;
+          const dateB = b.paidAt ? new Date(b.paidAt).getTime() : 0;
+          return dateB - dateA; // recentes primeiro
+        });
+      const overduePayments = payments
+        .filter(p => !p.paid && monthDate < baseline)
+        .sort((a,b) => a.playerName.localeCompare(b.playerName));
+      const pendingPayments = payments
+        .filter(p => !p.paid && monthDate >= baseline)
+        .sort((a,b) => a.playerName.localeCompare(b.playerName));
       monthStats.push({
         month,
         year: parseInt(year),
-        paid,
-        pending,
-        overdue,
-        payments: payments.sort((a, b) => {
-          // Ordenar: não pagos primeiro, depois por nome
-          if (a.paid === b.paid) {
-            return a.playerName.localeCompare(b.playerName);
-          }
-          return a.paid ? 1 : -1;
-        }),
+        paid: paidPayments.length,
+        pending: pendingPayments.length,
+        overdue: overduePayments.length,
+        payments: [...overduePayments, ...pendingPayments, ...paidPayments],
       });
     });
 
@@ -102,16 +103,15 @@ export default function MonthlyFeesScreen() {
     setDialogVisible(true);
   };
 
-  const handleConfirmPayment = async (paymentMethod: 'dinheiro' | 'pix', receiptPhoto?: string) => {
+  const handleConfirmPayment = async () => {
     if (!selectedPayment) return;
 
     try {
-      await updateMonthlyPayment(selectedPayment.id, {
+      const updateData: any = {
         paid: true,
         paidAt: new Date().toISOString(),
-        paymentMethod,
-        receiptPhoto,
-      });
+      };
+      await updateMonthlyPayment(selectedPayment.id, updateData);
       await refreshData();
       setDialogVisible(false);
       setSelectedPayment(null);
@@ -167,20 +167,20 @@ export default function MonthlyFeesScreen() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>
-                {monthNames[monthStat.month]} de {monthStat.year}
+                {monthNames[monthStat.month]} {monthStat.year}
               </Text>
               <View style={{ flexDirection: 'row', gap: 16 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.success }} />
                   <Text style={{ fontSize: 14, color: Colors.textSecondary }}>
-                    {monthStat.paid} pagos
+                    {monthStat.paid} {monthStat.paid === 1 ? 'pago' : 'pagos'}
                   </Text>
                 </View>
                 {monthStat.pending > 0 && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.warning }} />
                     <Text style={{ fontSize: 14, color: Colors.textSecondary }}>
-                      {monthStat.pending} pendentes
+                      {monthStat.pending} {monthStat.pending === 1 ? 'pendente' : 'pendentes'}
                     </Text>
                   </View>
                 )}
@@ -188,7 +188,7 @@ export default function MonthlyFeesScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.error }} />
                     <Text style={{ fontSize: 14, color: Colors.textSecondary }}>
-                      {monthStat.overdue} atrasados
+                      {monthStat.overdue} {monthStat.overdue === 1 ? 'atrasado' : 'atrasados'}
                     </Text>
                   </View>
                 )}
@@ -233,17 +233,10 @@ export default function MonthlyFeesScreen() {
                     <Text style={{ fontSize: 14, color: Colors.textSecondary, marginTop: 2 }}>
                       {formatCurrency(payment.amount)}
                     </Text>
-                    {payment.paid && payment.paymentMethod && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                        <Ionicons
-                          name={payment.paymentMethod === 'pix' ? 'qr-code-outline' : 'cash-outline'}
-                          size={14}
-                          color={Colors.textSecondary}
-                        />
-                        <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
-                          {payment.paymentMethod === 'pix' ? 'PIX' : 'Dinheiro'}
-                        </Text>
-                      </View>
+                    {payment.paid && payment.paidAt && (
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
+                        Pago em {new Date(payment.paidAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </Text>
                     )}
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -370,7 +363,7 @@ export default function MonthlyFeesScreen() {
         <MonthlyPaymentDialog
           visible={dialogVisible}
           playerName={selectedPayment.playerName}
-          month={selectedPayment.month}
+            month={selectedPayment.month}
           year={selectedPayment.year}
           amount={selectedPayment.amount}
           onConfirm={handleConfirmPayment}

@@ -68,13 +68,6 @@ export interface FinancialTransaction {
   updatedAt: string;
 }
 
-export interface ReceiptAttachment {
-  uri: string;
-  name?: string;
-  mimeType?: string;
-  kind: 'image' | 'document';
-}
-
 export interface MonthlyPayment {
   id: string;
   playerId: string;
@@ -83,9 +76,6 @@ export interface MonthlyPayment {
   amount: number;
   paid: boolean;
   paidAt?: string;
-  paymentMethod?: 'dinheiro' | 'pix';
-  /** Comprovante do PIX: pode ser imagem ou documento */
-  receiptAttachment?: ReceiptAttachment;
   /** Id da transação financeira gerada quando o pagamento é confirmado */
   financialTransactionId?: string;
   createdAt: string;
