@@ -1,15 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, FlatList } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
+import { ReceiptAttachment } from '@/types';
 import { format, isBefore } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import Colors from '@/constants/Colors';
 import { router, useLocalSearchParams } from 'expo-router';
+import MonthlyPaymentDialog from '@/components/MonthlyPaymentDialog';
 
 type TransactionType = 'income' | 'expense';
 type TabType = 'all' | 'monthly';
+type Category = 'novos' | 'veteranos';
 
 interface Transaction {
   id: string;
@@ -18,6 +21,7 @@ interface Transaction {
   type: 'income' | 'expense';
   date: string;
   category?: string;
+  playerId?: string;
 }
 
 interface PlayerPayment {
@@ -44,8 +48,13 @@ interface MonthlyPaymentGroup {
 export default function FinancialTransactionsScreen() {
   const params = useLocalSearchParams();
   const transactionType = (params.type as TransactionType) || 'income';
-  const { players, financialTransactions = [], monthlyPayments = [] } = useApp();
-  const [selectedTab, setSelectedTab] = useState<TabType>('all');
+  const { players, financialTransactions = [], monthlyPayments = [], updateMonthlyPayment, refreshData } = useApp();
+  const initialTabParam = (params.tab as string) === 'monthly' ? 'monthly' : 'all';
+  const [selectedTab, setSelectedTab] = useState<TabType>(initialTabParam as TabType);
+  const [selectedCategory, setSelectedCategory] = useState<Category>('novos');
+  const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
+  const [dialogVisible, setDialogVisible] = useState(false);
+  const [selectedPayment, setSelectedPayment] = useState<any | null>(null);
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set());
 
   const isIncome = transactionType === 'income';
@@ -159,60 +168,75 @@ export default function FinancialTransactionsScreen() {
       padding: 16,
       marginBottom: 16,
     }}>
-      {transactions.map((transaction) => (
-        <View
-          key={transaction.id}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingVertical: 12,
-            borderBottomWidth: 1,
-            borderBottomColor: Colors.border,
-          }}
-        >
-          <View style={{
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: isIncome 
-              ? 'rgba(76, 175, 80, 0.2)' 
-              : 'rgba(244, 67, 54, 0.2)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginRight: 12,
-          }}>
-            <Ionicons
-              name={isIncome ? 'arrow-down' : 'arrow-up'}
-              size={20}
-              color={isIncome ? Colors.success : Colors.error}
-            />
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <Text style={{
-              fontSize: 14,
-              fontWeight: '500',
-              color: Colors.text,
+      {transactions.map((transaction) => {
+        const isMonthlyFee = isIncome && transaction.category === 'monthly_fee';
+        const relatedPayment = isMonthlyFee
+          ? monthlyPayments.find(p => p.financialTransactionId === transaction.id)
+          : undefined;
+        const playerName = isMonthlyFee && transaction.playerId
+          ? players.find(pl => pl.id === transaction.playerId)?.fullName
+          : undefined;
+        const title = isMonthlyFee
+          ? `Mensalidade - ${playerName ?? 'Jogador'}`
+          : transaction.description;
+        const subtitle = isMonthlyFee && relatedPayment
+          ? `${format(new Date(relatedPayment.year, parseInt(relatedPayment.month) - 1, 1), "MMMM", { locale: ptBR })} • ${format(new Date(relatedPayment.paidAt ?? transaction.date), 'dd/MM/yyyy')}`
+          : format(new Date(transaction.date), "d 'de' MMMM", { locale: ptBR });
+        return (
+          <View
+            key={transaction.id}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingVertical: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: Colors.border,
+            }}
+          >
+            <View style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: isIncome 
+                ? 'rgba(76, 175, 80, 0.2)' 
+                : 'rgba(244, 67, 54, 0.2)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 12,
             }}>
-              {transaction.description}
-            </Text>
+              <Ionicons
+                name={isIncome ? 'arrow-down' : 'arrow-up'}
+                size={20}
+                color={isIncome ? Colors.success : Colors.error}
+              />
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={{
+                fontSize: 14,
+                fontWeight: '500',
+                color: Colors.text,
+              }}>
+                {title}
+              </Text>
+              <Text style={{
+                fontSize: 12,
+                color: Colors.textSecondary,
+              }}>
+                {subtitle}
+              </Text>
+            </View>
+
             <Text style={{
-              fontSize: 12,
-              color: Colors.textSecondary,
+              fontSize: 16,
+              fontWeight: 'bold',
+              color: isIncome ? Colors.success : Colors.error,
             }}>
-              {format(new Date(transaction.date), "d 'de' MMMM", { locale: ptBR })}
+              {formatCurrency(transaction.amount)}
             </Text>
           </View>
-
-          <Text style={{
-            fontSize: 16,
-            fontWeight: 'bold',
-            color: isIncome ? Colors.success : Colors.error,
-          }}>
-            {formatCurrency(transaction.amount)}
-          </Text>
-        </View>
-      ))}
+        );
+      })}
 
       {transactions.length === 0 && (
         <Text style={{
@@ -224,6 +248,195 @@ export default function FinancialTransactionsScreen() {
           Nenhuma {isIncome ? 'entrada' : 'saída'} registrada
         </Text>
       )}
+    </View>
+  );
+
+  // ---- MENSALIDADES INTEGRADAS ----
+  interface PaymentWithPlayer {
+    id: string;
+    playerId: string;
+    playerName: string;
+    month: string;
+    year: number;
+    amount: number;
+    paid: boolean;
+    paidAt?: string;
+    paymentMethod?: 'dinheiro' | 'pix';
+    receiptAttachment?: ReceiptAttachment;
+  }
+
+  interface MonthStats {
+    month: string;
+    year: number;
+    paid: number;
+    pending: number;
+    overdue: number;
+    payments: PaymentWithPlayer[];
+  }
+
+  const monthlyData = useMemo(() => {
+    if (selectedTab !== 'monthly') return [] as MonthStats[];
+    const activePlayers = players.filter(p => p.category === selectedCategory);
+    const paymentsByMonth = new Map<string, PaymentWithPlayer[]>();
+    monthlyPayments.forEach(payment => {
+      const player = activePlayers.find(p => p.id === payment.playerId);
+      if (!player) return;
+      const key = `${payment.year}-${payment.month}`;
+      const paymentWithPlayer: PaymentWithPlayer = { ...payment, playerName: player.fullName };
+      if (!paymentsByMonth.has(key)) paymentsByMonth.set(key, []);
+      paymentsByMonth.get(key)!.push(paymentWithPlayer);
+    });
+    const monthStats: MonthStats[] = [];
+    const now = new Date();
+    paymentsByMonth.forEach((payments, key) => {
+      const [yearStr, monthStr] = key.split('-');
+      const year = parseInt(yearStr, 10);
+      const monthDate = new Date(year, parseInt(monthStr, 10) - 1);
+      const paid = payments.filter(p => p.paid).length;
+      const pending = payments.filter(p => !p.paid && monthDate >= new Date(now.getFullYear(), now.getMonth())).length;
+      const overdue = payments.filter(p => !p.paid && monthDate < new Date(now.getFullYear(), now.getMonth())).length;
+      monthStats.push({
+        month: monthStr,
+        year,
+        paid,
+        pending,
+        overdue,
+        payments: payments.sort((a,b) => a.paid === b.paid ? a.playerName.localeCompare(b.playerName) : (a.paid ? 1 : -1)),
+      });
+    });
+    return monthStats.sort((a,b) => a.year === b.year ? parseInt(b.month)-parseInt(a.month) : b.year - a.year);
+  }, [players, monthlyPayments, selectedCategory, selectedTab]);
+
+  const handlePaymentPress = (payment: PaymentWithPlayer) => {
+    if (payment.paid) return;
+    setSelectedPayment(payment);
+    setDialogVisible(true);
+  };
+
+  const handleConfirmPayment = async (paymentMethod: 'dinheiro' | 'pix', receipt?: ReceiptAttachment) => {
+    if (!selectedPayment) return;
+    try {
+      await updateMonthlyPayment(selectedPayment.id, {
+        paid: true,
+        paidAt: new Date().toISOString(),
+        paymentMethod,
+        receiptAttachment: receipt,
+      });
+      await refreshData();
+      setDialogVisible(false);
+      setSelectedPayment(null);
+    } catch (e) {
+      console.error('Erro ao confirmar pagamento', e);
+    }
+  };
+
+  const toggleMonthlyAccordion = (key: string) => {
+    setExpandedMonths(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(key)) newSet.delete(key); else newSet.add(key);
+      return newSet;
+    });
+  };
+
+  const monthNames: Record<string,string> = {
+    '01': 'Janeiro','02':'Fevereiro','03':'Março','04':'Abril','05':'Maio','06':'Junho','07':'Julho','08':'Agosto','09':'Setembro','10':'Outubro','11':'Novembro','12':'Dezembro'
+  };
+
+  const renderMonthAccordion = ({ item: monthStat }: { item: MonthStats }) => {
+    const key = `${monthStat.year}-${monthStat.month}`;
+    const isExpanded = expandedMonths.has(key);
+    const now = new Date();
+    const isCurrentOrFuture = new Date(monthStat.year, parseInt(monthStat.month)-1) >= new Date(now.getFullYear(), now.getMonth());
+    return (
+      <View style={{ marginBottom: 12 }}>
+        <TouchableOpacity
+          onPress={() => toggleMonthlyAccordion(key)}
+          style={{ backgroundColor: Colors.surface, borderRadius: 12, padding: 16 }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginBottom: 8 }}>
+                {monthNames[monthStat.month]} de {monthStat.year}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <View style={{ width:8, height:8, borderRadius:4, backgroundColor: Colors.success }} />
+                  <Text style={{ fontSize:14, color: Colors.textSecondary }}>{monthStat.paid} pagos</Text>
+                </View>
+                {monthStat.pending>0 && (
+                  <View style={{ flexDirection:'row', alignItems:'center', gap:4 }}>
+                    <View style={{ width:8, height:8, borderRadius:4, backgroundColor: Colors.warning }} />
+                    <Text style={{ fontSize:14, color: Colors.textSecondary }}>{monthStat.pending} pendentes</Text>
+                  </View>
+                )}
+                {monthStat.overdue>0 && (
+                  <View style={{ flexDirection:'row', alignItems:'center', gap:4 }}>
+                    <View style={{ width:8, height:8, borderRadius:4, backgroundColor: Colors.error }} />
+                    <Text style={{ fontSize:14, color: Colors.textSecondary }}>{monthStat.overdue} atrasados</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+            <Ionicons name={isExpanded ? 'chevron-up':'chevron-down'} size={24} color={Colors.text} />
+          </View>
+        </TouchableOpacity>
+        {isExpanded && (
+          <View style={{ marginTop:8, gap:8 }}>
+            {monthStat.payments.map(payment => {
+              const isOverdue = !payment.paid && !isCurrentOrFuture;
+              const statusColor = payment.paid ? Colors.success : isOverdue ? Colors.error : Colors.warning;
+              const statusText = payment.paid ? 'Pago' : isOverdue ? 'Atrasado' : 'Pendente';
+              return (
+                <TouchableOpacity
+                  key={payment.id}
+                  onPress={() => handlePaymentPress(payment)}
+                  disabled={payment.paid}
+                  style={{ backgroundColor: Colors.surface, borderRadius:8, padding:12, flexDirection:'row', alignItems:'center', justifyContent:'space-between', borderLeftWidth:4, borderLeftColor: statusColor, opacity: payment.paid?0.7:1 }}
+                >
+                  <View style={{ flex:1 }}>
+                    <Text style={{ fontSize:16, fontWeight:'600', color: Colors.text }}>{payment.playerName}</Text>
+                    <Text style={{ fontSize:14, color: Colors.textSecondary, marginTop:2 }}>{formatCurrency(payment.amount)}</Text>
+                    {payment.paid && payment.paymentMethod && (
+                      <View style={{ flexDirection:'row', alignItems:'center', gap:4, marginTop:4 }}>
+                        <Ionicons name={payment.paymentMethod==='pix' ? 'qr-code-outline':'cash-outline'} size={14} color={Colors.textSecondary} />
+                        <Text style={{ fontSize:12, color: Colors.textSecondary }}>{payment.paymentMethod==='pix' ? 'PIX':'Dinheiro'}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ flexDirection:'row', alignItems:'center', gap:8 }}>
+                    <View style={{ backgroundColor: statusColor+'20', paddingHorizontal:8, paddingVertical:4, borderRadius:6 }}>
+                      <Text style={{ fontSize:12, color: statusColor, fontWeight:'600' }}>{statusText}</Text>
+                    </View>
+                    {!payment.paid && <Ionicons name="checkmark-circle-outline" size={24} color={Colors.textSecondary} />}
+                    {payment.paid && <Ionicons name="checkmark-circle" size={24} color={Colors.success} />}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  const renderMonthlyTab = () => (
+    <View>
+      {/* Category Tabs */}
+      <View style={{ flexDirection:'row', backgroundColor: Colors.surface, borderRadius:12, padding:4, marginBottom:16 }}>
+        <TouchableOpacity onPress={()=>setSelectedCategory('novos')} style={{ flex:1, paddingVertical:10, borderRadius:8, backgroundColor: selectedCategory==='novos'?Colors.primary:'transparent', alignItems:'center' }}>
+          <Text style={{ fontSize:14, fontWeight:'600', color: selectedCategory==='novos'?Colors.background:Colors.textSecondary }}>+Novos</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={()=>setSelectedCategory('veteranos')} style={{ flex:1, paddingVertical:10, borderRadius:8, backgroundColor: selectedCategory==='veteranos'?Colors.primary:'transparent', alignItems:'center' }}>
+          <Text style={{ fontSize:14, fontWeight:'600', color: selectedCategory==='veteranos'?Colors.background:Colors.textSecondary }}>Veteranos</Text>
+        </TouchableOpacity>
+      </View>
+      <FlatList
+        data={monthlyData}
+        renderItem={renderMonthAccordion}
+        keyExtractor={item => `${item.year}-${item.month}`}
+        scrollEnabled={false}
+        ListEmptyComponent={<Text style={{ color: Colors.textSecondary, textAlign:'center', marginTop:32 }}>Nenhuma mensalidade encontrada</Text>}
+      />
     </View>
   );
 
@@ -311,38 +524,52 @@ export default function FinancialTransactionsScreen() {
         )}
 
         {/* Content */}
-        <ScrollView 
-          style={{ flex: 1 }} 
-          contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+        <ScrollView
+          style={{ flex:1 }}
+          contentContainerStyle={{ padding:16, paddingBottom:120 }}
           showsVerticalScrollIndicator={false}
         >
-          {renderAllTransactions()}
+          {selectedTab === 'all' && renderAllTransactions()}
+          {selectedTab === 'monthly' && renderMonthlyTab()}
         </ScrollView>
 
         {/* Floating Action Button */}
-        <TouchableOpacity
-          onPress={() => {
-            router.push(`/add-financial-transaction?type=${transactionType}`);
-          }}
-          style={{
-            position: 'absolute',
-            bottom: 90,
-            right: 20,
-            width: 56,
-            height: 56,
-            borderRadius: 28,
-            backgroundColor: Colors.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.3,
-            shadowRadius: 8,
-            elevation: 8,
-          }}
-        >
-          <Ionicons name="add" size={28} color={Colors.background} />
-        </TouchableOpacity>
+        {selectedTab === 'all' && (
+          <TouchableOpacity
+            onPress={() => {
+              router.push(`/add-financial-transaction?type=${transactionType}`);
+            }}
+            style={{
+              position: 'absolute',
+              bottom: 90,
+              right: 20,
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              backgroundColor: Colors.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.3,
+              shadowRadius: 8,
+              elevation: 8,
+            }}
+          >
+            <Ionicons name="add" size={28} color={Colors.background} />
+          </TouchableOpacity>
+        )}
+        {selectedPayment && (
+          <MonthlyPaymentDialog
+            visible={dialogVisible}
+            playerName={selectedPayment.playerName}
+            month={selectedPayment.month}
+            year={selectedPayment.year}
+            amount={selectedPayment.amount}
+            onConfirm={handleConfirmPayment}
+            onCancel={() => { setDialogVisible(false); setSelectedPayment(null); }}
+          />
+        )}
       </View>
     </>
   );

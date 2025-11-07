@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, Octicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, eachMonthOfInterval, startOfYear, endOfYear } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -166,6 +166,8 @@ export default function FinancialScreen() {
             {period === 'monthly' ? 'Balanço mensal' : 'Balanço anual'}
           </Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Alternar período mensal/anual"
             onPress={() => setPeriod(period === 'monthly' ? 'annual' : 'monthly')}
             style={{
               backgroundColor: Colors.surface,
@@ -174,13 +176,13 @@ export default function FinancialScreen() {
               borderRadius: 16,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 4,
+              gap: 6,
             }}
           >
             <Text style={{ fontSize: 12, color: Colors.text, fontWeight: '600' }}>
               {period === 'monthly' ? 'Mensal' : 'Anual'}
             </Text>
-            <Ionicons name="chevron-down" size={14} color={Colors.text} />
+            <Octicons name="arrow-switch" size={24} color={Colors.text} style={{ opacity: 0.6 }} />
           </TouchableOpacity>
         </View>
 

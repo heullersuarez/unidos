@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension } from '@/types';
+import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, ReceiptAttachment } from '@/types';
 import { StorageService } from '@/utils/storage';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking } from '@/utils/ranking';
@@ -80,14 +80,60 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         StorageService.getSuspensions(),
       ]);
 
+      // Ensure that every paid monthly payment has a corresponding transaction
+      const transactionsById = new Map(financialData.map(t => [t.id, t] as const));
+      const paymentsFixed: MonthlyPayment[] = [];
+      const newTransactions: FinancialTransaction[] = [];
+      for (const p of paymentsData) {
+        if (p.paid && !p.financialTransactionId) {
+          const t: FinancialTransaction = {
+            id: `transaction_${p.id}`,
+            type: 'income',
+            category: 'monthly_fee',
+            amount: p.amount,
+            description: `Mensalidade ${p.month}/${p.year}`,
+            playerId: p.playerId,
+            date: p.paidAt || new Date().toISOString(),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          newTransactions.push(t);
+          paymentsFixed.push({ ...p, financialTransactionId: t.id, updatedAt: new Date().toISOString() });
+        } else if (p.paid && p.financialTransactionId && !transactionsById.has(p.financialTransactionId)) {
+          // Create missing transaction if id set but transaction absent
+          const t: FinancialTransaction = {
+            id: p.financialTransactionId,
+            type: 'income',
+            category: 'monthly_fee',
+            amount: p.amount,
+            description: `Mensalidade ${p.month}/${p.year}`,
+            playerId: p.playerId,
+            date: p.paidAt || new Date().toISOString(),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          newTransactions.push(t);
+          paymentsFixed.push(p);
+        } else {
+          paymentsFixed.push(p);
+        }
+      }
+      const updatedFinancial = newTransactions.length > 0 ? [...financialData, ...newTransactions] : financialData;
+      if (newTransactions.length > 0) {
+        await Promise.all([
+          StorageService.setFinancialTransactions(updatedFinancial),
+          StorageService.setMonthlyPayments(paymentsFixed),
+        ]);
+      }
+
       setUser(userData);
       setPlayers(playersData);
       setMatches(matchesData);
-      setFinancialTransactions(financialData);
-      setMonthlyPayments(paymentsData);
+      setFinancialTransactions(updatedFinancial);
+      setMonthlyPayments(paymentsFixed);
       setSuspensions(suspensionsData);
 
-      const rankingData = calculatePlayerRanking(playersData, matchesData, paymentsData);
+      const rankingData = calculatePlayerRanking(playersData, matchesData, paymentsFixed);
       setRanking(rankingData);
     } catch (error) {
       console.error('Error refreshing data:', error);
@@ -254,32 +300,77 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     await StorageService.setFinancialTransactions(updatedTransactions);
   };
 
-  const addMonthlyPayment = async (paymentData: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+  const addMonthlyPayment = async (paymentData: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt' | 'financialTransactionId'>): Promise<void> => {
+    const now = new Date();
+    const newPaymentId = `payment_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    let financialTransaction: FinancialTransaction | undefined; 
+
+    if (paymentData.paid) {
+      financialTransaction = {
+        id: `transaction_${Date.now()}_${Math.random().toString(36).substr(2,9)}`,
+        type: 'income',
+        category: 'monthly_fee',
+        amount: paymentData.amount,
+        description: `Mensalidade ${paymentData.month}/${paymentData.year}`,
+        playerId: paymentData.playerId,
+        date: paymentData.paidAt || now.toISOString(),
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      };
+    }
+
     const newPayment: MonthlyPayment = {
       ...paymentData,
-      id: `payment_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      id: newPaymentId,
+      financialTransactionId: financialTransaction?.id,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
     };
 
     const updatedPayments = [...monthlyPayments, newPayment];
+    const updatedTransactions = financialTransaction ? [...financialTransactions, financialTransaction] : financialTransactions;
     setMonthlyPayments(updatedPayments);
-    await StorageService.setMonthlyPayments(updatedPayments);
-    
+    setFinancialTransactions(updatedTransactions);
+    await Promise.all([
+      StorageService.setMonthlyPayments(updatedPayments),
+      financialTransaction ? StorageService.setFinancialTransactions(updatedTransactions) : Promise.resolve(),
+    ]);
     const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
     setRanking(rankingData);
   };
 
   const updateMonthlyPayment = async (id: string, updates: Partial<MonthlyPayment>): Promise<void> => {
-    const updatedPayments = monthlyPayments.map(payment =>
-      payment.id === id
-        ? { ...payment, ...updates, updatedAt: new Date().toISOString() }
-        : payment
-    );
-    
+    const now = new Date();
+    let createdTransaction: FinancialTransaction | undefined;
+    const updatedPayments = monthlyPayments.map(payment => {
+      if (payment.id !== id) return payment;
+      const wasPaid = payment.paid;
+      const willBePaid = updates.paid ?? payment.paid;
+      let financialTransactionId = payment.financialTransactionId;
+      if (!wasPaid && willBePaid) {
+        // create new income transaction
+        createdTransaction = {
+          id: `transaction_${Date.now()}_${Math.random().toString(36).substr(2,9)}`,
+          type: 'income',
+            category: 'monthly_fee',
+          amount: updates.amount ?? payment.amount,
+          description: `Mensalidade ${payment.month}/${payment.year}`,
+          playerId: payment.playerId,
+          date: updates.paidAt || new Date().toISOString(),
+          createdAt: now.toISOString(),
+          updatedAt: now.toISOString(),
+        };
+        financialTransactionId = createdTransaction.id;
+      }
+      return { ...payment, ...updates, financialTransactionId, updatedAt: now.toISOString() };
+    });
+    const updatedTransactions = createdTransaction ? [...financialTransactions, createdTransaction] : financialTransactions;
     setMonthlyPayments(updatedPayments);
-    await StorageService.setMonthlyPayments(updatedPayments);
-    
+    if (createdTransaction) setFinancialTransactions(updatedTransactions);
+    await Promise.all([
+      StorageService.setMonthlyPayments(updatedPayments),
+      createdTransaction ? StorageService.setFinancialTransactions(updatedTransactions) : Promise.resolve(),
+    ]);
     const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
     setRanking(rankingData);
   };

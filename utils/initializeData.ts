@@ -739,23 +739,79 @@ const createSampleData = async (): Promise<void> => {
     },
   ];
 
-  const currentMonth = format(new Date(), 'MM');
   const currentYear = new Date().getFullYear();
 
-  const samplePayments: MonthlyPayment[] = samplePlayers.map(player => ({
-    id: `payment_${player.id}_${currentMonth}_${currentYear}`,
+  // Mensalidades de Outubro - Todas pagas em ambas categorias
+  const octoberPayments: MonthlyPayment[] = samplePlayers.map(player => ({
+    id: `payment_${player.id}_10_${currentYear}`,
     playerId: player.id,
-    month: currentMonth,
+    month: '10',
     year: currentYear,
     amount: 50,
-    paid: Math.random() > 0.3,
-    paidAt: Math.random() > 0.3 ? new Date().toISOString() : undefined,
+    paid: true,
+    paidAt: `${currentYear}-10-${Math.floor(Math.random() * 20) + 5}T10:00:00.000Z`,
+    paymentMethod: Math.random() > 0.5 ? 'pix' : 'dinheiro',
+    financialTransactionId: `transaction_${player.id}_10_${currentYear}`,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }));
 
-  // Sem transações financeiras de exemplo
-  const sampleTransactions: FinancialTransaction[] = [];
+  // Mensalidades de Novembro
+  const novosPlayers = samplePlayers.filter(p => p.category === 'novos');
+  const veteranosPlayers = samplePlayers.filter(p => p.category === 'veteranos');
+
+  // +Novos: 3 já pagaram
+  const novemberNovosPayments: MonthlyPayment[] = novosPlayers.map((player, index) => ({
+    id: `payment_${player.id}_11_${currentYear}`,
+    playerId: player.id,
+    month: '11',
+    year: currentYear,
+    amount: 50,
+    paid: index < 3, // Primeiros 3 já pagaram
+    paidAt: index < 3 ? `${currentYear}-11-0${index + 2}T10:00:00.000Z` : undefined,
+    paymentMethod: index < 3 ? (index % 2 === 0 ? 'pix' : 'dinheiro') : undefined,
+    financialTransactionId: index < 3 ? `transaction_${player.id}_11_${currentYear}` : undefined,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
+
+  // Veteranos: 7 já pagaram
+  const novemberVeteranosPayments: MonthlyPayment[] = veteranosPlayers.map((player, index) => ({
+    id: `payment_${player.id}_11_${currentYear}`,
+    playerId: player.id,
+    month: '11',
+    year: currentYear,
+    amount: 50,
+    paid: index < 7, // Primeiros 7 já pagaram
+    paidAt: index < 7 ? `${currentYear}-11-0${index + 1}T10:00:00.000Z` : undefined,
+    paymentMethod: index < 7 ? (index % 2 === 0 ? 'dinheiro' : 'pix') : undefined,
+    financialTransactionId: index < 7 ? `transaction_${player.id}_11_${currentYear}` : undefined,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
+
+  const samplePayments: MonthlyPayment[] = [
+    ...octoberPayments,
+    ...novemberNovosPayments,
+    ...novemberVeteranosPayments,
+  ];
+
+  // Criar transações para todos os pagamentos já pagos
+  const paymentToTransaction = (p: MonthlyPayment): FinancialTransaction => ({
+    id: p.financialTransactionId || `transaction_${p.id}`,
+    type: 'income',
+    category: 'monthly_fee',
+    amount: p.amount,
+    description: `Mensalidade ${p.month}/${p.year}`,
+    playerId: p.playerId,
+    date: p.paidAt || new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+
+  const sampleTransactions: FinancialTransaction[] = samplePayments
+    .filter(p => p.paid)
+    .map(paymentToTransaction);
 
   await Promise.all([
     StorageService.setPlayers(samplePlayers),
