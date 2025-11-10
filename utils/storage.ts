@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Player, Match, FinancialTransaction, MonthlyPayment, AuthUser, Suspension } from '@/types';
+import { Player, Match, FinancialTransaction, MonthlyPayment, AuthUser, Suspension, Trophy, PlayerTrophy } from '@/types';
 
 const STORAGE_KEYS = {
   USER: '@unidos_app:user',
@@ -8,6 +8,8 @@ const STORAGE_KEYS = {
   FINANCIAL_TRANSACTIONS: '@unidos_app:financial_transactions',
   MONTHLY_PAYMENTS: '@unidos_app:monthly_payments',
   SUSPENSIONS: '@unidos_app:suspensions',
+  TROPHIES: '@unidos_app:trophies',
+  PLAYER_TROPHIES: '@unidos_app:player_trophies',
 };
 
 export const StorageService = {
@@ -120,6 +122,42 @@ export const StorageService = {
       await AsyncStorage.setItem(STORAGE_KEYS.SUSPENSIONS, JSON.stringify(suspensions));
     } catch (error) {
       console.error('Error setting suspensions:', error);
+    }
+  },
+
+  async getTrophies(): Promise<Trophy[]> {
+    try {
+      const trophiesData = await AsyncStorage.getItem(STORAGE_KEYS.TROPHIES);
+      return trophiesData ? JSON.parse(trophiesData) : [];
+    } catch (error) {
+      console.error('Error getting trophies:', error);
+      return [];
+    }
+  },
+
+  async setTrophies(trophies: Trophy[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.TROPHIES, JSON.stringify(trophies));
+    } catch (error) {
+      console.error('Error setting trophies:', error);
+    }
+  },
+
+  async getPlayerTrophies(): Promise<PlayerTrophy[]> {
+    try {
+      const playerTrophiesData = await AsyncStorage.getItem(STORAGE_KEYS.PLAYER_TROPHIES);
+      return playerTrophiesData ? JSON.parse(playerTrophiesData) : [];
+    } catch (error) {
+      console.error('Error getting player trophies:', error);
+      return [];
+    }
+  },
+
+  async setPlayerTrophies(playerTrophies: PlayerTrophy[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.PLAYER_TROPHIES, JSON.stringify(playerTrophies));
+    } catch (error) {
+      console.error('Error setting player trophies:', error);
     }
   },
 

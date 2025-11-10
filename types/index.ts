@@ -91,6 +91,25 @@ export interface Suspension {
   updatedAt: string;
 }
 
+export interface Trophy {
+  id: string;
+  name: string;
+  imageUrl: string;
+  hasPoints: boolean;
+  points: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlayerTrophy {
+  id: string;
+  playerId: string;
+  trophyId: string;
+  quantity: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PointsBreakdown {
   presence: number;
   victories: number;
@@ -101,6 +120,7 @@ export interface PointsBreakdown {
   redCards: number;
   monthlyPayment: number;
   manOfTheMatch: number;
+  trophies: number;
 }
 
 export interface RankingEntry {
@@ -143,4 +163,6 @@ export interface AppState {
   monthlyPayments: MonthlyPayment[];
   suspensions: Suspension[];
   ranking: RankingEntry[];
+  trophies: Trophy[];
+  playerTrophies: PlayerTrophy[];
 }

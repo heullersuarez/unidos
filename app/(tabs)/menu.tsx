@@ -94,6 +94,11 @@ export default function MenuScreen() {
       onPress: () => router.push('/players'),
     },
     {
+      title: 'Taças',
+      icon: 'trophy-outline' as const,
+      onPress: () => router.push('/trophies'),
+    },
+    {
       title: 'Desligamentos',
       icon: 'code-download-outline' as const,
       onPress: () => router.push('/suspensions'),

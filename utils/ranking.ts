@@ -1,10 +1,12 @@
-import { Player, Match, MonthlyPayment, RankingEntry } from '@/types';
+import { Player, Match, MonthlyPayment, RankingEntry, PlayerTrophy, Trophy } from '@/types';
 import { format, getMonth, getYear } from 'date-fns';
 
 export const calculatePlayerRanking = (
   players: Player[],
   matches: Match[],
-  monthlyPayments: MonthlyPayment[]
+  monthlyPayments: MonthlyPayment[],
+  playerTrophies: PlayerTrophy[] = [],
+  trophies: Trophy[] = []
 ): RankingEntry[] => {
   const currentMonth = format(new Date(), 'MM');
   const currentYear = getYear(new Date());
@@ -28,6 +30,7 @@ export const calculatePlayerRanking = (
     let secondYellowCardsPoints = 0;
     let redCardsPoints = 0;
     let manOfTheMatchPoints = 0;
+    let trophyPoints = 0;
 
     matches.forEach(match => {
       // Consider both legacy fields (starters/substitutes) and new team1/team2 fields
@@ -116,6 +119,18 @@ export const calculatePlayerRanking = (
     const monthlyPaymentPoints = paidMonthlyPayments.length * 5;
     points += monthlyPaymentPoints;
 
+    // Taças: pontos conforme configurado em cada taça, multiplicado pela quantidade
+    const playerTrophiesData = playerTrophies.filter(pt => pt.playerId === player.id);
+    
+    playerTrophiesData.forEach(playerTrophy => {
+      const trophy = trophies.find(t => t.id === playerTrophy.trophyId);
+      if (trophy && trophy.hasPoints) {
+        const trophyPointsTotal = trophy.points * playerTrophy.quantity;
+        trophyPoints += trophyPointsTotal;
+        points += trophyPointsTotal;
+      }
+    });
+
     return {
       playerId: player.id,
       player,
@@ -140,6 +155,7 @@ export const calculatePlayerRanking = (
         redCards: redCardsPoints,
         monthlyPayment: monthlyPaymentPoints,
         manOfTheMatch: manOfTheMatchPoints,
+        trophies: trophyPoints,
       },
     };
   });

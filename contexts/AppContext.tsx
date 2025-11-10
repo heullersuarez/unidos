@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension } from '@/types';
+import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
 import { StorageService } from '@/utils/storage';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking } from '@/utils/ranking';
@@ -13,6 +13,8 @@ interface AppContextType {
   monthlyPayments: MonthlyPayment[];
   suspensions: Suspension[];
   ranking: RankingEntry[];
+  trophies: Trophy[];
+  playerTrophies: PlayerTrophy[];
   loading: boolean;
   
   login: (cpf: string, password: string) => Promise<boolean>;
@@ -32,6 +34,12 @@ interface AppContextType {
   addSuspension: (suspension: Omit<Suspension, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateSuspension: (id: string, updates: Partial<Suspension>) => Promise<void>;
   deleteSuspension: (id: string) => Promise<void>;
+  addTrophy: (trophy: Omit<Trophy, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateTrophy: (id: string, updates: Partial<Trophy>) => Promise<void>;
+  deleteTrophy: (id: string) => Promise<void>;
+  assignTrophy: (trophyId: string, playerIds: string[]) => Promise<void>;
+  updatePlayerTrophyQuantity: (playerId: string, trophyId: string, quantity: number) => Promise<void>;
+  removePlayerTrophy: (id: string) => Promise<void>;
   refreshData: () => Promise<void>;
   forceReinitializeData: () => Promise<void>;
 }
@@ -58,6 +66,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   const [monthlyPayments, setMonthlyPayments] = useState<MonthlyPayment[]>([]);
   const [suspensions, setSuspensions] = useState<Suspension[]>([]);
   const [ranking, setRanking] = useState<RankingEntry[]>([]);
+  const [trophies, setTrophies] = useState<Trophy[]>([]);
+  const [playerTrophies, setPlayerTrophies] = useState<PlayerTrophy[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refreshData = async () => {
@@ -71,6 +81,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         financialData,
         paymentsData,
         suspensionsData,
+        trophiesData,
+        playerTrophiesData,
       ] = await Promise.all([
         StorageService.getUser(),
         StorageService.getPlayers(),
@@ -78,6 +90,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         StorageService.getFinancialTransactions(),
         StorageService.getMonthlyPayments(),
         StorageService.getSuspensions(),
+        StorageService.getTrophies(),
+        StorageService.getPlayerTrophies(),
       ]);
 
       // Ensure that every paid monthly payment has a corresponding transaction
@@ -132,8 +146,10 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       setFinancialTransactions(updatedFinancial);
       setMonthlyPayments(paymentsFixed);
       setSuspensions(suspensionsData);
+      setTrophies(trophiesData);
+      setPlayerTrophies(playerTrophiesData);
 
-      const rankingData = calculatePlayerRanking(playersData, matchesData, paymentsFixed);
+      const rankingData = calculatePlayerRanking(playersData, matchesData, paymentsFixed, playerTrophiesData, trophiesData);
       setRanking(rankingData);
     } catch (error) {
       console.error('Error refreshing data:', error);
@@ -186,7 +202,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setPlayers(updatedPlayers);
     await StorageService.setPlayers(updatedPlayers);
     
-    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
+    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -210,7 +226,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setPlayers(updatedPlayers);
     await StorageService.setPlayers(updatedPlayers);
     
-    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
+    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -219,7 +235,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setPlayers(updatedPlayers);
     await StorageService.setPlayers(updatedPlayers);
     
-    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
+    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -243,7 +259,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setMatches(updatedMatches);
     await StorageService.setMatches(updatedMatches);
     
-    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
+    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -257,7 +273,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setMatches(updatedMatches);
     await StorageService.setMatches(updatedMatches);
     
-    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
+    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -266,7 +282,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setMatches(updatedMatches);
     await StorageService.setMatches(updatedMatches);
     
-    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
+    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -335,7 +351,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       StorageService.setMonthlyPayments(updatedPayments),
       financialTransaction ? StorageService.setFinancialTransactions(updatedTransactions) : Promise.resolve(),
     ]);
-    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
+    const rankingData = calculatePlayerRanking(players, matches, updatedPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -371,7 +387,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       StorageService.setMonthlyPayments(updatedPayments),
       createdTransaction ? StorageService.setFinancialTransactions(updatedTransactions) : Promise.resolve(),
     ]);
-    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
+    const rankingData = calculatePlayerRanking(players, matches, updatedPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -380,7 +396,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setMonthlyPayments(updatedPayments);
     await StorageService.setMonthlyPayments(updatedPayments);
     
-    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
+    const rankingData = calculatePlayerRanking(players, matches, updatedPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 
@@ -414,6 +430,127 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     await StorageService.setSuspensions(updatedSuspensions);
   };
 
+  const addTrophy = async (trophyData: Omit<Trophy, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    const newTrophy: Trophy = {
+      ...trophyData,
+      id: `trophy_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedTrophies = [...trophies, newTrophy];
+    setTrophies(updatedTrophies);
+    await StorageService.setTrophies(updatedTrophies);
+  };
+
+  const updateTrophy = async (id: string, updates: Partial<Trophy>): Promise<void> => {
+    const updatedTrophies = trophies.map(trophy =>
+      trophy.id === id
+        ? { ...trophy, ...updates, updatedAt: new Date().toISOString() }
+        : trophy
+    );
+    
+    setTrophies(updatedTrophies);
+    await StorageService.setTrophies(updatedTrophies);
+    
+    // Recalcular ranking se os pontos das taças mudaram
+    const rankingData = calculatePlayerRanking(players, matches, monthlyPayments, playerTrophies, updatedTrophies);
+    setRanking(rankingData);
+  };
+
+  const deleteTrophy = async (id: string): Promise<void> => {
+    const updatedTrophies = trophies.filter(trophy => trophy.id !== id);
+    // Remover também todas as associações dessa taça com jogadores
+    const updatedPlayerTrophies = playerTrophies.filter(pt => pt.trophyId !== id);
+    
+    setTrophies(updatedTrophies);
+    setPlayerTrophies(updatedPlayerTrophies);
+    await Promise.all([
+      StorageService.setTrophies(updatedTrophies),
+      StorageService.setPlayerTrophies(updatedPlayerTrophies),
+    ]);
+    
+    // Recalcular ranking
+    const rankingData = calculatePlayerRanking(players, matches, monthlyPayments, updatedPlayerTrophies, updatedTrophies);
+    setRanking(rankingData);
+  };
+
+  const assignTrophy = async (trophyId: string, playerIds: string[]): Promise<void> => {
+    const now = new Date().toISOString();
+    const newPlayerTrophies: PlayerTrophy[] = playerIds.map(playerId => ({
+      id: `player_trophy_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      playerId,
+      trophyId,
+      quantity: 1,
+      createdAt: now,
+      updatedAt: now,
+    }));
+
+    const updatedPlayerTrophies = [...playerTrophies, ...newPlayerTrophies];
+    setPlayerTrophies(updatedPlayerTrophies);
+    await StorageService.setPlayerTrophies(updatedPlayerTrophies);
+    
+    // Recalcular ranking
+    const rankingData = calculatePlayerRanking(players, matches, monthlyPayments, updatedPlayerTrophies, trophies);
+    setRanking(rankingData);
+  };
+
+  const updatePlayerTrophyQuantity = async (playerId: string, trophyId: string, quantity: number): Promise<void> => {
+    const existingTrophy = playerTrophies.find(pt => pt.playerId === playerId && pt.trophyId === trophyId);
+    
+    if (!existingTrophy) {
+      // Se não existir, criar nova associação
+      if (quantity > 0) {
+        const now = new Date().toISOString();
+        const newPlayerTrophy: PlayerTrophy = {
+          id: `player_trophy_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          playerId,
+          trophyId,
+          quantity,
+          createdAt: now,
+          updatedAt: now,
+        };
+        const updatedPlayerTrophies = [...playerTrophies, newPlayerTrophy];
+        setPlayerTrophies(updatedPlayerTrophies);
+        await StorageService.setPlayerTrophies(updatedPlayerTrophies);
+        
+        const rankingData = calculatePlayerRanking(players, matches, monthlyPayments, updatedPlayerTrophies, trophies);
+        setRanking(rankingData);
+      }
+    } else {
+      // Se existir, atualizar quantidade ou remover se quantidade for 0
+      if (quantity === 0) {
+        const updatedPlayerTrophies = playerTrophies.filter(pt => pt.id !== existingTrophy.id);
+        setPlayerTrophies(updatedPlayerTrophies);
+        await StorageService.setPlayerTrophies(updatedPlayerTrophies);
+        
+        const rankingData = calculatePlayerRanking(players, matches, monthlyPayments, updatedPlayerTrophies, trophies);
+        setRanking(rankingData);
+      } else {
+        const updatedPlayerTrophies = playerTrophies.map(pt =>
+          pt.id === existingTrophy.id
+            ? { ...pt, quantity, updatedAt: new Date().toISOString() }
+            : pt
+        );
+        setPlayerTrophies(updatedPlayerTrophies);
+        await StorageService.setPlayerTrophies(updatedPlayerTrophies);
+        
+        const rankingData = calculatePlayerRanking(players, matches, monthlyPayments, updatedPlayerTrophies, trophies);
+        setRanking(rankingData);
+      }
+    }
+  };
+
+  const removePlayerTrophy = async (id: string): Promise<void> => {
+    const updatedPlayerTrophies = playerTrophies.filter(pt => pt.id !== id);
+    setPlayerTrophies(updatedPlayerTrophies);
+    await StorageService.setPlayerTrophies(updatedPlayerTrophies);
+    
+    // Recalcular ranking
+    const rankingData = calculatePlayerRanking(players, matches, monthlyPayments, updatedPlayerTrophies, trophies);
+    setRanking(rankingData);
+  };
+
   const handleForceReinitializeData = async (): Promise<void> => {
     try {
       await forceReinitializeDataUtil();
@@ -431,6 +568,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     monthlyPayments,
     suspensions,
     ranking,
+    trophies,
+    playerTrophies,
     loading,
     login,
     logout,
@@ -449,6 +588,12 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     addSuspension,
     updateSuspension,
     deleteSuspension,
+    addTrophy,
+    updateTrophy,
+    deleteTrophy,
+    assignTrophy,
+    updatePlayerTrophyQuantity,
+    removePlayerTrophy,
     refreshData,
     forceReinitializeData: handleForceReinitializeData,
   };

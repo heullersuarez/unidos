@@ -15,7 +15,7 @@ import Input from '@/components/ui/Input';
 import Dialog from '@/components/ui/Dialog';
 
 export default function ProfileScreen() {
-  const { user, players, ranking, updatePlayer } = useApp();
+  const { user, players, ranking, updatePlayer, trophies, playerTrophies } = useApp();
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [passwords, setPasswords] = useState({
     current: '',
@@ -36,6 +36,18 @@ export default function ProfileScreen() {
 
   const player = players.find(p => p.id === user?.id);
   const playerRanking = ranking.find(r => r.playerId === user?.id);
+  
+  // Taças do jogador
+  const playerTrophiesData = useMemo(() => {
+    if (!user?.id) return [];
+    return playerTrophies
+      .filter(pt => pt.playerId === user.id)
+      .map(pt => {
+        const trophy = trophies.find(t => t.id === pt.trophyId);
+        return trophy ? { ...trophy, quantity: pt.quantity } : null;
+      })
+      .filter((trophy): trophy is NonNullable<typeof trophy> => Boolean(trophy));
+  }, [playerTrophies, trophies, user?.id]);
 
   // Password strength helpers (same policy as first-login change)
   const pwScore = useMemo(() => {
@@ -361,6 +373,90 @@ export default function ProfileScreen() {
                 </View>
               </View>
             </View>
+
+            {/* Taças do jogador - ocupando toda a largura */}
+            {playerTrophiesData.length > 0 && (
+              <View style={{ 
+                paddingHorizontal: 12,
+                paddingBottom: 16,
+                position: 'relative',
+                zIndex: 1,
+              }}>
+                <View style={{ 
+                  flexDirection: 'row', 
+                  flexWrap: 'wrap', 
+                  gap: 8,
+                  justifyContent: 'flex-start',
+                }}>
+                  {playerTrophiesData.slice(0, 8).map((trophy, index) => (
+                    <View key={index} style={{
+                      width: 40,
+                      height: 32,
+                      position: 'relative',
+                      alignItems: 'flex-start',
+                      justifyContent: 'center',
+                    }}>
+                      <View style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                      }}>
+                        <Image
+                          source={{ uri: trophy.imageUrl }}
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="cover"
+                        />
+                      </View>
+                      {/* Badge de quantidade */}
+                      {trophy.quantity > 1 && (
+                        <View style={{
+                          position: 'absolute',
+                          top: -4,
+                          right: 0,
+                          backgroundColor: '#D4A574',
+                          borderRadius: 10,
+                          minWidth: 20,
+                          height: 20,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderWidth: 2,
+                          borderColor: '#fff',
+                        }}>
+                          <Text style={{
+                            fontSize: 9,
+                            fontWeight: 'bold',
+                            color: '#fff',
+                          }}>
+                            {trophy.quantity}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  ))}
+                  {playerTrophiesData.length > 8 && (
+                    <View style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 16,
+                      backgroundColor: Colors.primary,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 2,
+                      borderColor: Colors.primary,
+                    }}>
+                      <Text style={{
+                        fontSize: 12,
+                        fontWeight: 'bold',
+                        color: Colors.background,
+                      }}>
+                        +{playerTrophiesData.length - 8}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            )}
             </LinearGradient>
           </Card>
           </TouchableOpacity>
@@ -457,6 +553,93 @@ export default function ProfileScreen() {
                         </View>
                       </View>
                     </View>
+
+                    {/* Taças do jogador - ocupando toda a largura */}
+                    {playerTrophiesData.length > 0 && (
+                      <View style={{ 
+                        paddingHorizontal: 12,
+                        paddingBottom: 16,
+                        position: 'relative',
+                        zIndex: 1,
+                      }}>
+                        <View style={{ 
+                          flexDirection: 'row', 
+                          flexWrap: 'wrap', 
+                          gap: 8,
+                          justifyContent: 'flex-start',
+                        }}>
+                          {playerTrophiesData.slice(0, 8).map((trophy, index) => (
+                            <View key={index} style={{
+                              width: 40,
+                              height: 32,
+                              position: 'relative',
+                              alignItems: 'flex-start',
+                              justifyContent: 'center',
+                            }}>
+                              <View style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: 16,
+                                overflow: 'hidden',
+                                borderWidth: 2,
+                                borderColor: Colors.primary,
+                                backgroundColor: Colors.background,
+                              }}>
+                                <Image
+                                  source={{ uri: trophy.imageUrl }}
+                                  style={{ width: '100%', height: '100%' }}
+                                  resizeMode="cover"
+                                />
+                              </View>
+                              {/* Badge de quantidade */}
+                              {trophy.quantity > 1 && (
+                                <View style={{
+                                  position: 'absolute',
+                                  top: -4,
+                                  right: 0,
+                                  backgroundColor: '#D4A574',
+                                  borderRadius: 10,
+                                  minWidth: 20,
+                                  height: 20,
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  borderWidth: 2,
+                                  borderColor: '#fff',
+                                }}>
+                                  <Text style={{
+                                    fontSize: 9,
+                                    fontWeight: 'bold',
+                                    color: '#fff',
+                                  }}>
+                                    {trophy.quantity}
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                          ))}
+                          {playerTrophiesData.length > 8 && (
+                            <View style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
+                              backgroundColor: Colors.primary,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderWidth: 2,
+                              borderColor: Colors.primary,
+                            }}>
+                              <Text style={{
+                                fontSize: 12,
+                                fontWeight: 'bold',
+                                color: Colors.background,
+                              }}>
+                                +{playerTrophiesData.length - 8}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    )}
                   </LinearGradient>
                 </Card>
               </View>
