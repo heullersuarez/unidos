@@ -120,7 +120,7 @@ export default function EditTrophyScreen() {
             fontWeight: 'bold',
             color: Colors.text,
           }}>
-            Editar Taça
+            Editar taça
           </Text>
           <View style={{ width: 24 }} />
         </View>
@@ -130,15 +130,6 @@ export default function EditTrophyScreen() {
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
           <Card style={{ padding: 16, marginBottom: 16 }}>
-            <Text style={{
-              fontSize: 16,
-              fontWeight: '600',
-              color: Colors.text,
-              marginBottom: 16,
-            }}>
-              Informações da Taça
-            </Text>
-
             {/* Photo */}
             <View style={{ marginBottom: 16 }}>
               <Text style={{
@@ -147,7 +138,7 @@ export default function EditTrophyScreen() {
                 color: Colors.text,
                 marginBottom: 8,
               }}>
-                Foto da Taça *
+                Foto *
               </Text>
               
               <TouchableOpacity
@@ -191,11 +182,11 @@ export default function EditTrophyScreen() {
 
             {/* Name */}
             <Input
-              label="Nome da Taça *"
+              label="Nome *"
               value={name}
               onChangeText={setName}
-              placeholder="Ex: Melhor Jogador do Ano"
-              style={{ marginBottom: 16 }}
+              placeholder="Digite o nome"
+              containerStyle={{ marginBottom: 16 }}
             />
 
             {/* Points checkbox */}
@@ -234,17 +225,17 @@ export default function EditTrophyScreen() {
             {/* Points input */}
             {hasPoints && (
               <Input
-                label="Pontos no Ranking *"
+                label="Pontos no ranking *"
                 value={points}
                 onChangeText={setPoints}
-                placeholder="Ex: 10"
+                placeholder="10"
                 keyboardType="numeric"
               />
             )}
           </Card>
 
           <Button
-            title="Salvar Alterações"
+            title="Salvar alterações"
             onPress={handleSubmit}
             loading={loading}
             disabled={loading}

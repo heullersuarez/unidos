@@ -62,9 +62,7 @@ export default function TrophiesScreen() {
           }}>
             Taças
           </Text>
-          <TouchableOpacity onPress={() => router.push('/add-trophy')}>
-            <Ionicons name="add" size={24} color={Colors.primary} />
-          </TouchableOpacity>
+          <View style={{ width: 24 }} />
         </View>
 
         <ScrollView
@@ -90,7 +88,7 @@ export default function TrophiesScreen() {
                 onPress={() => router.push('/add-trophy')}
               >
                 <Text style={{ color: Colors.background, fontWeight: '600' }}>
-                  Adicionar Taça
+                  Adicionar taça
                 </Text>
               </TouchableOpacity>
             </Card>
@@ -149,21 +147,6 @@ export default function TrophiesScreen() {
 
                     <View style={{ flexDirection: 'row' }}>
                       <TouchableOpacity
-                        onPress={() => router.push({ pathname: '/assign-trophy', params: { trophyId: trophy.id } })}
-                        style={{
-                          backgroundColor: Colors.surface,
-                          borderRadius: 20,
-                          width: 36,
-                          height: 36,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          marginRight: 8,
-                        }}
-                      >
-                        <Ionicons name="person-add" size={18} color={Colors.success} />
-                      </TouchableOpacity>
-                      
-                      <TouchableOpacity
                         onPress={() => router.push({ pathname: '/edit-trophy', params: { trophyId: trophy.id } })}
                         style={{
                           backgroundColor: Colors.surface,
@@ -213,6 +196,29 @@ export default function TrophiesScreen() {
             }}
           />
         </ScrollView>
+
+        {/* Botão flutuante para adicionar taça */}
+        <TouchableOpacity
+          onPress={() => router.push('/add-trophy')}
+          style={{
+            position: 'absolute',
+            bottom: 24,
+            right: 24,
+            width: 56,
+            height: 56,
+            borderRadius: 28,
+            backgroundColor: Colors.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+            elevation: 8,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+          }}
+        >
+          <Ionicons name="add" size={28} color={Colors.background} />
+        </TouchableOpacity>
       </View>
     </>
   );

@@ -36,13 +36,26 @@ export default function AssignTrophyScreen() {
     );
   }
 
-  const filteredPlayers = players.filter(p => p.category === selectedCategory);
-
   // Função para obter a quantidade de taças de um jogador
   const getPlayerTrophyQuantity = (playerId: string): number => {
     const playerTrophy = playerTrophies.find(pt => pt.playerId === playerId && pt.trophyId === trophyId);
     return playerTrophy?.quantity || 0;
   };
+
+  const filteredPlayers = players
+    .filter(p => p.category === selectedCategory)
+    .sort((a, b) => {
+      // Primeiro ordenar por quantidade de taças (decrescente)
+      const quantityA = getPlayerTrophyQuantity(a.id);
+      const quantityB = getPlayerTrophyQuantity(b.id);
+      
+      if (quantityB !== quantityA) {
+        return quantityB - quantityA;
+      }
+      
+      // Se a quantidade for igual, ordenar alfabeticamente pelo nome
+      return a.fullName.localeCompare(b.fullName);
+    });
 
   const togglePlayer = async (playerId: string) => {
     const newSelected = new Set(selectedPlayers);
