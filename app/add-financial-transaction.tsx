@@ -25,27 +25,47 @@ export default function AddFinancialTransactionScreen() {
   };
   const [date, setDate] = useState(formatDateBR(new Date()));
   const [successVisible, setSuccessVisible] = useState(false);
+  const [errors, setErrors] = useState({
+    description: '',
+    amount: '',
+  });
 
   const isIncome = type === 'income';
 
   const handleSave = async () => {
+    // Reset errors
+    setErrors({
+      description: '',
+      amount: '',
+    });
+
+    // Validate fields
+    let hasError = false;
+    const newErrors = { description: '', amount: '' };
+
     if (!description.trim()) {
-      Alert.alert('Erro', 'Por favor, informe a descrição');
-      return;
+      newErrors.description = 'Por favor, informe a descrição';
+      hasError = true;
     }
 
     if (!amount.trim()) {
-      Alert.alert('Erro', 'Por favor, informe o valor');
-      return;
+      newErrors.amount = 'Por favor, informe o valor';
+      hasError = true;
+    } else {
+      const numericAmount = parseFloat(removeMask(amount));
+      if (isNaN(numericAmount) || numericAmount <= 0) {
+        newErrors.amount = 'Por favor, informe um valor válido';
+        hasError = true;
+      }
     }
 
-    const numericAmount = parseFloat(removeMask(amount));
-    if (isNaN(numericAmount) || numericAmount <= 0) {
-      Alert.alert('Erro', 'Por favor, informe um valor válido');
+    if (hasError) {
+      setErrors(newErrors);
       return;
     }
 
     try {
+      const numericAmount = parseFloat(removeMask(amount));
       const newTransaction = {
         type,
         category: (type === 'income' ? 'other' : 'other') as 'other',
@@ -66,6 +86,13 @@ export default function AddFinancialTransactionScreen() {
   const handleAmountChange = (text: string) => {
     const masked = applyMoneyMask(text);
     setAmount(masked);
+    // Clear amount error when user types valid number
+    if (errors.amount && masked.trim()) {
+      const numericAmount = parseFloat(removeMask(masked));
+      if (!isNaN(numericAmount) && numericAmount > 0) {
+        setErrors(prev => ({ ...prev, amount: '' }));
+      }
+    }
   };
 
   // Campo de data está desabilitado, sem edição pelo usuário
@@ -122,7 +149,13 @@ export default function AddFinancialTransactionScreen() {
               </Text>
               <TextInput
                 value={description}
-                onChangeText={setDescription}
+                onChangeText={(text) => {
+                  setDescription(text);
+                  // Clear description error when user types
+                  if (errors.description && text.trim()) {
+                    setErrors(prev => ({ ...prev, description: '' }));
+                  }
+                }}
                 placeholder={'Descreva brevemente'}
                 placeholderTextColor="rgba(136, 136, 136, 0.5)"
                 style={{
@@ -132,9 +165,18 @@ export default function AddFinancialTransactionScreen() {
                   fontSize: 16,
                   color: Colors.text,
                   borderWidth: 1,
-                  borderColor: Colors.border,
+                  borderColor: errors.description ? '#EF4444' : Colors.border,
                 }}
               />
+              {errors.description ? (
+                <Text style={{
+                  fontSize: 12,
+                  color: '#EF4444',
+                  marginTop: 4,
+                }}>
+                  {errors.description}
+                </Text>
+              ) : null}
             </View>
 
             {/* Valor */}
@@ -160,9 +202,18 @@ export default function AddFinancialTransactionScreen() {
                   fontSize: 16,
                   color: Colors.text,
                   borderWidth: 1,
-                  borderColor: Colors.border,
+                  borderColor: errors.amount ? '#EF4444' : Colors.border,
                 }}
               />
+              {errors.amount ? (
+                <Text style={{
+                  fontSize: 12,
+                  color: '#EF4444',
+                  marginTop: 4,
+                }}>
+                  {errors.amount}
+                </Text>
+              ) : null}
             </View>
 
             {/* Data (desabilitada) */}

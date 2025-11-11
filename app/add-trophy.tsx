@@ -19,6 +19,11 @@ export default function AddTrophyScreen() {
   const [points, setPoints] = useState('');
   const [loading, setLoading] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [errors, setErrors] = useState({
+    name: '',
+    image: '',
+    points: '',
+  });
 
   if (!user?.isAdmin) {
     return (
@@ -45,22 +50,42 @@ export default function AddTrophyScreen() {
 
     if (!result.canceled && result.assets[0]) {
       setImageUrl(result.assets[0].uri);
+      // Clear image error when image is selected
+      if (errors.image) {
+        setErrors(prev => ({ ...prev, image: '' }));
+      }
     }
   };
 
   const handleSubmit = async () => {
+    // Reset errors
+    setErrors({
+      name: '',
+      image: '',
+      points: '',
+    });
+
+    // Validate fields
+    let hasError = false;
+    const newErrors = { name: '', image: '', points: '' };
+
     if (!name.trim()) {
-      Alert.alert('Erro', 'O nome da taça é obrigatório.');
-      return;
+      newErrors.name = 'O nome da taça é obrigatório.';
+      hasError = true;
     }
 
     if (!imageUrl.trim()) {
-      Alert.alert('Erro', 'A foto da taça é obrigatória.');
-      return;
+      newErrors.image = 'A foto da taça é obrigatória.';
+      hasError = true;
     }
 
     if (hasPoints && (!points.trim() || isNaN(Number(points)) || Number(points) <= 0)) {
-      Alert.alert('Erro', 'Digite um valor válido para os pontos.');
+      newErrors.points = 'Digite um valor válido para os pontos.';
+      hasError = true;
+    }
+
+    if (hasError) {
+      setErrors(newErrors);
       return;
     }
 
@@ -140,7 +165,7 @@ export default function AddTrophyScreen() {
                   marginBottom: 8,
                   overflow: 'hidden',
                   borderWidth: 2,
-                  borderColor: imageUrl ? Colors.primary : Colors.border,
+                  borderColor: errors.image ? '#EF4444' : (imageUrl ? Colors.primary : Colors.border),
                   borderStyle: 'dashed',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -166,14 +191,31 @@ export default function AddTrophyScreen() {
                   </View>
                 )}
               </TouchableOpacity>
+              {errors.image ? (
+                <Text style={{
+                  fontSize: 12,
+                  color: '#EF4444',
+                  textAlign: 'center',
+                  marginTop: 4,
+                }}>
+                  {errors.image}
+                </Text>
+              ) : null}
             </View>
 
             {/* Name */}
             <Input
               label="Nome *"
               value={name}
-              onChangeText={setName}
+              onChangeText={(text) => {
+                setName(text);
+                // Clear name error when user types
+                if (errors.name && text.trim()) {
+                  setErrors(prev => ({ ...prev, name: '' }));
+                }
+              }}
               placeholder="Digite o nome"
+              error={errors.name}
               containerStyle={{ marginBottom: 16 }}
             />
 
@@ -215,9 +257,16 @@ export default function AddTrophyScreen() {
               <Input
                 label="Pontos no ranking *"
                 value={points}
-                onChangeText={setPoints}
+                onChangeText={(text) => {
+                  setPoints(text);
+                  // Clear points error when user types valid number
+                  if (errors.points && text.trim() && !isNaN(Number(text)) && Number(text) > 0) {
+                    setErrors(prev => ({ ...prev, points: '' }));
+                  }
+                }}
                 placeholder="10"
                 keyboardType="numeric"
+                error={errors.points}
               />
             )}
           </Card>
