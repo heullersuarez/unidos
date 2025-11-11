@@ -21,6 +21,7 @@ export const calculatePlayerRanking = (
     let yellowCards = 0;
     let secondYellowCards = 0;
     let redCards = 0;
+    let manOfTheMatchCount = 0;
 
     let presencePoints = 0;
     let victoryPoints = 0;
@@ -108,6 +109,7 @@ export const calculatePlayerRanking = (
 
         // Craque do jogo: +5 pontos
         if (match.manOfTheMatchId === player.id) {
+          manOfTheMatchCount++;
           manOfTheMatchPoints += 5;
           points += 5;
         }
@@ -122,7 +124,9 @@ export const calculatePlayerRanking = (
     // Taças: pontos conforme configurado em cada taça, multiplicado pela quantidade
     const playerTrophiesData = playerTrophies.filter(pt => pt.playerId === player.id);
     
+    let totalTrophiesCount = 0;
     playerTrophiesData.forEach(playerTrophy => {
+      totalTrophiesCount += playerTrophy.quantity;
       const trophy = trophies.find(t => t.id === playerTrophy.trophyId);
       if (trophy && trophy.hasPoints) {
         const trophyPointsTotal = trophy.points * playerTrophy.quantity;
@@ -144,6 +148,8 @@ export const calculatePlayerRanking = (
       secondYellowCards,
       redCards,
       monthlyPayments: paidMonthlyPayments.length,
+      manOfTheMatchCount: manOfTheMatchCount,
+      trophiesCount: totalTrophiesCount,
       position: 0,
       pointsBreakdown: {
         presence: presencePoints,

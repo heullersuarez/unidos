@@ -1,14 +1,39 @@
 import React from 'react';
 import { ScrollView, View, Text, Image, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 
 export default function RankingScreen() {
   const { ranking, matches } = useApp();
+  const params = useLocalSearchParams();
   const [expandedPlayerId, setExpandedPlayerId] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState<'geral' | 'novos' | 'veteranos'>('geral');
+  const scrollViewRef = React.useRef<ScrollView>(null);
+  const playerItemRefs = React.useRef<{ [key: string]: View | null }>({});
+
+  // Abrir automaticamente o accordion do jogador quando vier do feed
+  React.useEffect(() => {
+    if (params.playerId && typeof params.playerId === 'string') {
+      setExpandedPlayerId(params.playerId);
+      // Delay para garantir que o componente foi renderizado e fazer scroll
+      setTimeout(() => {
+        const playerId = params.playerId as string;
+        const playerView = playerItemRefs.current[playerId];
+        if (playerView && scrollViewRef.current) {
+          playerView.measureLayout(
+            scrollViewRef.current as any,
+            (_x: number, y: number) => {
+              scrollViewRef.current?.scrollTo({ y: y - 20, animated: true });
+            },
+            () => {}
+          );
+        }
+      }, 300);
+    }
+  }, [params.playerId]);
 
   const toggleExpanded = (playerId: string) => {
     setExpandedPlayerId(expandedPlayerId === playerId ? null : playerId);
@@ -123,6 +148,22 @@ export default function RankingScreen() {
               </Text>
             </View>
           )}
+          {pointsBreakdown.manOfTheMatch > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Craque do jogo ({entry.manOfTheMatchCount})</Text>
+              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+                +{pointsBreakdown.manOfTheMatch}
+              </Text>
+            </View>
+          )}
+          {pointsBreakdown.monthlyPayment > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Mensalidade paga ({entry.monthlyPayments})</Text>
+              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+                +{pointsBreakdown.monthlyPayment}
+              </Text>
+            </View>
+          )}
           {pointsBreakdown.yellowCards < 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Cartão amarelo ({entry.yellowCards})</Text>
@@ -140,10 +181,18 @@ export default function RankingScreen() {
             </View>
           )}
           {pointsBreakdown.redCards < 0 && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 0 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Expulsão por vermelho direto ({entry.redCards})</Text>
               <Text style={{ color: '#FF0000', fontWeight: 'bold', fontSize: 13 }}>
                 {pointsBreakdown.redCards}
+              </Text>
+            </View>
+          )}
+          {pointsBreakdown.trophies > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 0 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Taça ({entry.trophiesCount})</Text>
+              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+                +{pointsBreakdown.trophies}
               </Text>
             </View>
           )}
@@ -252,13 +301,17 @@ export default function RankingScreen() {
         </View>
 
         <ScrollView
+          ref={scrollViewRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 100 }}
         >
           {filteredRanking.length > 0 && (
             <Card style={{ marginHorizontal: 16, marginBottom: 16, marginTop: 16 }}>
               {filteredRanking.map((entry: any) => (
-                <View key={entry.playerId}>
+                <View 
+                  key={entry.playerId}
+                  ref={(ref) => { playerItemRefs.current[entry.playerId] = ref; }}
+                >
                   <TouchableOpacity
                     onPress={() => toggleExpanded(entry.playerId)}
                     style={{

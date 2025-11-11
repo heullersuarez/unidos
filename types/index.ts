@@ -136,6 +136,8 @@ export interface RankingEntry {
   secondYellowCards: number;
   redCards: number;
   monthlyPayments: number;
+  manOfTheMatchCount: number;
+  trophiesCount: number;
   position: number;
   pointsBreakdown: PointsBreakdown;
 }

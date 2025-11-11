@@ -409,7 +409,7 @@ export default function ProfileScreen() {
                         />
                       </View>
                       {/* Badge de quantidade */}
-                      {trophy.quantity > 1 && (
+                      {trophy.quantity >= 1 && (
                         <View style={{
                           position: 'absolute',
                           top: -4,
@@ -592,7 +592,7 @@ export default function ProfileScreen() {
                                 />
                               </View>
                               {/* Badge de quantidade */}
-                              {trophy.quantity > 1 && (
+                              {trophy.quantity >= 1 && (
                                 <View style={{
                                   position: 'absolute',
                                   top: -4,
