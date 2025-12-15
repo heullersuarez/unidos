@@ -202,7 +202,7 @@ export default function TrophiesScreen() {
           onPress={() => router.push('/add-trophy')}
           style={{
             position: 'absolute',
-            bottom: 24,
+            bottom: 90,
             right: 24,
             width: 56,
             height: 56,

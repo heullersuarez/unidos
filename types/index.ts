@@ -157,6 +157,16 @@ export interface Birthday {
   age: number;
 }
 
+export interface Quiz {
+  id: string;
+  question: string;
+  options: string[];
+  correctAnswer: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppState {
   user: AuthUser | null;
   players: Player[];

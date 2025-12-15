@@ -29,7 +29,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Feed',
+          title: 'Início',
           tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
         }}
       />

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Player, Match, FinancialTransaction, MonthlyPayment, AuthUser, Suspension, Trophy, PlayerTrophy } from '@/types';
+import { Player, Match, FinancialTransaction, MonthlyPayment, AuthUser, Suspension, Trophy, PlayerTrophy, Quiz } from '@/types';
 
 const STORAGE_KEYS = {
   USER: '@unidos_app:user',
@@ -10,6 +10,7 @@ const STORAGE_KEYS = {
   SUSPENSIONS: '@unidos_app:suspensions',
   TROPHIES: '@unidos_app:trophies',
   PLAYER_TROPHIES: '@unidos_app:player_trophies',
+  QUIZZES: '@unidos_app:quizzes',
 };
 
 export const StorageService = {
@@ -158,6 +159,47 @@ export const StorageService = {
       await AsyncStorage.setItem(STORAGE_KEYS.PLAYER_TROPHIES, JSON.stringify(playerTrophies));
     } catch (error) {
       console.error('Error setting player trophies:', error);
+    }
+  },
+
+  async getQuizzes(): Promise<Quiz[]> {
+    try {
+      const quizzesData = await AsyncStorage.getItem(STORAGE_KEYS.QUIZZES);
+      return quizzesData ? JSON.parse(quizzesData) : [];
+    } catch (error) {
+      console.error('Error getting quizzes:', error);
+      return [];
+    }
+  },
+
+  async setQuizzes(quizzes: Quiz[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.QUIZZES, JSON.stringify(quizzes));
+    } catch (error) {
+      console.error('Error setting quizzes:', error);
+    }
+  },
+
+  async getActiveQuiz(): Promise<Quiz | null> {
+    try {
+      const quizzes = await this.getQuizzes();
+      return quizzes.find(q => q.isActive) ?? null;
+    } catch (error) {
+      console.error('Error getting active quiz:', error);
+      return null;
+    }
+  },
+
+  async setActiveQuiz(quizId: string): Promise<void> {
+    try {
+      const quizzes = await this.getQuizzes();
+      const updatedQuizzes = quizzes.map(q => ({
+        ...q,
+        isActive: q.id === quizId,
+      }));
+      await this.setQuizzes(updatedQuizzes);
+    } catch (error) {
+      console.error('Error setting active quiz:', error);
     }
   },
 

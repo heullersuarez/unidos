@@ -7,6 +7,7 @@ import { Birthday } from '@/types';
 import Colors from '@/constants/Colors';
 import RankingCard from '@/components/RankingCard';
 import BirthdayCard from '@/components/BirthdayCard';
+import QuizCard from '@/components/QuizCard';
 
 export default function FeedScreen() {
   const { user, ranking, players, refreshData } = useApp();
@@ -74,6 +75,7 @@ export default function FeedScreen() {
           <View style={{ paddingTop: 16 }}>
             <RankingCard ranking={ranking} />
             <BirthdayCard birthdays={birthdays} />
+            <QuizCard />
           </View>
         </ScrollView>
       </View>

@@ -404,8 +404,8 @@ export default function PlayersScreen() {
             onPress={() => router.push('/add-player')}
             style={{
               position: 'absolute',
-              right: 20,
-              bottom: 30,
+              right: 24,
+              bottom: 90,
               width: 56,
               height: 56,
               borderRadius: 28,

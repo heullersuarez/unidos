@@ -76,6 +76,11 @@ export default function MenuScreen() {
       onPress: () => router.push('/profile'),
     },
     {
+      title: 'Quiz',
+      icon: 'help-circle-outline' as const,
+      onPress: () => router.push('/quiz'),
+    },
+    {
       title: 'Regulamento',
       icon: 'document-text-outline' as const,
       onPress: () => router.push('/rules'),

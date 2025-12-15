@@ -342,8 +342,8 @@ export default function SuspensionsScreen() {
             onPress={() => router.push('/add-suspension-category')}
             style={{
               position: 'absolute',
-              right: 20,
-              bottom: 30,
+              right: 24,
+              bottom: 90,
               width: 56,
               height: 56,
               borderRadius: 28,
