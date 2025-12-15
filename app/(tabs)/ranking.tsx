@@ -11,6 +11,7 @@ export default function RankingScreen() {
   const params = useLocalSearchParams();
   const [expandedPlayerId, setExpandedPlayerId] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState<'geral' | 'novos' | 'veteranos'>('geral');
+  const [rankingType, setRankingType] = React.useState<'pontos' | 'artilharia' | 'craque'>('pontos');
   const scrollViewRef = React.useRef<ScrollView>(null);
   const playerItemRefs = React.useRef<{ [key: string]: View | null }>({});
 
@@ -39,6 +40,11 @@ export default function RankingScreen() {
     setExpandedPlayerId(expandedPlayerId === playerId ? null : playerId);
   };
 
+  // Resetar tipo de ranking ao mudar de tab
+  React.useEffect(() => {
+    setRankingType('pontos');
+  }, [activeTab]);
+
   // Calcular total de jogos por categoria
   const getTotalMatchesByCategory = () => {
     if (activeTab === 'geral') {
@@ -53,10 +59,50 @@ export default function RankingScreen() {
       return ranking;
     }
     
-    // Filtrar por categoria e recalcular posições
+    // Filtrar por categoria
     const filtered = ranking.filter(entry => entry.player.category === activeTab);
     
-    // Recalcular posições para o ranking filtrado
+    // Ordenar por artilharia se necessário
+    if (rankingType === 'artilharia') {
+      const sorted = [...filtered].sort((a, b) => b.goals - a.goals);
+      
+      // Recalcular posições para o ranking de artilharia
+      let currentPosition = 1;
+      let previousGoals = sorted[0]?.goals;
+      
+      return sorted.map((entry, index) => {
+        if (entry.goals < previousGoals) {
+          currentPosition = index + 1;
+          previousGoals = entry.goals;
+        }
+        return {
+          ...entry,
+          position: currentPosition,
+        };
+      });
+    }
+    
+    // Ordenar por craque do jogo se necessário
+    if (rankingType === 'craque') {
+      const sorted = [...filtered].sort((a, b) => b.manOfTheMatchCount - a.manOfTheMatchCount);
+      
+      // Recalcular posições para o ranking de craque
+      let currentPosition = 1;
+      let previousCount = sorted[0]?.manOfTheMatchCount;
+      
+      return sorted.map((entry, index) => {
+        if (entry.manOfTheMatchCount < previousCount) {
+          currentPosition = index + 1;
+          previousCount = entry.manOfTheMatchCount;
+        }
+        return {
+          ...entry,
+          position: currentPosition,
+        };
+      });
+    }
+    
+    // Recalcular posições para o ranking filtrado por pontos
     let currentPosition = 1;
     let previousPoints = filtered[0]?.points;
     
@@ -281,6 +327,81 @@ export default function RankingScreen() {
             </TouchableOpacity>
           </View>
           
+          {/* Filtro de Pontos vs Artilharia vs Craque - apenas para categorias específicas */}
+          {activeTab !== 'geral' && (
+            <View style={{ 
+              flexDirection: 'row', 
+              gap: 8, 
+              marginTop: 12,
+              paddingTop: 12,
+              borderTopWidth: 1,
+              borderTopColor: Colors.border,
+            }}>
+              <TouchableOpacity
+                onPress={() => setRankingType('pontos')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 6,
+                  backgroundColor: rankingType === 'pontos' ? Colors.primary : 'transparent',
+                  alignItems: 'center',
+                  borderWidth: 1,
+                  borderColor: rankingType === 'pontos' ? Colors.primary : Colors.border,
+                }}
+              >
+                <Text style={{
+                  fontSize: 13,
+                  fontWeight: '600',
+                  color: rankingType === 'pontos' ? Colors.background : Colors.textSecondary,
+                }}>
+                  Pontos
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setRankingType('artilharia')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 6,
+                  backgroundColor: rankingType === 'artilharia' ? Colors.primary : 'transparent',
+                  alignItems: 'center',
+                  borderWidth: 1,
+                  borderColor: rankingType === 'artilharia' ? Colors.primary : Colors.border,
+                }}
+              >
+                <Text style={{
+                  fontSize: 13,
+                  fontWeight: '600',
+                  color: rankingType === 'artilharia' ? Colors.background : Colors.textSecondary,
+                }}>
+                  Artilharia
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setRankingType('craque')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 6,
+                  backgroundColor: rankingType === 'craque' ? Colors.primary : 'transparent',
+                  alignItems: 'center',
+                  borderWidth: 1,
+                  borderColor: rankingType === 'craque' ? Colors.primary : Colors.border,
+                }}
+              >
+                <Text style={{
+                  fontSize: 13,
+                  fontWeight: '600',
+                  color: rankingType === 'craque' ? Colors.background : Colors.textSecondary,
+                }}>
+                  Craque
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          
           {/* Total de jogos - apenas para categorias específicas */}
           {activeTab !== 'geral' && (
             <View style={{ 
@@ -353,13 +474,44 @@ export default function RankingScreen() {
                     </View>
 
                     <View style={{ alignItems: 'center' }}>
-                      <Text style={{
-                        fontSize: 18,
-                        fontWeight: 'bold',
-                        color: Colors.primary,
-                      }}>
-                        {entry.points}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                        <Text style={{
+                          fontSize: 18,
+                          fontWeight: 'bold',
+                          color: Colors.primary,
+                        }}>
+                          {rankingType === 'artilharia' ? entry.goals : rankingType === 'craque' ? entry.manOfTheMatchCount : entry.points}
+                        </Text>
+                        {rankingType === 'craque' ? (
+                          <>
+                            <Text style={{
+                              fontSize: 11,
+                              color: Colors.textSecondary,
+                              marginLeft: 1,
+                            }}>
+                              x
+                            </Text>
+                            <Text style={{
+                              fontSize: 11,
+                              color: Colors.textSecondary,
+                              marginLeft: 3,
+                            }}>
+                              craque
+                            </Text>
+                          </>
+                        ) : (
+                          <Text style={{
+                            fontSize: 11,
+                            color: Colors.textSecondary,
+                            marginLeft: 3,
+                          }}>
+                            {rankingType === 'artilharia' 
+                              ? (entry.goals === 1 ? 'gol' : 'gols')
+                              : (entry.points === 1 ? 'pt' : 'pts')
+                            }
+                          </Text>
+                        )}
+                      </View>
                       <Text style={{
                         fontSize: 11,
                         color: Colors.textSecondary,
