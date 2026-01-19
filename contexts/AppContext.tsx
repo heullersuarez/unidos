@@ -202,7 +202,33 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setPlayers(updatedPlayers);
     await StorageService.setPlayers(updatedPlayers);
     
-    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments, playerTrophies, trophies);
+    // Criar mensalidades do mês atual até dezembro do ano corrente
+    const currentDate = new Date();
+    const currentMonth = currentDate.getMonth() + 1; // 1-12
+    const currentYear = currentDate.getFullYear();
+    
+    const newPayments: MonthlyPayment[] = [];
+    for (let month = currentMonth; month <= 12; month++) {
+      const monthStr = String(month).padStart(2, '0');
+      newPayments.push({
+        id: `payment_${newPlayer.id}_${monthStr}_${currentYear}`,
+        playerId: newPlayer.id,
+        month: monthStr,
+        year: currentYear,
+        amount: 50,
+        paid: false,
+        paidAt: undefined,
+        financialTransactionId: undefined,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    
+    const updatedPayments = [...monthlyPayments, ...newPayments];
+    setMonthlyPayments(updatedPayments);
+    await StorageService.setMonthlyPayments(updatedPayments);
+    
+    const rankingData = calculatePlayerRanking(updatedPlayers, matches, updatedPayments, playerTrophies, trophies);
     setRanking(rankingData);
   };
 

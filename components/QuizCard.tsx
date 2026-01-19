@@ -46,8 +46,6 @@ export default function QuizCard() {
           {quiz.question}
         </Text>
         <View style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
           gap: 12,
         }}>
           {quiz.options.map((label, idx) => (
@@ -55,7 +53,7 @@ export default function QuizCard() {
               key={label}
               activeOpacity={0.8}
               style={{
-                width: '48%',
+                width: '100%',
                 backgroundColor: selectedOption === idx ? Colors.primary : Colors.surface,
                 borderColor: selectedOption === idx ? Colors.primary : Colors.border,
                 borderWidth: 1,

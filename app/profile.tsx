@@ -291,22 +291,6 @@ export default function ProfileScreen() {
               end={{ x: 1, y: 1 }}
               style={{ flex: 1, position: 'relative' }}
             >
-              {/* Efeito de brilho radial central */}
-              <View style={{
-                position: 'absolute',
-                top: '20%',
-                left: '30%',
-                right: '30%',
-                bottom: '40%',
-                backgroundColor: '#fff',
-                opacity: 0.4,
-                borderRadius: 9999,
-                shadowColor: '#fff',
-                shadowOpacity: 0.8,
-                shadowRadius: 80,
-                shadowOffset: { width: 0, height: 0 }
-              }} />
-
               {/* Header: faixa com nome */}
               <View style={{ paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12, position: 'relative', zIndex: 1 }}>
                 <Text style={{ fontSize: 26, fontWeight: '800', color: '#2a2a2a', letterSpacing: 0.5 }}>
@@ -486,22 +470,6 @@ export default function ProfileScreen() {
                     end={{ x: 1, y: 1 }}
                     style={{ position: 'relative' }}
                   >
-                    {/* Efeito de brilho radial central */}
-                    <View style={{
-                      position: 'absolute',
-                      top: '20%',
-                      left: '30%',
-                      right: '30%',
-                      bottom: '40%',
-                      backgroundColor: '#fff',
-                      opacity: 0.4,
-                      borderRadius: 9999,
-                      shadowColor: '#fff',
-                      shadowOpacity: 0.8,
-                      shadowRadius: 80,
-                      shadowOffset: { width: 0, height: 0 }
-                    }} />
-
                     {/* Header */}
                     <View style={{ paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12, position: 'relative', zIndex: 1 }}>
                       <Text style={{ fontSize: 26, fontWeight: '800', color: '#2a2a2a', letterSpacing: 0.5 }}>
