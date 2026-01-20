@@ -11,7 +11,10 @@ const STORAGE_KEYS = {
   TROPHIES: '@unidos_app:trophies',
   PLAYER_TROPHIES: '@unidos_app:player_trophies',
   QUIZZES: '@unidos_app:quizzes',
+  APP_VERSION: '@unidos_app:app_version',
 };
+
+const CURRENT_APP_VERSION = '1.0.0';
 
 export const StorageService = {
   async getUser(): Promise<AuthUser | null> {
@@ -208,6 +211,42 @@ export const StorageService = {
       await AsyncStorage.multiRemove(Object.values(STORAGE_KEYS));
     } catch (error) {
       console.error('Error clearing storage:', error);
+    }
+  },
+
+  async getAppVersion(): Promise<string | null> {
+    try {
+      return await AsyncStorage.getItem(STORAGE_KEYS.APP_VERSION);
+    } catch (error) {
+      console.error('Error getting app version:', error);
+      return null;
+    }
+  },
+
+  async setAppVersion(version: string): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.APP_VERSION, version);
+    } catch (error) {
+      console.error('Error setting app version:', error);
+    }
+  },
+
+  async checkAndMigrateIfNeeded(): Promise<boolean> {
+    try {
+      const storedVersion = await this.getAppVersion();
+      
+      // Se não há versão armazenada, é primeira instalação ou precisa migrar
+      if (!storedVersion || storedVersion !== CURRENT_APP_VERSION) {
+        // Limpar usuário logado para garantir que inicia no login
+        await this.setUser(null);
+        await this.setAppVersion(CURRENT_APP_VERSION);
+        return true; // Retorna true se houve migração
+      }
+      
+      return false;
+    } catch (error) {
+      console.error('Error checking/migrating version:', error);
+      return false;
     }
   },
 };

@@ -37,24 +37,34 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !minTimeDone) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    const currentPlayer = user ? players.find(p => p.id === user.id) : undefined;
+
+    // Se não há usuário logado, redirecionar para login
+    if (!user) {
+      if (!inAuthGroup || segments[1] !== 'login') {
+        router.replace('/(auth)/login');
+      }
+      return;
+    }
+
+    // Se há usuário logado, verificar se precisa trocar senha
+    const currentPlayer = players.find(p => p.id === user.id);
     const mustChange = !!currentPlayer && (currentPlayer.mustChangePassword === true || currentPlayer.password === '123456');
 
-    if (!user && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (user) {
-      if (mustChange && !inAuthGroup) {
+    if (mustChange) {
+      // Usuário deve trocar senha
+      if (!inAuthGroup || segments[1] !== 'change-password') {
         router.replace('/(auth)/change-password');
-      } else if (mustChange && inAuthGroup && segments[1] !== 'change-password') {
-        router.replace('/(auth)/change-password');
-      } else if (!mustChange && inAuthGroup) {
+      }
+    } else {
+      // Usuário não precisa trocar senha
+      if (inAuthGroup) {
         router.replace('/(tabs)');
       }
     }
-  }, [user, segments, loading]);
+  }, [user, segments, loading, minTimeDone, players]);
 
   if (loading || !minTimeDone) {
     return <CustomSplashScreen />;

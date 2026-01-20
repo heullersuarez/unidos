@@ -3,6 +3,9 @@ import { StorageService } from './storage';
 
 export const initializeAppData = async (): Promise<void> => {
   try {
+    // Verifica e migra se necessário (limpa usuário logado em nova instalação)
+    await StorageService.checkAndMigrateIfNeeded();
+    
     const existingPlayers = await StorageService.getPlayers();
     
     if (existingPlayers.length === 0) {
@@ -33,6 +36,7 @@ const createSampleData = async (): Promise<void> => {
       position: 'Zagueiro',
       phoneNumber: '(11) 88888-8888',
       password: '123456',
+      mustChangePassword: true,
       isAdmin: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
