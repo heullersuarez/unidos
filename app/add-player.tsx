@@ -74,8 +74,8 @@ export default function AddPlayerScreen() {
       newErrors.jerseyNumber = 'Número da camisa é obrigatório';
     } else {
       const jerseyNum = parseInt(formData.jerseyNumber);
-      if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 99) {
-        newErrors.jerseyNumber = 'Número deve ser entre 1 e 99';
+      if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 999) {
+        newErrors.jerseyNumber = 'Número deve ser entre 1 e 999';
       } else if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
         newErrors.jerseyNumber = `Número ${jerseyNum} já está em uso na categoria ${formData.category === 'novos' ? '+Novos' : 'Veteranos'}`;
       }
@@ -344,7 +344,7 @@ export default function AddPlayerScreen() {
                   }
                   if (formData.jerseyNumber) {
                     const jerseyNum = parseInt(formData.jerseyNumber);
-                    if (jerseyNum >= 1 && jerseyNum <= 99 && checkJerseyNumberExists(jerseyNum, 'novos')) {
+                    if (jerseyNum >= 1 && jerseyNum <= 999 && checkJerseyNumberExists(jerseyNum, 'novos')) {
                       setErrors(prev => ({ ...prev, jerseyNumber: `Número ${jerseyNum} já está em uso na categoria +Novos` }));
                     } else {
                       setErrors(prev => ({ ...prev, jerseyNumber: '' }));
@@ -379,7 +379,7 @@ export default function AddPlayerScreen() {
                   }
                   if (formData.jerseyNumber) {
                     const jerseyNum = parseInt(formData.jerseyNumber);
-                    if (jerseyNum >= 1 && jerseyNum <= 99 && checkJerseyNumberExists(jerseyNum, 'veteranos')) {
+                    if (jerseyNum >= 1 && jerseyNum <= 999 && checkJerseyNumberExists(jerseyNum, 'veteranos')) {
                       setErrors(prev => ({ ...prev, jerseyNumber: `Número ${jerseyNum} já está em uso na categoria Veteranos` }));
                     } else {
                       setErrors(prev => ({ ...prev, jerseyNumber: '' }));
@@ -418,13 +418,13 @@ export default function AddPlayerScreen() {
             value={formData.jerseyNumber}
             onChangeText={(text) => {
               const cleaned = text.replace(/[^\d]/g, '');
-              if (cleaned === '' || (parseInt(cleaned) >= 1 && parseInt(cleaned) <= 99)) {
+              if (cleaned === '' || (parseInt(cleaned) >= 1 && parseInt(cleaned) <= 999)) {
                 setFormData(prev => ({ ...prev, jerseyNumber: cleaned }));
                 
                 // Validação em tempo real
                 if (cleaned) {
                   const jerseyNum = parseInt(cleaned);
-                  if (jerseyNum >= 1 && jerseyNum <= 99) {
+                  if (jerseyNum >= 1 && jerseyNum <= 999) {
                     if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
                       setErrors(prev => ({ 
                         ...prev, 
@@ -437,9 +437,9 @@ export default function AddPlayerScreen() {
                 }
               }
             }}
-            placeholder="1 a 99"
+            placeholder="1 a 999"
             keyboardType="numeric"
-            maxLength={2}
+            maxLength={3}
             leftIcon="shirt-outline"
             error={errors.jerseyNumber}
             onBlur={() => {
@@ -447,8 +447,8 @@ export default function AddPlayerScreen() {
                 setErrors(prev => ({ ...prev, jerseyNumber: 'Número da camisa é obrigatório' }));
               } else {
                 const jerseyNum = parseInt(formData.jerseyNumber);
-                if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 99) {
-                  setErrors(prev => ({ ...prev, jerseyNumber: 'Número deve ser entre 1 e 99' }));
+                if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 999) {
+                  setErrors(prev => ({ ...prev, jerseyNumber: 'Número deve ser entre 1 e 999' }));
                 } else if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
                   setErrors(prev => ({ 
                     ...prev, 
