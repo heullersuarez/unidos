@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
+import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
 
 export default function RankingScreen() {
@@ -469,7 +470,7 @@ export default function RankingScreen() {
                         fontWeight: '600',
                         color: Colors.text,
                       }}>
-                        {entry.player.fullName}
+                        {displayName(entry.player)}
                       </Text>
                     </View>
 

@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import { format, parseISO, differenceInYears } from 'date-fns';
 import Colors from '@/constants/Colors';
+import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
 
 export default function PlayerDetailsScreen() {
@@ -149,7 +150,7 @@ export default function PlayerDetailsScreen() {
                     fontWeight: 'bold',
                     color: Colors.primary,
                   }}>
-                    {player.fullName.charAt(0).toUpperCase()}
+                    {displayName(player).charAt(0).toUpperCase()}
                   </Text>
                 )}
               </View>
@@ -161,7 +162,7 @@ export default function PlayerDetailsScreen() {
                 marginBottom: 4,
                 textAlign: 'center',
               }}>
-                {player.fullName}
+                {displayName(player)}
               </Text>
               
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>

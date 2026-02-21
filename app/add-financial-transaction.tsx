@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
+import { FinancialTransaction } from '@/types';
 import Colors from '@/constants/Colors';
 import { applyMoneyMask, removeMask, maskDateBR, validateDateBR, brToIsoDate, isoToBrDate } from '@/helpers/mask';
 import Dialog from '@/components/ui/Dialog';
@@ -29,6 +30,10 @@ export default function AddFinancialTransactionScreen() {
     description: '',
     amount: '',
   });
+
+  // Tipo (select) do lançamento
+  const [transactionKind, setTransactionKind] = useState<'sponsorship' | 'raffle' | 'simple' | 'other'>('simple');
+  const [showKindOptions, setShowKindOptions] = useState(false);
 
   const isIncome = type === 'income';
 
@@ -68,7 +73,7 @@ export default function AddFinancialTransactionScreen() {
       const numericAmount = parseFloat(removeMask(amount));
       const newTransaction = {
         type,
-        category: (type === 'income' ? 'other' : 'other') as 'other',
+        category: transactionKind as FinancialTransaction['category'],
         amount: numericAmount,
         description: description.trim(),
         // Data/hora sempre atuais com horário salvo no banco
@@ -179,6 +184,65 @@ export default function AddFinancialTransactionScreen() {
               ) : null}
             </View>
 
+            {isIncome && (
+              <>
+                {/* Tipo */}
+                <View>
+                  <Text style={{
+                    fontSize: 14,
+                    fontWeight: '600',
+                    color: Colors.text,
+                    marginBottom: 8,
+                  }}>
+                    Tipo
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setShowKindOptions(prev => !prev)}
+                    style={{
+                      backgroundColor: Colors.background,
+                      borderRadius: 12,
+                      padding: 16,
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                    }}
+                  >
+                    <Text style={{ color: Colors.text, fontSize: 16 }}>{
+                      transactionKind === 'simple' ? 'Simples' 
+                      : transactionKind === 'raffle' ? 'Rifa'
+                      : transactionKind === 'sponsorship' ? 'Patrocínio'
+                      : 'Outro'
+                    }</Text>
+                  </TouchableOpacity>
+
+                  {showKindOptions ? (
+                    <View style={{
+                      marginTop: 8,
+                      backgroundColor: Colors.surface,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      overflow: 'hidden',
+                    }}>
+                      {[
+                        { label: 'Simples', value: 'simple' },
+                        { label: 'Patrocínio', value: 'sponsorship' },
+                        { label: 'Rifa', value: 'raffle' },
+                        { label: 'Outro', value: 'other' },
+                      ].map((opt) => (
+                        <TouchableOpacity
+                          key={opt.value}
+                          onPress={() => { setTransactionKind(opt.value as any); setShowKindOptions(false); }}
+                          style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: Colors.border }}
+                        >
+                          <Text style={{ color: Colors.text }}>{opt.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              </>
+            )}
+
             {/* Valor */}
             <View>
               <Text style={{
@@ -215,6 +279,7 @@ export default function AddFinancialTransactionScreen() {
                 </Text>
               ) : null}
             </View>
+
 
             {/* Data (desabilitada) */}
             <View>

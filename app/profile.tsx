@@ -9,6 +9,7 @@ import { useApp } from '@/contexts/AppContext';
 import { AuthService } from '@/utils/auth';
 import { format, parseISO, differenceInYears } from 'date-fns';
 import Colors from '@/constants/Colors';
+import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -36,6 +37,24 @@ export default function ProfileScreen() {
 
   const player = players.find(p => p.id === user?.id);
   const playerRanking = ranking.find(r => r.playerId === user?.id);
+  const isPlayerMissing = !player;
+  // if no player record exists we still want to show basic info from the auth user
+  const displayPlayer = player || {
+    id: user?.id || '',
+    cpf: user?.cpf || '',
+    fullName: user?.fullName || '',
+    birthDate: new Date().toISOString(),
+    category: 'novos' as 'novos' | 'veteranos',
+    jerseyNumber: 0,
+    position: undefined,
+    phoneNumber: undefined,
+    profilePhoto: undefined,
+    password: '',
+    mustChangePassword: false,
+    isAdmin: user?.isAdmin ?? false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
   
   // Taças do jogador
   const playerTrophiesData = useMemo(() => {
@@ -203,14 +222,14 @@ export default function ProfileScreen() {
   const handleShareCard = async () => {
     try {
       await Share.share({
-        message: `⚽ ${player?.fullName}\n🏆 Posição: ${playerRanking?.position}°\n💰 Valor: €${playerRanking?.points.toFixed(2)} mi.\n⚡ Gols: ${playerRanking?.goals}\n\nUnidos FC`,
+        message: `⚽ ${displayName(player)}\n🏆 Posição: ${playerRanking?.position}°\n💰 Valor: €${playerRanking?.points.toFixed(2)} mi.\n⚡ Gols: ${playerRanking?.goals}\n\nUnidos FC`,
       });
     } catch (error) {
       // Erro ao compartilhar
     }
   };
 
-  if (!player) {
+  if (!user) {
     return (
       <>
         <StatusBar style="light" />
@@ -239,8 +258,8 @@ export default function ProfileScreen() {
     );
   }
 
-  const age = differenceInYears(new Date(), parseISO(player.birthDate));
-  const formattedBirthDate = format(parseISO(player.birthDate), 'dd/MM/yyyy');
+  const age = differenceInYears(new Date(), parseISO(displayPlayer.birthDate));
+  const formattedBirthDate = format(parseISO(displayPlayer.birthDate), 'dd/MM/yyyy');
 
   return (
     <>
@@ -294,7 +313,7 @@ export default function ProfileScreen() {
               {/* Header: faixa com nome */}
               <View style={{ paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12, position: 'relative', zIndex: 1 }}>
                 <Text style={{ fontSize: 26, fontWeight: '800', color: '#2a2a2a', letterSpacing: 0.5 }}>
-                  #{player.jerseyNumber ?? '—'}  {player.fullName}
+                  #{displayPlayer.jerseyNumber ?? '—'}  {displayName(displayPlayer)}
                 </Text>
               </View>
 
@@ -304,21 +323,23 @@ export default function ProfileScreen() {
               <View style={{ alignItems: 'center' }}>
                 <TouchableOpacity onPress={handleSelectProfilePhoto} disabled={photoLoading} activeOpacity={0.9}>
                   <View style={{ width: 120, height: 140, overflow: 'hidden', backgroundColor: Colors.surface }}>
-                    {player.profilePhoto ? (
-                      <Image source={{ uri: player.profilePhoto }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+                    {displayPlayer.profilePhoto ? (
+                      <Image source={{ uri: displayPlayer.profilePhoto }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
                     ) : (
                       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
                         {/* Letra inicial centralizada */}
                         <Text style={{ fontSize: 36, fontWeight: '700', color: Colors.primary }}>
-                          {player.fullName.charAt(0).toUpperCase()}
+                          {displayName(displayPlayer).charAt(0).toUpperCase()}
                         </Text>
                         {/* Ícone da câmera mais para baixo */}
-                        <Ionicons
-                          name="camera-outline"
-                          size={24}
-                          color={Colors.textSecondary}
-                          style={{ position: 'absolute', bottom: 8, alignSelf: 'center', opacity: 0.9 }}
-                        />
+                        {!isPlayerMissing && (
+                          <Ionicons
+                            name="camera-outline"
+                            size={24}
+                            color={Colors.textSecondary}
+                            style={{ position: 'absolute', bottom: 8, alignSelf: 'center', opacity: 0.9 }}
+                          />
+                        )}
                       </View>
                     )}
                   </View>
@@ -338,7 +359,7 @@ export default function ProfileScreen() {
                   <Image source={require('../assets/images/logo.png')} style={{ width: 32, height: 32, marginRight: 8, resizeMode: 'contain' }} />
                   <View>
                     <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#2a2a2a' }}>UNIDOS</Text>
-                    <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>{player.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                    <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>{displayPlayer.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
                   </View>
                 </View>
 
@@ -353,7 +374,7 @@ export default function ProfileScreen() {
                 </View>
                 <View style={{ marginBottom: 30 }}>
                   <Text style={{ fontSize: 13, color: '#4a4a4a' }}>Posição</Text>
-                  <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>{player.position ?? '—'}</Text>
+                  <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>{displayPlayer.position ?? '—'}</Text>
                 </View>
               </View>
             </View>
@@ -473,7 +494,7 @@ export default function ProfileScreen() {
                     {/* Header */}
                     <View style={{ paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12, position: 'relative', zIndex: 1 }}>
                       <Text style={{ fontSize: 26, fontWeight: '800', color: '#2a2a2a', letterSpacing: 0.5 }}>
-                        #{player.jerseyNumber ?? '—'}  {player.fullName}
+                      #{displayPlayer.jerseyNumber ?? '—'}  {displayName(displayPlayer)}
                       </Text>
                     </View>
 
@@ -482,11 +503,11 @@ export default function ProfileScreen() {
                       {/* Foto */}
                       <View style={{ alignItems: 'center' }}>
                         <View style={{ width: 120, height: 140, overflow: 'hidden', backgroundColor: Colors.surface }}>
-                          {player.profilePhoto ? (
-                            <Image source={{ uri: player.profilePhoto }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
+                          {displayPlayer.profilePhoto ? (
+                            <Image source={{ uri: displayPlayer.profilePhoto }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
                           ) : (
                             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                              <Text style={{ fontSize: 36, fontWeight: '700', color: Colors.primary }}>{player.fullName.charAt(0).toUpperCase()}</Text>
+                              <Text style={{ fontSize: 36, fontWeight: '700', color: Colors.primary }}>{displayName(displayPlayer).charAt(0).toUpperCase()}</Text>
                             </View>
                           )}
                         </View>
@@ -504,7 +525,7 @@ export default function ProfileScreen() {
                           <Image source={require('../assets/images/logo.png')} style={{ width: 32, height: 32, marginRight: 8, resizeMode: 'contain' }} />
                           <View>
                             <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#2a2a2a' }}>UNIDOS</Text>
-                            <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>{player.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                            <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>{displayPlayer.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
                           </View>
                         </View>
                         <View style={{ marginBottom: 8 }}>
@@ -517,7 +538,7 @@ export default function ProfileScreen() {
                         </View>
                         <View style={{ marginBottom: 8 }}>
                           <Text style={{ fontSize: 13, color: '#4a4a4a' }}>Posição</Text>
-                          <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>{player.position ?? '—'}</Text>
+                          <Text style={{ fontSize: 15, color: '#2a2a2a', fontWeight: 'bold' }}>{displayPlayer.position ?? '—'}</Text>
                         </View>
                       </View>
                     </View>
@@ -663,7 +684,7 @@ export default function ProfileScreen() {
                   color: Colors.text,
                   fontWeight: '500',
                 }}>
-                  {player.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}
+                  {displayPlayer.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}
                 </Text>
               </View>
             </View>
@@ -694,7 +715,7 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            {player.phoneNumber && (
+            {displayPlayer.phoneNumber && (
               <View style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -716,7 +737,7 @@ export default function ProfileScreen() {
                     color: Colors.text,
                     fontWeight: '500',
                   }}>
-                    {player.phoneNumber}
+                    {displayPlayer.phoneNumber}
                   </Text>
                 </View>
               </View>
@@ -741,116 +762,118 @@ export default function ProfileScreen() {
                   color: Colors.text,
                   fontWeight: '500',
                 }}>
-                  {format(parseISO(player.createdAt), 'dd/MM/yyyy')}
+                  {format(parseISO(displayPlayer.createdAt), 'dd/MM/yyyy')}
                 </Text>
               </View>
             </View>
           </Card>
 
-          <Card style={{ marginBottom: 16 }}>
-            <View style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 16,
-            }}>
-              <Text style={{
-                fontSize: 18,
-                fontWeight: 'bold',
-                color: Colors.text,
+          {!isPlayerMissing && (
+            <Card style={{ marginBottom: 16 }}>
+              <View style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 16,
               }}>
-                Alterar senha
-              </Text>
-              
-              <TouchableOpacity
-                onPress={() => setShowPasswordChange(!showPasswordChange)}
-                style={{
-                  backgroundColor: Colors.primary,
-                  borderRadius: 16,
-                  width: 32,
-                  height: 32,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Ionicons 
-                  name={showPasswordChange ? "chevron-up" : "chevron-down"} 
-                  size={16} 
-                  color={Colors.background} 
-                />
-              </TouchableOpacity>
-            </View>
-
-            {showPasswordChange && (
-              <>
-                <Input
-                  label="Senha atual"
-                  value={passwords.current}
-                  onChangeText={(text) => {
-                    setPasswords(prev => ({ ...prev, current: text }));
-                    if (passwordErrors.current) setPasswordErrors(prev => ({ ...prev, current: '' }));
+                <Text style={{
+                  fontSize: 18,
+                  fontWeight: 'bold',
+                  color: Colors.text,
+                }}>
+                  Alterar senha
+                </Text>
+                
+                <TouchableOpacity
+                  onPress={() => setShowPasswordChange(!showPasswordChange)}
+                  style={{
+                    backgroundColor: Colors.primary,
+                    borderRadius: 16,
+                    width: 32,
+                    height: 32,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
-                  placeholder="Digite sua senha atual"
-                  secureTextEntry
-                  leftIcon="lock-closed-outline"
-                  error={passwordErrors.current}
-                />
-
-                <Input
-                  label="Nova senha"
-                  value={passwords.new}
-                  onChangeText={(text) => {
-                    setPasswords(prev => ({ ...prev, new: text }));
-                    if (passwordErrors.new) setPasswordErrors(prev => ({ ...prev, new: '' }));
-                  }}
-                  placeholder="Mínimo 8 caracteres"
-                  secureTextEntry={!showNewPw}
-                  leftIcon="key-outline"
-                  rightIcon={showNewPw ? 'eye-off-outline' : 'eye-outline'}
-                  onRightIconPress={() => setShowNewPw(!showNewPw)}
-                  error={passwordErrors.new}
-                />
-
-                {/* Medidor de força */}
-                <View style={{ marginTop: -8, marginBottom: 12 }}>
-                  <View style={{ height: 8, backgroundColor: Colors.border, borderRadius: 8, overflow: 'hidden' }}>
-                    <View style={{ height: 8, width: pwScore.width as any, backgroundColor: pwScore.color }} />
+                >
+                  <Ionicons 
+                    name={showPasswordChange ? "chevron-up" : "chevron-down"} 
+                    size={16} 
+                    color={Colors.background} 
+                  />
+                </TouchableOpacity>
+              </View>
+    
+              {showPasswordChange && (
+                <>
+                  <Input
+                    label="Senha atual"
+                    value={passwords.current}
+                    onChangeText={(text) => {
+                      setPasswords(prev => ({ ...prev, current: text }));
+                      if (passwordErrors.current) setPasswordErrors(prev => ({ ...prev, current: '' }));
+                    }}
+                    placeholder="Digite sua senha atual"
+                    secureTextEntry
+                    leftIcon="lock-closed-outline"
+                    error={passwordErrors.current}
+                  />
+    
+                  <Input
+                    label="Nova senha"
+                    value={passwords.new}
+                    onChangeText={(text) => {
+                      setPasswords(prev => ({ ...prev, new: text }));
+                      if (passwordErrors.new) setPasswordErrors(prev => ({ ...prev, new: '' }));
+                    }}
+                    placeholder="Mínimo 8 caracteres"
+                    secureTextEntry={!showNewPw}
+                    leftIcon="key-outline"
+                    rightIcon={showNewPw ? 'eye-off-outline' : 'eye-outline'}
+                    onRightIconPress={() => setShowNewPw(!showNewPw)}
+                    error={passwordErrors.new}
+                  />
+    
+                  {/* Medidor de força */}
+                  <View style={{ marginTop: -8, marginBottom: 12 }}>
+                    <View style={{ height: 8, backgroundColor: Colors.border, borderRadius: 8, overflow: 'hidden' }}>
+                      <View style={{ height: 8, width: pwScore.width as any, backgroundColor: pwScore.color }} />
+                    </View>
+                    <Text style={{ marginTop: 6, color: Colors.textSecondary, fontSize: 12 }}>Força: {pwScore.label}</Text>
+                    <View style={{ marginTop: 8 }}>
+                      <Text style={{ color: pwScore.lengthOK ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• 8+ caracteres</Text>
+                      <Text style={{ color: pwScore.hasLower ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras minúsculas</Text>
+                      <Text style={{ color: pwScore.hasUpper ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras maiúsculas</Text>
+                      <Text style={{ color: pwScore.hasNumber ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Números</Text>
+                      <Text style={{ color: pwScore.hasSymbol ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Símbolos</Text>
+                    </View>
                   </View>
-                  <Text style={{ marginTop: 6, color: Colors.textSecondary, fontSize: 12 }}>Força: {pwScore.label}</Text>
-                  <View style={{ marginTop: 8 }}>
-                    <Text style={{ color: pwScore.lengthOK ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• 8+ caracteres</Text>
-                    <Text style={{ color: pwScore.hasLower ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras minúsculas</Text>
-                    <Text style={{ color: pwScore.hasUpper ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras maiúsculas</Text>
-                    <Text style={{ color: pwScore.hasNumber ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Números</Text>
-                    <Text style={{ color: pwScore.hasSymbol ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Símbolos</Text>
-                  </View>
-                </View>
-
-                <Input
-                  label="Confirmar nova senha"
-                  value={passwords.confirm}
-                  onChangeText={(text) => {
-                    setPasswords(prev => ({ ...prev, confirm: text }));
-                    if (passwordErrors.confirm) setPasswordErrors(prev => ({ ...prev, confirm: '' }));
-                  }}
-                  placeholder="Confirme a nova senha"
-                  secureTextEntry={!showConfirmPw}
-                  leftIcon="key-outline"
-                  rightIcon={showConfirmPw ? 'eye-off-outline' : 'eye-outline'}
-                  onRightIconPress={() => setShowConfirmPw(!showConfirmPw)}
-                  error={passwordErrors.confirm}
-                />
-
-                <Button
-                  title="Alterar Senha"
-                  onPress={handleChangePassword}
-                  loading={loading}
-                  disabled={!canSubmitPw}
-                  style={{ marginTop: 8 }}
-                />
-              </>
-            )}
-          </Card>
+    
+                  <Input
+                    label="Confirmar nova senha"
+                    value={passwords.confirm}
+                    onChangeText={(text) => {
+                      setPasswords(prev => ({ ...prev, confirm: text }));
+                      if (passwordErrors.confirm) setPasswordErrors(prev => ({ ...prev, confirm: '' }));
+                    }}
+                    placeholder="Confirme a nova senha"
+                    secureTextEntry={!showConfirmPw}
+                    leftIcon="key-outline"
+                    rightIcon={showConfirmPw ? 'eye-off-outline' : 'eye-outline'}
+                    onRightIconPress={() => setShowConfirmPw(!showConfirmPw)}
+                    error={passwordErrors.confirm}
+                  />
+    
+                  <Button
+                    title="Alterar Senha"
+                    onPress={handleChangePassword}
+                    loading={loading}
+                    disabled={!canSubmitPw}
+                    style={{ marginTop: 8 }}
+                  />
+                </>
+              )}
+            </Card>
+          )}
         </ScrollView>
       </View>
     </>

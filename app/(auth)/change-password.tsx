@@ -37,20 +37,9 @@ export default function ChangePasswordScreen() {
 
   const currentPlayer = useMemo(() => usersPlayer(players, user?.id), [players, user?.id]);
 
-  const score = useMemo(() => passwordScore(newPassword), [newPassword]);
-  const strength = useMemo(() => {
-    const s = score.count;
-    if (s >= 5) return { label: 'Muito forte', color: Colors.success, width: '100%' };
-    if (s === 4) return { label: 'Forte', color: Colors.success, width: '80%' };
-    if (s === 3) return { label: 'Média', color: Colors.warning, width: '60%' };
-    if (s === 2) return { label: 'Fraca', color: '#ff8844', width: '40%' };
-    if (s === 1) return { label: 'Muito fraca', color: Colors.error, width: '20%' };
-    return { label: 'Muito fraca', color: Colors.error, width: '10%' };
-  }, [score]);
-
-  const pwValid = score.lengthOK && [score.hasLower, score.hasUpper, score.hasNumber, score.hasSymbol].filter(Boolean).length >= 3;
+  // password strength meters removed per request – only require 8+ chars in placeholder
   const matchValid = newPassword.length > 0 && newPassword === confirmPassword;
-  const canSubmit = pwValid && matchValid && !loading;
+  const canSubmit = newPassword.length >= 8 && matchValid && !loading;
 
   const handleSubmit = async () => {
     if (!user) return;
@@ -124,20 +113,6 @@ export default function ChangePasswordScreen() {
             error={errors.newPassword}
           />
 
-          {/* Strength meter */}
-          <View style={{ marginTop: -8, marginBottom: 12 }}>
-            <View style={{ height: 8, backgroundColor: Colors.border, borderRadius: 8, overflow: 'hidden' }}>
-              <View style={{ height: 8, width: strength.width as any, backgroundColor: strength.color }} />
-            </View>
-            <Text style={{ marginTop: 6, color: Colors.textSecondary, fontSize: 12 }}>Força: {strength.label}</Text>
-            <View style={{ marginTop: 8 }}>
-              <Text style={{ color: score.lengthOK ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• 8+ caracteres</Text>
-              <Text style={{ color: score.hasLower ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras minúsculas</Text>
-              <Text style={{ color: score.hasUpper ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras maiúsculas</Text>
-              <Text style={{ color: score.hasNumber ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Números</Text>
-              <Text style={{ color: score.hasSymbol ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Símbolos</Text>
-            </View>
-          </View>
 
           <Input
             label="Confirmar nova senha"

@@ -290,26 +290,6 @@ export default function EditPlayerScreen() {
             onCancel={() => setDialog({ visible: false, title: '' })}
           />
 
-          {/* Floating message explaining category is locked */}
-          <View
-            style={{
-              backgroundColor: Colors.card,
-              borderWidth: 1,
-              borderColor: Colors.border,
-              borderRadius: 12,
-              paddingVertical: 14,
-              paddingHorizontal: 16,
-              marginBottom: 16,
-            }}
-          >
-            <Text style={{ color: Colors.text, fontWeight: '700', marginBottom: 4 }}>
-              Edição de categoria bloqueada
-            </Text>
-            <Text style={{ color: Colors.textSecondary, lineHeight: 20 }}>
-              A categoria do jogador é definida no cadastro e não pode ser alterada nesta tela.
-            </Text>
-          </View>
-
           <Input
             label="Nome completo *"
             value={formData.fullName}

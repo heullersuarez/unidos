@@ -6,6 +6,7 @@ import { useApp } from '@/contexts/AppContext';
 import { format, isBefore } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import Colors from '@/constants/Colors';
+import { displayName } from '@/helpers/player';
 import { router, useLocalSearchParams } from 'expo-router';
 import MonthlyPaymentDialog from '@/components/MonthlyPaymentDialog';
 
@@ -214,9 +215,26 @@ export default function FinancialTransactionsScreen() {
               <Text style={{ fontSize: 14, fontWeight: '500', color: Colors.text }}>
                 {isMonthlyFee ? 'Mensalidade' : title}
               </Text>
+              {isIncome && transaction.category && (
+                <Text style={{
+                  fontSize: 12,
+                  color: Colors.text,
+                  marginTop: 2,
+                }}>
+                  {transaction.category === 'sponsorship' ? 'Patrocínio'
+                    : transaction.category === 'raffle' ? 'Rifa'
+                    : transaction.category === 'simple' ? 'Simples'
+                    : transaction.category === 'other' ? 'Outro'
+                    : transaction.category === 'materials' ? 'Materiais'
+                    : transaction.category === 'referee' ? 'Árbitro'
+                    : transaction.category === 'monthly_fee' ? 'Mensalidade'
+                    : transaction.category}
+                </Text>
+              )}
               <Text style={{
                 fontSize: 12,
                 color: Colors.textSecondary,
+                marginTop: 2,
               }}>
                 {subtitle}
               </Text>
@@ -275,7 +293,7 @@ export default function FinancialTransactionsScreen() {
       const player = activePlayers.find(p => p.id === payment.playerId);
       if (!player) return;
       const key = `${payment.year}-${payment.month}`;
-      const paymentWithPlayer: PaymentWithPlayer = { ...payment, playerName: player.fullName };
+      const paymentWithPlayer: PaymentWithPlayer = { ...payment, playerName: displayName(player) };
       if (!paymentsByMonth.has(key)) paymentsByMonth.set(key, []);
       paymentsByMonth.get(key)!.push(paymentWithPlayer);
     });

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
 import Colors from '@/constants/Colors';
+import { displayName } from '@/helpers/player';
 import MonthlyPaymentDialog from '@/components/MonthlyPaymentDialog';
 
 type Category = 'novos' | 'veteranos';
@@ -50,7 +51,7 @@ export default function MonthlyFeesScreen() {
       const key = `${payment.year}-${payment.month}`;
       const paymentWithPlayer: PaymentWithPlayer = {
         ...payment,
-        playerName: player.fullName,
+        playerName: displayName(player),
       };
       
       if (!paymentsByMonth.has(key)) {

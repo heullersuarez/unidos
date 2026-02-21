@@ -7,6 +7,7 @@ import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
+import { displayName } from '@/helpers/player';
 import { DevTools } from '@/utils/devTools';
 
 export default function MenuScreen() {
@@ -15,6 +16,7 @@ export default function MenuScreen() {
   const [loading, setLoading] = useState(false);
   
   const player = players.find(p => p.id === user?.id);
+  const shownName = player ? displayName(player) : user?.fullName || '';
 
   const handleLogout = () => {
     setDialog({
@@ -135,7 +137,7 @@ export default function MenuScreen() {
                       fontWeight: 'bold',
                       color: Colors.primary,
                     }}>
-                      {user?.fullName.charAt(0).toUpperCase()}
+                      {shownName.charAt(0).toUpperCase()}
                     </Text>
                   )}
                 </View>
@@ -147,7 +149,7 @@ export default function MenuScreen() {
                 color: Colors.text,
                 marginBottom: 4,
               }}>
-                {user?.fullName}
+                {shownName}
               </Text>
               
               {user?.isAdmin && (

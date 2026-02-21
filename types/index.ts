@@ -2,6 +2,8 @@ export interface Player {
   id: string;
   cpf: string;
   fullName: string;
+  /** opcional apelido/fan name */
+  nickname?: string;
   birthDate: string;
   category: 'novos' | 'veteranos';
   jerseyNumber: number;
@@ -59,7 +61,7 @@ export interface PlayerGoal {
 export interface FinancialTransaction {
   id: string;
   type: 'income' | 'expense';
-  category: 'monthly_fee' | 'donation' | 'sponsorship' | 'raffle' | 'materials' | 'referee' | 'other';
+  category: 'monthly_fee' | 'sponsorship' | 'raffle' | 'simple' | 'materials' | 'referee' | 'other';
   amount: number;
   description: string;
   playerId?: string;

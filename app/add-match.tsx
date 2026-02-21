@@ -12,20 +12,30 @@ import Input from '@/components/ui/Input';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 import { maskDateBR, validateDateBR, brToIsoDate, unmaskDigits } from '@/helpers/mask';
+import { displayName } from '@/helpers/player';
 
 // Ordem das posições conforme o select
 const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral direito', 'Volante', 'Meio-campo', 'Atacante'];
 
 const sortPlayersByPosition = (players: any[]) => {
   return [...players].sort((a, b) => {
-    return a.fullName.localeCompare(b.fullName);
+    return displayName(a).localeCompare(displayName(b));
   });
 };
 
+// map color names to actual values
+const colorMap: Record<string,string> = {
+  green: Colors.success,
+  orange: Colors.warning,
+  // use a darker blue instead of the light primary color
+  blue: '#005bbb',
+  red: Colors.error,
+  white: '#FFFFFF',
+  black: '#000000',
+  pink: '#FFC0CB',
+};
+
 export default function AddMatchScreen() {
-  // Categoria da súmula
-  const [category, setCategory] = useState<'' | 'novos' | 'veteranos'>('');
-  // Craque do jogo
   const [ManOfTheMatchId, setManOfTheMatchId] = useState<string | null>(null);
   const [ManOfTheMatchDialog, setManOfTheMatchDialog] = useState<{ visible: boolean; playerId?: string; playerName?: string }>({ visible: false });
 
@@ -73,6 +83,15 @@ export default function AddMatchScreen() {
     redCards: [] as string[],
   });
 
+  // team color selection
+  const COLOR_OPTIONS = ['green','orange','blue','red','white','black','pink'] as const;
+  const [team1Color, setTeam1Color] = useState<string>('blue');
+  const [team2Color, setTeam2Color] = useState<string>('orange');
+  const [showColorOptions, setShowColorOptions] = useState<null | 'team1' | 'team2'>(null);
+
+  // categoria da súmula
+  const [category, setCategory] = useState<'' | 'novos' | 'veteranos'>('');
+
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; content?: React.ReactNode; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; onCancel?: () => void; single?: boolean; confirmText?: string; cancelText?: string }>({ visible: false, title: '' });
 
@@ -117,13 +136,14 @@ export default function AddMatchScreen() {
   const [faltasOpen, setFaltasOpen] = useState(true);
 
   // Floating message shown when validations fail (orange)
-  const [floatMessage, setFloatMessage] = useState<{ visible: boolean; text: string }>({ visible: false, text: '' });
+  const [floatMessage, setFloatMessage] = useState<{ visible: boolean; title: string; message: string }>({ visible: false, title: '', message: '' });
   const floatTimer = useRef<any>(null);
 
-  const showFloat = (text: string, duration = 3000) => {
+  // showFloat now takes a message and optional title (defaults to Aviso)
+  const showFloat = (message: string, duration = 3000, title = 'Aviso') => {
     if (floatTimer.current) clearTimeout(floatTimer.current);
-    setFloatMessage({ visible: true, text });
-    floatTimer.current = setTimeout(() => setFloatMessage({ visible: false, text: '' }), duration);
+    setFloatMessage({ visible: true, title, message });
+    floatTimer.current = setTimeout(() => setFloatMessage({ visible: false, title: '', message: '' }), duration);
   };
 
   // Scroll management to first red error
@@ -252,11 +272,11 @@ export default function AddMatchScreen() {
       newErrors.goalsAgainst = 'Campo obrigatório';
     }
 
-    if ([...team1.starters, ...team1.subs].length < 11) {
-      newErrors.team1 = 'Selecione pelo menos 11 jogadores';
+    if ([...team1.starters, ...team1.subs].length < 8) {
+      newErrors.team1 = 'Selecione pelo menos 8 jogadores';
     }
-    if ([...team2.starters, ...team2.subs].length < 11) {
-      newErrors.team2 = 'Selecione pelo menos 11 jogadores';
+    if ([...team2.starters, ...team2.subs].length < 8) {
+      newErrors.team2 = 'Selecione pelo menos 8 jogadores';
     }
 
     setErrors(newErrors);
@@ -266,6 +286,11 @@ export default function AddMatchScreen() {
   const handleSubmit = async () => {
     if (!category) {
       showFloat('Selecione a categoria da súmula.');
+      return;
+    }
+    // color validation
+    if (team1Color === team2Color) {
+      showFloat('Times não podem usar a mesma cor');
       return;
     }
     // First validate red errors and scroll
@@ -479,8 +504,9 @@ export default function AddMatchScreen() {
         <View style={{ flex: 1, backgroundColor: Colors.background }}>
           {floatMessage.visible && (
             <View style={{ position: 'absolute', left: 16, right: 16, top: 56, zIndex: 1000 }}>
-              <View style={{ backgroundColor: Colors.warning, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: Colors.border }}>
-                <Text style={{ color: Colors.background, fontWeight: '700' }}>{floatMessage.text}</Text>
+              <View style={{ backgroundColor: Colors.warning, paddingHorizontal: 12, paddingVertical: 16, borderRadius: 10, borderWidth: 1, borderColor: Colors.border }}>
+                <Text style={{ color: '#000000', fontWeight: '700' }}>{floatMessage.title}</Text>
+                <Text style={{ color: '#000000', marginTop: 4 }}>{floatMessage.message}</Text>
               </View>
             </View>
           )}
@@ -517,8 +543,9 @@ export default function AddMatchScreen() {
       >
         {floatMessage.visible && (
           <View style={{ position: 'absolute', left: 16, right: 16, top: 56, zIndex: 1000 }}>
-            <View style={{ backgroundColor: Colors.warning, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: Colors.border }}>
-              <Text style={{ color: Colors.background, fontWeight: '700' }}>{floatMessage.text}</Text>
+            <View style={{ backgroundColor: Colors.warning, paddingHorizontal: 12, paddingVertical: 16, borderRadius: 10, borderWidth: 1, borderColor: Colors.border }}>
+              <Text style={{ color: '#000000', fontWeight: '700' }}>{floatMessage.title}</Text>
+              <Text style={{ color: '#000000', marginTop: 4 }}>{floatMessage.message}</Text>
             </View>
           </View>
         )}
@@ -691,6 +718,45 @@ export default function AddMatchScreen() {
               color: Colors.text,
               marginBottom: 16,
             }}>
+              Cores dos times
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 24, alignItems: 'center' }}>
+              <TouchableOpacity onPress={() => setShowColorOptions(showColorOptions === 'team1' ? null : 'team1')} style={{ alignItems: 'center' }}>
+                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border }} />
+                <Text style={{ fontSize: 12, color: Colors.text, marginTop: 4 }}>Time 1</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setShowColorOptions(showColorOptions === 'team2' ? null : 'team2')} style={{ alignItems: 'center' }}>
+                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border }} />
+                <Text style={{ fontSize: 12, color: Colors.text, marginTop: 4 }}>Time 2</Text>
+              </TouchableOpacity>
+            </View>
+            {showColorOptions && (
+              <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
+                {COLOR_OPTIONS.map(c => (
+                  <TouchableOpacity key={c} onPress={() => {
+                    // avoid selecting same color for both teams
+                    if ((showColorOptions === 'team1' && c === team2Color) ||
+                        (showColorOptions === 'team2' && c === team1Color)) {
+                      showFloat('Times não podem usar a mesma cor');
+                    } else {
+                      if (showColorOptions === 'team1') setTeam1Color(c);
+                      else setTeam2Color(c);
+                      setShowColorOptions(null);
+                    }
+                  }}>
+                    <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colorMap[c], borderWidth: 1, borderColor: Colors.border }} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </Card>
+          <Card style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 18,
+              fontWeight: 'bold',
+              color: Colors.text,
+              marginBottom: 16,
+            }}>
               Informações do jogo
             </Text>
 
@@ -838,7 +904,7 @@ export default function AddMatchScreen() {
                       borderBottomColor: Colors.border,
                     }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
                       </View>
                       <View style={{ flexDirection: 'row' }}>
@@ -896,14 +962,14 @@ export default function AddMatchScreen() {
                       <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
                         <View>
                           <TouchableOpacity
-                            onLongPress={() => openManOfTheMatchDialog(id, p.fullName)}
+                            onLongPress={() => openManOfTheMatchDialog(id, displayName(p))}
                             delayLongPress={400}
                           >
                             <View style={{ alignItems: 'flex-start', justifyContent: 'center' }}>
                               {isManOfTheMatch && (
                                 <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                               )}
-                              <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                              <Text style={{ color: Colors.text }}>{displayName(p)}</Text>
                             </View>
                           </TouchableOpacity>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
@@ -1009,14 +1075,14 @@ export default function AddMatchScreen() {
                       <View key={id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
                         <View>
                           <TouchableOpacity
-                            onLongPress={() => openManOfTheMatchDialog(id, p.fullName)}
+                            onLongPress={() => openManOfTheMatchDialog(id, displayName(p))}
                             delayLongPress={400}
                           >
                             <View style={{ alignItems: 'flex-start', justifyContent: 'center' }}>
                               {isManOfTheMatch && (
                                 <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                               )}
-                              <Text style={{ color: Colors.text }}>{p.fullName}</Text>
+                              <Text style={{ color: Colors.text }}>{displayName(p)}</Text>
                             </View>
                           </TouchableOpacity>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
@@ -1149,7 +1215,7 @@ export default function AddMatchScreen() {
                       borderBottomColor: Colors.border,
                     }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
                       </View>
                     </View>

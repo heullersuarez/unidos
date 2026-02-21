@@ -20,6 +20,7 @@ export default function AddPlayerScreen() {
   const [formData, setFormData] = useState({
     cpf: '',
     fullName: '',
+    nickname: '',
     birthDate: '',
     category: '',
     jerseyNumber: '',
@@ -55,6 +56,10 @@ export default function AddPlayerScreen() {
 
     if (!formData.fullName.trim()) {
       newErrors.fullName = 'Nome completo é obrigatório';
+    }
+    // apelido opcional: limite de 30 caracteres
+    if (formData.nickname && formData.nickname.trim().length > 30) {
+      newErrors.nickname = 'Apelido muito longo (máx. 30 caracteres)';
     }
 
     if (!formData.birthDate.trim()) {
@@ -109,6 +114,7 @@ export default function AddPlayerScreen() {
       await addPlayer({
         cpf: formData.cpf.replace(/[^\d]/g, ''),
         fullName: formData.fullName.trim(),
+        nickname: formData.nickname.trim() || undefined,
         birthDate: birthIso,
         category: formData.category as 'novos' | 'veteranos',
         jerseyNumber: parseInt(formData.jerseyNumber),
@@ -298,6 +304,24 @@ export default function AddPlayerScreen() {
             onBlur={() => {
               if (!formData.fullName.trim()) {
                 setErrors(prev => ({ ...prev, fullName: 'Nome completo é obrigatório' }));
+              }
+            }}
+          />
+          <Input
+            label="Apelido"
+            value={formData.nickname}
+            onChangeText={(text) => {
+              setFormData(prev => ({ ...prev, nickname: text }));
+              if (errors.nickname && text.trim().length <= 30) {
+                setErrors(prev => ({ ...prev, nickname: '' }));
+              }
+            }}
+            placeholder="Digite o apelido (opcional)"
+            leftIcon="reader-outline"
+            error={errors.nickname}
+            onBlur={() => {
+              if (formData.nickname && formData.nickname.trim().length > 30) {
+                setErrors(prev => ({ ...prev, nickname: 'Apelido muito longo (máx. 30 caracteres)' }));
               }
             }}
           />

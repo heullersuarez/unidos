@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
+import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
@@ -143,7 +144,7 @@ export default function AddSuspensionReasonScreen() {
                   color: Colors.text,
                   marginBottom: 4,
                 }}>
-                  {player.fullName}
+                  {displayName(player)}
                 </Text>
                 <Text style={{
                   fontSize: 14,

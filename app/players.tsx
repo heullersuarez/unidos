@@ -9,6 +9,7 @@ import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Dialog from '@/components/ui/Dialog';
+import { displayName } from '@/helpers/player';
 
 export default function PlayersScreen() {
   const { players, user, deletePlayer } = useApp();
@@ -40,7 +41,7 @@ export default function PlayersScreen() {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return true;
 
-    const nameMatch = player.fullName.toLowerCase().includes(query);
+    const nameMatch = displayName(player).toLowerCase().includes(query);
     const positionMatch = player.position?.toLowerCase().includes(query);
     const queryDigits = query.replace(/\D+/g, '');
     const jerseyMatch = queryDigits
@@ -52,7 +53,7 @@ export default function PlayersScreen() {
 
   // Ordenar jogadores por ordem alfabética (nome)
   const sortedPlayers = [...searchedPlayers].sort((a, b) => {
-    return a.fullName.localeCompare(b.fullName);
+    return displayName(a).localeCompare(displayName(b));
   });
 
   const handleDeletePlayer = (playerId: string, playerName: string) => {
@@ -243,10 +244,11 @@ export default function PlayersScreen() {
           <Input
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Pesquisar por nome, posição ou número"
+            placeholder="Pesquisar por jogador"
             leftIcon="search-outline"
             rightIcon={searchQuery ? "close-circle" : undefined}
             onRightIconPress={() => setSearchQuery('')}
+            style={{ textAlign: 'left' }}
           />
         </View>
 
@@ -330,7 +332,7 @@ export default function PlayersScreen() {
                         color: Colors.text,
                         marginBottom: 2,
                       }}>
-                        {player.fullName}
+                        {displayName(player)}
                       </Text>
                       {player.isAdmin && (
                         <View style={{
@@ -378,7 +380,7 @@ export default function PlayersScreen() {
 
                   {!player.isAdmin && (
                     <TouchableOpacity
-                      onPress={() => handleDeletePlayer(player.id, player.fullName)}
+                      onPress={() => handleDeletePlayer(player.id, displayName(player))}
                       style={{
                         backgroundColor: Colors.surface,
                         borderRadius: 20,

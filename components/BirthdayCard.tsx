@@ -87,7 +87,7 @@ export default function BirthdayCard({ birthdays }: BirthdayCardProps) {
                   fontWeight: 'bold',
                   color: Colors.primary,
                 }}>
-                  {birthday.player.fullName.charAt(0).toUpperCase()}
+                  {displayName(birthday.player).charAt(0).toUpperCase()}
                 </Text>
               )}
             </View>
@@ -99,7 +99,7 @@ export default function BirthdayCard({ birthdays }: BirthdayCardProps) {
                 color: Colors.text,
                 marginBottom: 2,
               }}>
-                {birthday.player.fullName}
+                {displayName(birthday.player)}
               </Text>
               <Text style={{
                 fontSize: 14,

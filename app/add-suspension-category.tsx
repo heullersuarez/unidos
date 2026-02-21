@@ -8,6 +8,7 @@ import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
+import { displayName } from '@/helpers/player';
 
 
 export default function AddSuspensionCategoryScreen() {
@@ -21,12 +22,13 @@ export default function AddSuspensionCategoryScreen() {
     const isNotSuspended = !suspensions.some(s => s.playerId === player.id);
     const q = searchQuery.toLowerCase().trim();
     const queryDigits = q.replace(/\D+/g, '');
+    const nameToCheck = displayName(player).toLowerCase();
     const matchesSearch = 
-      player.fullName.toLowerCase().includes(q) ||
+      nameToCheck.includes(q) ||
       (player.position?.toLowerCase().includes(q) ?? false) ||
       (queryDigits ? String(player.jerseyNumber ?? '').includes(queryDigits) : false);
     return matchesCategory && isNotSuspended && matchesSearch;
-  }).sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }).sort((a, b) => displayName(a).localeCompare(displayName(b)));
 
   const handleSelectPlayer = (playerId: string) => {
     router.push({
@@ -169,7 +171,7 @@ export default function AddSuspensionCategoryScreen() {
                         color: Colors.text,
                         marginBottom: 4,
                       }}>
-                        {player.fullName}
+                        {displayName(player)}
                       </Text>
                       <Text style={{
                         fontSize: 14,

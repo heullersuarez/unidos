@@ -7,6 +7,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
+import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
 
 // Ordem das posições conforme o select
@@ -223,7 +224,7 @@ export default function MatchDetailsScreen() {
                               <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                             )}
                             <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
-                              {player.fullName}
+                              {displayName(player)}
                             </Text>
                           </View>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
@@ -320,7 +321,7 @@ export default function MatchDetailsScreen() {
                               <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                             )}
                             <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
-                              {player.fullName}
+                              {displayName(player)}
                             </Text>
                           </View>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
@@ -420,7 +421,7 @@ export default function MatchDetailsScreen() {
                       borderBottomColor: Colors.border,
                     }}>
                       <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
-                        {player.fullName}
+                        {displayName(player)}
                       </Text>
                       <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
                         {player.position || 'Sem posição'}

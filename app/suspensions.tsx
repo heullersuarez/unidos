@@ -231,14 +231,15 @@ export default function SuspensionsScreen() {
                 const onReinstate = () => {
                   let message = '';
                   let confirmText = 'Reativar';
+                  const nameToShow = displayName(player);
                   if (suspension.reason === 'machucado') {
-                    message = `Confirmar retorno de ${player.fullName} após recuperação?`;
+                    message = `Confirmar retorno de ${nameToShow} após recuperação?`;
                   } else if (suspension.reason === 'saida_sem_debitos') {
-                    message = `Deseja reativar ${player.fullName}?`;
+                    message = `Deseja reativar ${nameToShow}?`;
                   } else if (suspension.reason === 'saida_com_debitos') {
-                    message = `Confirmar retorno de ${player.fullName} após resolver a situação financeira?`;
+                    message = `Confirmar retorno de ${nameToShow} após resolver a situação financeira?`;
                   } else {
-                    message = `Deseja reativar ${player.fullName}?`;
+                    message = `Deseja reativar ${nameToShow}?`;
                   }
 
                   setDialog({
@@ -251,7 +252,7 @@ export default function SuspensionsScreen() {
                       setLoading(true);
                       try {
                         await deleteSuspension(suspension.id);
-                        setDialog({ visible: true, title: 'Sucesso', message: `${player.fullName} foi reativado.`, variant: 'success', single: true });
+                        setDialog({ visible: true, title: 'Sucesso', message: `${displayName(player)} foi reativado.`, variant: 'success', single: true });
                       } catch (error) {
                         setDialog({ visible: true, title: 'Erro', message: 'Não foi possível reativar o jogador', variant: 'destructive', single: true });
                       } finally {
@@ -279,7 +280,7 @@ export default function SuspensionsScreen() {
                         color: Colors.text,
                         marginBottom: 4,
                       }}>
-                        {player.fullName}
+                        {displayName(player)}
                       </Text>
                       <Text style={{
                         fontSize: 14,
@@ -316,7 +317,7 @@ export default function SuspensionsScreen() {
                       )}
 
                       <TouchableOpacity
-                        onPress={() => handleDeleteSuspension(suspension.id, player.fullName)}
+                        onPress={() => handleDeleteSuspension(suspension.id, displayName(player))}
                         style={{
                           backgroundColor: Colors.surface,
                           borderRadius: 20,

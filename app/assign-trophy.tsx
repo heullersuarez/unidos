@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
+import { displayName } from '@/helpers/player';
 import Dialog from '@/components/ui/Dialog';
 
 type Category = 'novos' | 'veteranos';
@@ -353,7 +354,7 @@ export default function AssignTrophyScreen() {
                           color: Colors.text,
                           marginBottom: 2,
                         }}>
-                          {player.fullName}
+                          {displayName(player)}
                         </Text>
                         <Text style={{
                           fontSize: 12,

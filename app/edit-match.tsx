@@ -7,6 +7,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
+import { displayName } from '@/helpers/player';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Card from '@/components/ui/Card';
@@ -18,7 +19,7 @@ const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral dire
 
 const sortPlayersByPosition = (players: any[]) => {
   return [...players].sort((a, b) => {
-    return a.fullName.localeCompare(b.fullName);
+    return displayName(a).localeCompare(displayName(b));
   });
 };
 
@@ -343,11 +344,11 @@ export default function EditMatchScreen() {
       newErrors.goalsAgainst = 'Campo obrigatório';
     }
 
-    if ([...lineup.team1Starters, ...lineup.team1Substitutes].length < 11) {
-      newErrors.lineup = 'Time 1 deve ter pelo menos 11 jogadores';
+    if ([...lineup.team1Starters, ...lineup.team1Substitutes].length < 8) {
+      newErrors.lineup = 'Time 1 deve ter pelo menos 8 jogadores';
     }
-    if ([...lineup.team2Starters, ...lineup.team2Substitutes].length < 11) {
-      newErrors.lineup = 'Time 2 deve ter pelo menos 11 jogadores';
+    if ([...lineup.team2Starters, ...lineup.team2Substitutes].length < 8) {
+      newErrors.lineup = 'Time 2 deve ter pelo menos 8 jogadores';
     }
 
     // Man Of The Match obrigatório: tratado via diálogo no submit
@@ -644,7 +645,7 @@ export default function EditMatchScreen() {
                       borderBottomColor: Colors.border,
                     }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
                       </View>
                       <View style={{ flexDirection: 'row' }}>
@@ -705,14 +706,14 @@ export default function EditMatchScreen() {
                     }}>
                       <View style={{ flex: 1 }}>
                         <TouchableOpacity
-                          onLongPress={() => openManOfTheMatchDialog(player.id, player.fullName)}
+                          onLongPress={() => openManOfTheMatchDialog(player.id, displayName(player))}
                           delayLongPress={400}
                         >
                           <View style={{ alignItems: 'flex-start', justifyContent: 'center' }}>
                             {isManOfTheMatch && (
                               <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                             )}
-                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
                           </View>
                         </TouchableOpacity>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
@@ -820,14 +821,14 @@ export default function EditMatchScreen() {
                     }}>
                       <View style={{ flex: 1 }}>
                         <TouchableOpacity
-                          onLongPress={() => openManOfTheMatchDialog(player.id, player.fullName)}
+                          onLongPress={() => openManOfTheMatchDialog(player.id, displayName(player))}
                           delayLongPress={400}
                         >
                           <View style={{ alignItems: 'flex-start', justifyContent: 'center' }}>
                             {isManOfTheMatch && (
                               <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                             )}
-                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
                           </View>
                         </TouchableOpacity>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
@@ -962,7 +963,7 @@ export default function EditMatchScreen() {
                       borderBottomColor: Colors.border,
                     }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{player.fullName}</Text>
+                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
                       </View>
                     </View>
