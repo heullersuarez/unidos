@@ -26,6 +26,7 @@ export default function AddPlayerScreen() {
     jerseyNumber: '',
     position: '',
     phoneNumber: '',
+    isAdmin: false,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -121,7 +122,7 @@ export default function AddPlayerScreen() {
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
         password: '123456',
-        isAdmin: false,
+        isAdmin: formData.isAdmin,
       });
 
       setDialog({
@@ -551,6 +552,62 @@ export default function AddPlayerScreen() {
               }
             }}
           />
+
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '500',
+              color: Colors.text,
+              marginBottom: 8,
+            }}>
+              Tipo de usuário
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
+              <TouchableOpacity
+                onPress={() => setFormData(prev => ({ ...prev, isAdmin: false }))}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: !formData.isAdmin ? Colors.primary : Colors.border,
+                  backgroundColor: !formData.isAdmin ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: !formData.isAdmin ? Colors.primary : Colors.text,
+                }}>
+                  Jogador
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setFormData(prev => ({ ...prev, isAdmin: true }))}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: formData.isAdmin ? Colors.warning : Colors.border,
+                  backgroundColor: formData.isAdmin ? `${Colors.warning}15` : Colors.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: formData.isAdmin ? Colors.warning : Colors.text,
+                }}>
+                  Administrador
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
 
           <View style={{
             backgroundColor: Colors.surface,

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, FlatList, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
@@ -9,6 +9,7 @@ import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
 import { router, useLocalSearchParams } from 'expo-router';
 import MonthlyPaymentDialog from '@/components/MonthlyPaymentDialog';
+import Dialog from '@/components/ui/Dialog';
 
 type TransactionType = 'income' | 'expense';
 type TabType = 'all' | 'monthly';
@@ -22,6 +23,7 @@ interface Transaction {
   date: string;
   category?: string;
   playerId?: string;
+  status?: 'pending' | 'finished';
 }
 
 interface PlayerPayment {
@@ -48,14 +50,16 @@ interface MonthlyPaymentGroup {
 export default function FinancialTransactionsScreen() {
   const params = useLocalSearchParams();
   const transactionType = (params.type as TransactionType) || 'income';
-  const { players, financialTransactions = [], monthlyPayments = [], suspensions = [], updateMonthlyPayment, addMonthlyPayment, refreshData } = useApp();
+  const { players, financialTransactions = [], monthlyPayments = [], suspensions = [], updateMonthlyPayment, addMonthlyPayment, updateFinancialTransaction, deleteFinancialTransaction, refreshData } = useApp();
   const initialTabParam = (params.tab as string) === 'monthly' ? 'monthly' : 'all';
   const [selectedTab, setSelectedTab] = useState<TabType>(initialTabParam as TabType);
   const [selectedCategory, setSelectedCategory] = useState<Category>('novos');
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
   const [dialogVisible, setDialogVisible] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<any | null>(null);
+  const [selectedPendingTransaction, setSelectedPendingTransaction] = useState<Transaction | null>(null);
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set());
+  const [pendingTxDialogVisible, setPendingTxDialogVisible] = useState(false);
 
   const isIncome = transactionType === 'income';
 
@@ -173,18 +177,40 @@ export default function FinancialTransactionsScreen() {
         const relatedPayment = isMonthlyFee
           ? monthlyPayments.find(p => p.financialTransactionId === transaction.id)
           : undefined;
-        const playerName = isMonthlyFee && transaction.playerId
+        const playerName = transaction.playerId
           ? players.find(pl => pl.id === transaction.playerId)?.fullName
           : undefined;
-        const title = isMonthlyFee
-          ? `Mensalidade - ${playerName ?? 'Jogador'}`
-          : transaction.description;
+
+        // Card transactions: description contains 'cartão'
+        const isCard = isIncome && typeof transaction.description === 'string' && transaction.description.toLowerCase().includes('cartão');
+        // Para cartões, usar apenas o primeiro nome
+        const displayPlayerName = isCard && playerName ? playerName.split(' ')[0] : playerName;
+        const title = isCard
+          ? `Cartão - ${displayPlayerName ?? 'Jogador'}`
+          : isMonthlyFee
+            ? `Mensalidade - ${playerName ?? 'Jogador'}`
+            : transaction.description;
+
         const subtitle = isMonthlyFee && relatedPayment
           ? format(new Date(relatedPayment.paidAt ?? transaction.date), 'dd/MM/yyyy HH:mm')
           : format(new Date(transaction.date), 'dd/MM/yyyy HH:mm');
+
+        // Determine colors based on transaction status
+        const isPending = transaction.status === 'pending';
+        const amountColor = isPending ? Colors.warning : (isIncome ? Colors.success : Colors.error);
+        const iconColor = isPending ? Colors.warning : (isIncome ? Colors.success : Colors.error);
+        const iconBg = isPending ? (Colors.warning + '20') : (isIncome ? 'rgba(76, 175, 80, 0.2)' : 'rgba(244, 67, 54, 0.2)');
+        const onPressPending = () => {
+          if (!isPending) return;
+          setSelectedPendingTransaction(transaction);
+          setPendingTxDialogVisible(true);
+        };
+
         return (
-          <View
+          <TouchableOpacity
             key={transaction.id}
+            onPress={isPending ? onPressPending : undefined}
+            activeOpacity={isPending ? 0.7 : 1}
             style={{
               flexDirection: 'row',
               alignItems: 'center',
@@ -193,13 +219,11 @@ export default function FinancialTransactionsScreen() {
               borderBottomColor: Colors.border,
             }}
           >
-            <View style={{
+              <View style={{
               width: 40,
               height: 40,
               borderRadius: 20,
-              backgroundColor: isIncome 
-                ? 'rgba(76, 175, 80, 0.2)' 
-                : 'rgba(244, 67, 54, 0.2)',
+              backgroundColor: iconBg,
               alignItems: 'center',
               justifyContent: 'center',
               marginRight: 12,
@@ -207,47 +231,45 @@ export default function FinancialTransactionsScreen() {
               <Ionicons
                 name={isIncome ? 'arrow-down' : 'arrow-up'}
                 size={20}
-                color={isIncome ? Colors.success : Colors.error}
+                color={iconColor}
               />
             </View>
 
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 14, fontWeight: '500', color: Colors.text }}>
-                {isMonthlyFee ? 'Mensalidade' : title}
+                {title}
               </Text>
-              {isIncome && transaction.category && (
-                <Text style={{
-                  fontSize: 12,
-                  color: Colors.text,
-                  marginTop: 2,
-                }}>
-                  {transaction.category === 'sponsorship' ? 'Patrocínio'
-                    : transaction.category === 'raffle' ? 'Rifa'
-                    : transaction.category === 'simple' ? 'Simples'
-                    : transaction.category === 'other' ? 'Outro'
-                    : transaction.category === 'materials' ? 'Materiais'
-                    : transaction.category === 'referee' ? 'Árbitro'
-                    : transaction.category === 'monthly_fee' ? 'Mensalidade'
-                    : transaction.category}
+
+              {/* For card transactions show the specific card description under the title */}
+              {isCard ? (
+                <Text style={{ fontSize: 12, color: Colors.text, marginTop: 2 }}>
+                  {transaction.description.split(' - ')[0]}
                 </Text>
+              ) : (
+                isIncome && transaction.category && transaction.category !== 'monthly_fee' && (
+                  <Text style={{ fontSize: 12, color: Colors.text, marginTop: 2 }}>
+                    {transaction.category === 'sponsorship' ? 'Patrocínio'
+                      : transaction.category === 'raffle' ? 'Rifa'
+                      : transaction.category === 'simple' ? 'Simples'
+                      : transaction.category === 'other' ? 'Outro'
+                      : transaction.category === 'materials' ? 'Materiais'
+                      : transaction.category === 'referee' ? 'Árbitro'
+                      : transaction.category}
+                  </Text>
+                )
               )}
-              <Text style={{
-                fontSize: 12,
-                color: Colors.textSecondary,
-                marginTop: 2,
-              }}>
-                {subtitle}
-              </Text>
+
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>{subtitle}</Text>
             </View>
 
             <Text style={{
               fontSize: 16,
               fontWeight: 'bold',
-              color: isIncome ? Colors.success : Colors.error,
+              color: amountColor,
             }}>
               {formatCurrency(transaction.amount)}
             </Text>
-          </View>
+          </TouchableOpacity>
         );
       })}
 
@@ -483,7 +505,7 @@ export default function FinancialTransactionsScreen() {
               const statusText = payment.paid ? 'Pago' : isOverdue ? 'Atrasado' : 'Pendente';
               return (
                 <TouchableOpacity
-                  key={payment.id}
+                  key={`${payment.playerId}-${payment.month}-${payment.year}`}
                   onPress={() => handlePaymentPress(payment)}
                   disabled={payment.paid}
                   style={{ backgroundColor: Colors.surface, borderRadius:8, padding:12, flexDirection:'row', alignItems:'center', justifyContent:'space-between', borderLeftWidth:4, borderLeftColor: statusColor, opacity: payment.paid?0.7:1 }}
@@ -662,6 +684,64 @@ export default function FinancialTransactionsScreen() {
             amount={selectedPayment.amount}
             onConfirm={handleConfirmPayment}
             onCancel={() => { setDialogVisible(false); setSelectedPayment(null); }}
+          />
+        )}
+        {selectedPendingTransaction && (
+          <Dialog
+            visible={pendingTxDialogVisible}
+            title={isIncome ? 'Confirmar entrada' : 'Confirmar saída'}
+            content={
+              <View style={{ gap: 12 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Descrição:</Text>
+                  <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '600' }}>{selectedPendingTransaction.description}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Data:</Text>
+                  <Text style={{ fontSize: 14, color: Colors.text }}>{format(new Date(selectedPendingTransaction.date), 'dd/MM/yyyy HH:mm')}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Valor:</Text>
+                  <Text style={{ fontSize: 16, color: isIncome ? Colors.success : Colors.error, fontWeight: '700' }}>{formatCurrency(selectedPendingTransaction.amount)}</Text>
+                </View>
+              </View>
+            }
+            cancelText="Cancelar"
+            onCancel={() => { setPendingTxDialogVisible(false); setSelectedPendingTransaction(null); }}
+            actions={[
+              {
+                label: 'Confirmar',
+                onPress: async () => {
+                  try {
+                    if (!selectedPendingTransaction) return;
+                    await updateFinancialTransaction(selectedPendingTransaction.id, { status: 'finished' });
+                    await refreshData();
+                  } catch (e) {
+                    console.error('Erro ao confirmar transação pendente', e);
+                  } finally {
+                    setPendingTxDialogVisible(false);
+                    setSelectedPendingTransaction(null);
+                  }
+                },
+                variant: 'success',
+              },
+              {
+                label: 'Remover',
+                onPress: async () => {
+                  try {
+                    if (!selectedPendingTransaction) return;
+                    await deleteFinancialTransaction(selectedPendingTransaction.id);
+                    await refreshData();
+                  } catch (e) {
+                    console.error('Erro ao remover transação pendente', e);
+                  } finally {
+                    setPendingTxDialogVisible(false);
+                    setSelectedPendingTransaction(null);
+                  }
+                },
+                variant: 'destructive',
+              }
+            ]}
           />
         )}
       </View>

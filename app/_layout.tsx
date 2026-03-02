@@ -51,7 +51,8 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
 
     // Se há usuário logado, verificar se precisa trocar senha
     const currentPlayer = players.find(p => p.id === user.id);
-    const mustChange = !!currentPlayer && (currentPlayer.mustChangePassword === true || currentPlayer.password === '123456');
+    // Only honor the explicit `mustChangePassword` flag — do not force change based on a hardcoded password value
+    const mustChange = !!currentPlayer && (currentPlayer.mustChangePassword === true);
 
     if (mustChange) {
       // Usuário deve trocar senha

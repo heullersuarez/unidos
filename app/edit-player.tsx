@@ -27,6 +27,7 @@ export default function EditPlayerScreen() {
     jerseyNumber: '',
     position: '',
     phoneNumber: '',
+    isAdmin: false,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -56,6 +57,7 @@ export default function EditPlayerScreen() {
         jerseyNumber: player.jerseyNumber?.toString() || '',
         position: player.position || '',
         phoneNumber: player.phoneNumber || '',
+        isAdmin: player.isAdmin || false,
       });
     }
   }, [player]);
@@ -121,6 +123,7 @@ export default function EditPlayerScreen() {
         jerseyNumber: parseInt(formData.jerseyNumber),
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
+        isAdmin: formData.isAdmin,
       });
 
       setDialog({
@@ -268,7 +271,9 @@ export default function EditPlayerScreen() {
           >
             <Text style={{ color: Colors.background, fontWeight: '700', marginBottom: 4 }}>Aviso</Text>
             <Text style={{ color: Colors.background }}>
-              Não é possível definir uma nova categoria.
+              {player?.id === user?.id 
+                ? 'Você não pode alterar seu próprio tipo de usuário.'
+                : 'Não é possível definir uma nova categoria.'}
             </Text>
           </View>
         )}
@@ -508,6 +513,81 @@ export default function EditPlayerScreen() {
               }
             }}
           />
+
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '500',
+              color: Colors.text,
+              marginBottom: 8,
+            }}>
+              Tipo de usuário
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (player.id === user?.id) {
+                    showLockToast();
+                  } else {
+                    setFormData(prev => ({ ...prev, isAdmin: false }));
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: !formData.isAdmin ? Colors.primary : Colors.border,
+                  backgroundColor: !formData.isAdmin ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                  opacity: player.id === user?.id ? 0.6 : 1,
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: !formData.isAdmin ? Colors.primary : Colors.text,
+                }}>
+                  Jogador
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  if (player.id === user?.id) {
+                    showLockToast();
+                  } else {
+                    setFormData(prev => ({ ...prev, isAdmin: true }));
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: formData.isAdmin ? Colors.warning : Colors.border,
+                  backgroundColor: formData.isAdmin ? `${Colors.warning}15` : Colors.surface,
+                  alignItems: 'center',
+                  opacity: player.id === user?.id ? 0.6 : 1,
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: formData.isAdmin ? Colors.warning : Colors.text,
+                }}>
+                  Administrador
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {player.id === user?.id && (
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 4, marginLeft: 4 }}>
+                Você não pode alterar seu próprio tipo de usuário
+              </Text>
+            )}
+          </View>
 
           <Button
             title="Editar jogador"

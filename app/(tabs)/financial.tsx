@@ -9,6 +9,7 @@ import Colors from '@/constants/Colors';
 import { router } from 'expo-router';
 import Dialog from '@/components/ui/Dialog';
 import Svg, { Path, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
+import { displayName } from '@/helpers/player';
 
 type Period = 'monthly' | 'annual';
 
@@ -20,6 +21,7 @@ interface Transaction {
   date: string;
   category?: string;
   status?: 'pending' | 'finished';
+  playerId?: string;
 }
 
 export default function FinancialScreen() {
@@ -121,11 +123,11 @@ export default function FinancialScreen() {
       });
 
       const periodIncome = periodTransactions
-        .filter(t => t.type === 'income')
+        .filter(t => t.type === 'income' && t.status !== 'pending')
         .reduce((sum, t) => sum + t.amount, 0);
 
       const periodExpenses = periodTransactions
-        .filter(t => t.type === 'expense')
+        .filter(t => t.type === 'expense' && t.status !== 'pending')
         .reduce((sum, t) => sum + t.amount, 0);
 
       return periodIncome - periodExpenses;
@@ -520,36 +522,52 @@ export default function FinancialScreen() {
                 {/* Seção de Entradas Pendentes */}
                 {pendingDetails.pendingIncomeTransactions.length > 0 && (
                   <View>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text, marginBottom: 8 }}>
-                      Entradas pendentes
-                    </Text>
+                        <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.success, marginBottom: 8 }}>
+                          Entradas pendentes
+                        </Text>
                     <View style={{ gap: 8 }}>
-                      {pendingDetails.pendingIncomeTransactions.map(t => (
-                        <View
-                          key={t.id}
-                          style={{
-                            backgroundColor: Colors.background,
-                            padding: 12,
-                            borderRadius: 8,
-                            borderWidth: 1,
-                            borderColor: Colors.border,
-                          }}
-                        >
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
-                                {t.description}
-                              </Text>
-                              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
-                                {format(new Date(t.date), 'dd/MM/yyyy', { locale: ptBR })}
+                      {pendingDetails.pendingIncomeTransactions.map(t => {
+                        const isCard = typeof t.description === 'string' && t.description.toLowerCase().includes('cartão');
+                        const player = t.playerId ? players.find(p => p.id === t.playerId) : undefined;
+                        // Para cartões, usar primeiro nome; para outras transações, usar apelido se disponível
+                        const playerName = player 
+                          ? (isCard ? player.fullName.split(' ')[0] : displayName(player))
+                          : 'Jogador';
+                        const title = isCard ? `Cartão - ${playerName}` : t.description;
+                        const subtitle = isCard ? t.description.split(' - ')[0] : undefined;
+                        
+                        return (
+                          <View
+                            key={t.id}
+                            style={{
+                              backgroundColor: Colors.background,
+                              padding: 12,
+                              borderRadius: 8,
+                              borderWidth: 1,
+                              borderColor: Colors.border,
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
+                                  {title}
+                                </Text>
+                                {subtitle && (
+                                  <Text style={{ fontSize: 12, color: Colors.text, marginTop: 2 }}>
+                                    {subtitle}
+                                  </Text>
+                                )}
+                                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
+                                  {format(new Date(t.date), 'dd/MM/yyyy', { locale: ptBR })}
+                                </Text>
+                              </View>
+                              <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
+                                {formatCurrency(t.amount)}
                               </Text>
                             </View>
-                            <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
-                              {formatCurrency(t.amount)}
-                            </Text>
                           </View>
-                        </View>
-                      ))}
+                        );
+                      })}
                     </View>
                   </View>
                 )}
@@ -557,36 +575,52 @@ export default function FinancialScreen() {
                 {/* Seção de Saídas Pendentes */}
                 {pendingDetails.pendingExpenseTransactions.length > 0 && (
                   <View>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text, marginBottom: 8 }}>
-                      Saídas pendentes
-                    </Text>
+                        <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.error, marginBottom: 8 }}>
+                          Saídas pendentes
+                        </Text>
                     <View style={{ gap: 8 }}>
-                      {pendingDetails.pendingExpenseTransactions.map(t => (
-                        <View
-                          key={t.id}
-                          style={{
-                            backgroundColor: Colors.background,
-                            padding: 12,
-                            borderRadius: 8,
-                            borderWidth: 1,
-                            borderColor: Colors.border,
-                          }}
-                        >
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
-                                {t.description}
-                              </Text>
-                              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
-                                {format(new Date(t.date), 'dd/MM/yyyy', { locale: ptBR })}
+                      {pendingDetails.pendingExpenseTransactions.map(t => {
+                        const isCard = typeof t.description === 'string' && t.description.toLowerCase().includes('cartão');
+                        const player = t.playerId ? players.find(p => p.id === t.playerId) : undefined;
+                        // Para cartões, usar primeiro nome; para outras transações, usar apelido se disponível
+                        const playerName = player 
+                          ? (isCard ? player.fullName.split(' ')[0] : displayName(player))
+                          : 'Jogador';
+                        const title = isCard ? `Cartão - ${playerName}` : t.description;
+                        const subtitle = isCard ? t.description.split(' - ')[0] : undefined;
+                        
+                        return (
+                          <View
+                            key={t.id}
+                            style={{
+                              backgroundColor: Colors.background,
+                              padding: 12,
+                              borderRadius: 8,
+                              borderWidth: 1,
+                              borderColor: Colors.border,
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
+                                  {title}
+                                </Text>
+                                {subtitle && (
+                                  <Text style={{ fontSize: 12, color: Colors.text, marginTop: 2 }}>
+                                    {subtitle}
+                                  </Text>
+                                )}
+                                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
+                                  {format(new Date(t.date), 'dd/MM/yyyy', { locale: ptBR })}
+                                </Text>
+                              </View>
+                              <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
+                                -{formatCurrency(t.amount)}
                               </Text>
                             </View>
-                            <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
-                              -{formatCurrency(t.amount)}
-                            </Text>
                           </View>
-                        </View>
-                      ))}
+                        );
+                      })}
                     </View>
                   </View>
                 )}

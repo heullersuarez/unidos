@@ -61,7 +61,7 @@ export default function AddMatchScreen() {
   const cancelManOfTheMatch = () => {
     setManOfTheMatchDialog({ visible: false });
   };
-  const { user, players, suspensions, addMatch } = useApp();
+  const { user, players, suspensions, addMatch, addFinancialTransaction } = useApp();
   const [loading, setLoading] = useState(false);
   
   const [formData, setFormData] = useState({
@@ -388,6 +388,67 @@ export default function AddMatchScreen() {
           team2Substitutes: team2.subs,
         },
       });
+
+      // Após registrar a súmula, criar transações pendentes para cartões
+      // Valores: cartão amarelo = 2, segundo amarelo = 5, vermelho direto = 10
+      const cardPrices: Record<string, number> = {
+        yellow: 2,
+        secondYellow: 5,
+        red: 10,
+      };
+
+      // Contar ocorrências por jogador para cada tipo
+      const yellowCounts: Record<string, number> = {};
+      lineup.yellowCards.forEach(id => { yellowCounts[id] = (yellowCounts[id] || 0) + 1; });
+      const secondYellowCounts: Record<string, number> = {};
+      lineup.secondYellowCards.forEach(id => { secondYellowCounts[id] = (secondYellowCounts[id] || 0) + 1; });
+      const redCounts: Record<string, number> = {};
+      lineup.redCards.forEach(id => { redCounts[id] = (redCounts[id] || 0) + 1; });
+
+      const nowIso = new Date().toISOString();
+
+      // Helper para criar transação pendente
+      const pushTransaction = async (playerId: string, desc: string, amount: number) => {
+        try {
+          await addFinancialTransaction({
+            type: 'income',
+            category: 'other',
+            amount,
+            description: desc,
+            playerId,
+            date: nowIso,
+            status: 'pending',
+          });
+        } catch (err) {
+          console.error('Erro ao criar transação de cartão', err);
+        }
+      };
+
+      // Criar transações para cada jogador e tipo
+      for (const playerId of Object.keys(yellowCounts)) {
+        const player = players.find(p => p.id === playerId);
+        const playerName = player ? displayName(player) : 'Jogador';
+        const cnt = yellowCounts[playerId];
+        for (let i = 0; i < cnt; i++) {
+          await pushTransaction(playerId, `cartão amarelo - ${playerName}`, cardPrices.yellow);
+        }
+      }
+      for (const playerId of Object.keys(secondYellowCounts)) {
+        const player = players.find(p => p.id === playerId);
+        const playerName = player ? displayName(player) : 'Jogador';
+        const cnt = secondYellowCounts[playerId];
+        for (let i = 0; i < cnt; i++) {
+          await pushTransaction(playerId, `segundo cartão amarelo - ${playerName}`, cardPrices.secondYellow);
+        }
+      }
+      for (const playerId of Object.keys(redCounts)) {
+        const player = players.find(p => p.id === playerId);
+        const playerName = player ? displayName(player) : 'Jogador';
+        const cnt = redCounts[playerId];
+        for (let i = 0; i < cnt; i++) {
+          await pushTransaction(playerId, `cartão vermelho direto - ${playerName}`, cardPrices.red);
+        }
+      }
 
       setDialog({
         visible: true,

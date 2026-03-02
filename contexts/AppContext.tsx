@@ -410,12 +410,27 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       }
       return { ...payment, ...updates, financialTransactionId, updatedAt: now.toISOString() };
     });
-    const updatedTransactions = createdTransaction ? [...financialTransactions, createdTransaction] : financialTransactions;
+    let updatedTransactions = createdTransaction ? [...financialTransactions, createdTransaction] : financialTransactions;
+    // If we didn't create a new transaction but the payment had an existing financialTransactionId,
+    // update that transaction to mark it as finished when the payment transitions from unpaid->paid.
+    if (!createdTransaction) {
+      const originalPayment = monthlyPayments.find(p => p.id === id);
+      const willBePaid = (updates.paid ?? originalPayment?.paid) as boolean;
+      const wasPaid = originalPayment?.paid;
+      if (originalPayment && !wasPaid && willBePaid && originalPayment.financialTransactionId) {
+        updatedTransactions = financialTransactions.map(t =>
+          t.id === originalPayment.financialTransactionId
+            ? { ...t, status: 'finished', amount: updates.amount ?? originalPayment.amount, date: updates.paidAt || new Date().toISOString(), updatedAt: now.toISOString() }
+            : t
+        );
+      }
+    }
     setMonthlyPayments(updatedPayments);
     if (createdTransaction) setFinancialTransactions(updatedTransactions);
     await Promise.all([
       StorageService.setMonthlyPayments(updatedPayments),
-      createdTransaction ? StorageService.setFinancialTransactions(updatedTransactions) : Promise.resolve(),
+      // persist updated transactions if we created one or updated an existing one
+      (createdTransaction || updatedTransactions !== financialTransactions) ? StorageService.setFinancialTransactions(updatedTransactions) : Promise.resolve(),
     ]);
     const rankingData = calculatePlayerRanking(players, matches, updatedPayments, playerTrophies, trophies);
     setRanking(rankingData);

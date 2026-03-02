@@ -122,7 +122,7 @@ export default function AddSuspensionCategoryScreen() {
             </View>
 
             <Input
-              placeholder="Buscar por nome, posição ou camisa"
+              placeholder="Buscar por jogador"
               value={searchQuery}
               onChangeText={setSearchQuery}
               leftIcon="search"

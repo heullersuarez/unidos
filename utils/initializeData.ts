@@ -4,12 +4,6 @@ import Colors from '@/constants/Colors';
 
 export const initializeAppData = async (): Promise<void> => {
   try {
-    // during development always reset to fresh sample data
-    if (process.env.NODE_ENV !== 'production') {
-      await StorageService.clearAll();
-      await createSampleData();
-      return;
-    }
     // Verifica e migra se necessário (limpa usuário logado em nova instalação)
     await StorageService.checkAndMigrateIfNeeded();
     
@@ -115,6 +109,12 @@ const createSampleData = async (): Promise<void> => {
   if (novosLineup.team1Starters && novosLineup.team1Starters.length > 0) {
     novosLineup.goalScorers = [{ playerId: novosLineup.team1Starters[0], goals: 1 }];
   }
+  // adicionar cartões de exemplo: cartão amarelo, segundo amarelo e vermelho direto
+  if (novosLineup.team1Starters && novosLineup.team1Starters.length > 3) {
+    novosLineup.yellowCards = [novosLineup.team1Starters[1]]; // cartão amarelo
+    novosLineup.secondYellowCards = [novosLineup.team1Starters[2]]; // segundo amarelo
+    novosLineup.redCards = [novosLineup.team2Starters && novosLineup.team2Starters.length > 0 ? novosLineup.team2Starters[0] : novosLineup.team1Starters[3]]; // vermelho direto
+  }
   
   sampleMatches.push({
     id: 'match_novos',
@@ -150,6 +150,12 @@ const createSampleData = async (): Promise<void> => {
       : [];
 
     veteranosLineup.goalScorers = [...team1Goals, ...team2Goals];
+  }
+  // adicionar cartões de exemplo nos veteranos
+  if (veteranosLineup.team1Starters && veteranosLineup.team1Starters.length > 3) {
+    veteranosLineup.yellowCards = [veteranosLineup.team1Starters[0]];
+    veteranosLineup.secondYellowCards = [veteranosLineup.team2Starters && veteranosLineup.team2Starters.length > 1 ? veteranosLineup.team2Starters[1] : veteranosLineup.team1Starters[1]];
+    veteranosLineup.redCards = [veteranosLineup.team1Starters[2]];
   }
   
   sampleMatches.push({
@@ -187,7 +193,67 @@ const createSampleData = async (): Promise<void> => {
     });
   }
   const samplePayments: MonthlyPayment[] = allMonthsPayments;
+  // Gerar transações de cartões pendentes a partir das lineups de exemplo
   const sampleTransactions: FinancialTransaction[] = [];
+  const cardValues = { yellow: 2, secondYellow: 5, red: 10 };
+  const makeTxId = (idx: number) => `transaction_seed_${Date.now()}_${idx}_${Math.random().toString(36).substr(2,6)}`;
+  let txIndex = 0;
+
+  for (const match of sampleMatches) {
+    const matchDate = match.date || nowIso;
+    const lineup = match.lineup;
+    // amarelos simples
+    (lineup.yellowCards || []).forEach(playerId => {
+      const player = samplePlayers.find(p => p.id === playerId);
+      const playerName = player ? player.fullName : 'Jogador';
+      sampleTransactions.push({
+        id: makeTxId(txIndex++),
+        type: 'income',
+        category: 'other',
+        amount: cardValues.yellow,
+        description: `cartão amarelo - ${playerName}`,
+        playerId,
+        date: matchDate,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    });
+    // segundos amarelos
+    (lineup.secondYellowCards || []).forEach(playerId => {
+      const player = samplePlayers.find(p => p.id === playerId);
+      const playerName = player ? player.fullName : 'Jogador';
+      sampleTransactions.push({
+        id: makeTxId(txIndex++),
+        type: 'income',
+        category: 'other',
+        amount: cardValues.secondYellow,
+        description: `segundo cartão amarelo - ${playerName}`,
+        playerId,
+        date: matchDate,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    });
+    // vermelhos diretos
+    (lineup.redCards || []).forEach(playerId => {
+      const player = samplePlayers.find(p => p.id === playerId);
+      const playerName = player ? player.fullName : 'Jogador';
+      sampleTransactions.push({
+        id: makeTxId(txIndex++),
+        type: 'income',
+        category: 'other',
+        amount: cardValues.red,
+        description: `cartão vermelho direto - ${playerName}`,
+        playerId,
+        date: matchDate,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    });
+  }
 
   await Promise.all([
     StorageService.setPlayers(samplePlayers),
