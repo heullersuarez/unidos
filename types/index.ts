@@ -72,6 +72,7 @@ export interface FinancialTransaction {
   description: string;
   playerId?: string;
   date: string;
+  status?: 'pending' | 'finished';
   createdAt: string;
   updatedAt: string;
 }

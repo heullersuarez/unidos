@@ -34,6 +34,9 @@ export default function AddFinancialTransactionScreen() {
   // Tipo (select) do lançamento
   const [transactionKind, setTransactionKind] = useState<'sponsorship' | 'raffle' | 'simple' | 'other'>('simple');
   const [showKindOptions, setShowKindOptions] = useState(false);
+  // Status do lançamento (Pendente | Finalizada) - padrão Finalizada
+  const [transactionStatus, setTransactionStatus] = useState<'pending' | 'finished'>('finished');
+  const [showStatusOptions, setShowStatusOptions] = useState(false);
 
   const isIncome = type === 'income';
 
@@ -76,6 +79,7 @@ export default function AddFinancialTransactionScreen() {
         category: transactionKind as FinancialTransaction['category'],
         amount: numericAmount,
         description: description.trim(),
+        status: transactionStatus,
         // Data/hora sempre atuais com horário salvo no banco
         date: new Date().toISOString(),
       };
@@ -242,6 +246,56 @@ export default function AddFinancialTransactionScreen() {
                 </View>
               </>
             )}
+
+            {/* Status */}
+            <View>
+              <Text style={{
+                fontSize: 14,
+                fontWeight: '600',
+                color: Colors.text,
+                marginBottom: 8,
+              }}>
+                Status
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowStatusOptions(prev => !prev)}
+                style={{
+                  backgroundColor: Colors.background,
+                  borderRadius: 12,
+                  padding: 16,
+                  borderWidth: 1,
+                  borderColor: Colors.border,
+                }}
+              >
+                <Text style={{ color: Colors.text, fontSize: 16 }}>{
+                  transactionStatus === 'finished' ? 'Finalizada' : 'Pendente'
+                }</Text>
+              </TouchableOpacity>
+
+              {showStatusOptions ? (
+                <View style={{
+                  marginTop: 8,
+                  backgroundColor: Colors.surface,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: Colors.border,
+                  overflow: 'hidden',
+                }}>
+                  {[
+                    { label: 'Finalizada', value: 'finished' },
+                    { label: 'Pendente', value: 'pending' },
+                  ].map((opt) => (
+                    <TouchableOpacity
+                      key={opt.value}
+                      onPress={() => { setTransactionStatus(opt.value as any); setShowStatusOptions(false); }}
+                      style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: Colors.border }}
+                    >
+                      <Text style={{ color: Colors.text }}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : null}
+            </View>
 
             {/* Valor */}
             <View>

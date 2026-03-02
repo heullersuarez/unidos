@@ -108,6 +108,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
             description: `Mensalidade ${p.month}/${p.year}`,
             playerId: p.playerId,
             date: p.paidAt || new Date().toISOString(),
+            status: 'finished',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           };
@@ -123,6 +124,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
             description: `Mensalidade ${p.month}/${p.year}`,
             playerId: p.playerId,
             date: p.paidAt || new Date().toISOString(),
+            status: 'finished',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           };
@@ -356,6 +358,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         description: `Mensalidade ${paymentData.month}/${paymentData.year}`,
         playerId: paymentData.playerId,
         date: paymentData.paidAt || now.toISOString(),
+        status: 'finished',
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
       };
@@ -399,6 +402,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
           description: `Mensalidade ${payment.month}/${payment.year}`,
           playerId: payment.playerId,
           date: updates.paidAt || new Date().toISOString(),
+            status: 'finished',
           createdAt: now.toISOString(),
           updatedAt: now.toISOString(),
         };

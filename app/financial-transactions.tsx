@@ -48,7 +48,7 @@ interface MonthlyPaymentGroup {
 export default function FinancialTransactionsScreen() {
   const params = useLocalSearchParams();
   const transactionType = (params.type as TransactionType) || 'income';
-  const { players, financialTransactions = [], monthlyPayments = [], updateMonthlyPayment, refreshData } = useApp();
+  const { players, financialTransactions = [], monthlyPayments = [], suspensions = [], updateMonthlyPayment, addMonthlyPayment, refreshData } = useApp();
   const initialTabParam = (params.tab as string) === 'monthly' ? 'monthly' : 'all';
   const [selectedTab, setSelectedTab] = useState<TabType>(initialTabParam as TabType);
   const [selectedCategory, setSelectedCategory] = useState<Category>('novos');
@@ -287,47 +287,98 @@ export default function FinancialTransactionsScreen() {
 
   const monthlyData = useMemo(() => {
     if (selectedTab !== 'monthly') return [] as MonthStats[];
-    const activePlayers = players.filter(p => p.category === selectedCategory);
-    const paymentsByMonth = new Map<string, PaymentWithPlayer[]>();
-    monthlyPayments.forEach(payment => {
-      const player = activePlayers.find(p => p.id === payment.playerId);
-      if (!player) return;
-      const key = `${payment.year}-${payment.month}`;
-      const paymentWithPlayer: PaymentWithPlayer = { ...payment, playerName: displayName(player) };
-      if (!paymentsByMonth.has(key)) paymentsByMonth.set(key, []);
-      paymentsByMonth.get(key)!.push(paymentWithPlayer);
-    });
-    const monthStats: MonthStats[] = [];
+    
+    // Filtrar jogadores ativos (não suspensos) da categoria selecionada
+    const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
+    const activePlayers = players.filter(p => 
+      p.category === selectedCategory && !suspendedPlayerIds.has(p.id)
+    );
+
+    // Gerar últimos 12 meses + mês atual + próximos 3 meses
     const now = new Date();
-    paymentsByMonth.forEach((payments, key) => {
-      const [yearStr, monthStr] = key.split('-');
-      const year = parseInt(yearStr, 10);
-      const monthDate = new Date(year, parseInt(monthStr, 10) - 1);
+    const months: Array<{ month: string; year: number }> = [];
+    for (let i = -12; i <= 3; i++) {
+      const date = new Date(now.getFullYear(), now.getMonth() + i, 1);
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = date.getFullYear();
+      months.push({ month, year });
+    }
+
+    // Criar mapa de pagamentos existentes
+    const paymentsMap = new Map<string, typeof monthlyPayments[0]>();
+    monthlyPayments.forEach(payment => {
+      const key = `${payment.playerId}-${payment.year}-${payment.month}`;
+      paymentsMap.set(key, payment);
+    });
+
+    // Gerar estatísticas por mês
+    const monthStats: MonthStats[] = months.map(({ month, year }) => {
+      const monthDate = new Date(year, parseInt(month) - 1);
       const baseline = new Date(now.getFullYear(), now.getMonth());
+      const isOverdueMonth = monthDate < baseline;
+
+      const payments: PaymentWithPlayer[] = activePlayers.map(player => {
+        const key = `${player.id}-${year}-${month}`;
+        const existingPayment = paymentsMap.get(key);
+        
+        if (existingPayment) {
+          return {
+            id: existingPayment.id,
+            playerId: player.id,
+            playerName: displayName(player),
+            month,
+            year,
+            amount: existingPayment.amount,
+            paid: existingPayment.paid,
+            paidAt: existingPayment.paidAt,
+          };
+        } else {
+          // Criar entrada fictícia para jogador sem registro
+          return {
+            id: '', // vazio indica que precisa criar
+            playerId: player.id,
+            playerName: displayName(player),
+            month,
+            year,
+            amount: 50, // valor padrão
+            paid: false,
+            paidAt: undefined,
+          };
+        }
+      });
+
+      // Separar e ordenar por status
       const paidPayments = payments
         .filter(p => p.paid)
-        .sort((a,b) => {
+        .sort((a, b) => {
           const dateA = a.paidAt ? new Date(a.paidAt).getTime() : 0;
           const dateB = b.paidAt ? new Date(b.paidAt).getTime() : 0;
-          return dateB - dateA; // recentes primeiro
+          return dateB - dateA;
         });
+      
       const overduePayments = payments
-        .filter(p => !p.paid && monthDate < baseline)
-        .sort((a,b) => a.playerName.localeCompare(b.playerName));
+        .filter(p => !p.paid && isOverdueMonth)
+        .sort((a, b) => a.playerName.localeCompare(b.playerName));
+      
       const pendingPayments = payments
-        .filter(p => !p.paid && monthDate >= baseline)
-        .sort((a,b) => a.playerName.localeCompare(b.playerName));
-      monthStats.push({
-        month: monthStr,
+        .filter(p => !p.paid && !isOverdueMonth)
+        .sort((a, b) => a.playerName.localeCompare(b.playerName));
+
+      return {
+        month,
         year,
         paid: paidPayments.length,
         pending: pendingPayments.length,
         overdue: overduePayments.length,
         payments: [...overduePayments, ...pendingPayments, ...paidPayments],
-      });
+      };
     });
-    return monthStats.sort((a,b) => a.year === b.year ? parseInt(b.month)-parseInt(a.month) : b.year - a.year);
-  }, [players, monthlyPayments, selectedCategory, selectedTab]);
+
+    // Filtrar apenas meses que têm pelo menos um jogador ativo
+    return monthStats
+      .filter(stat => stat.payments.length > 0)
+      .sort((a, b) => a.year === b.year ? parseInt(b.month) - parseInt(a.month) : b.year - a.year);
+  }, [players, monthlyPayments, suspensions, selectedCategory, selectedTab]);
 
   const handlePaymentPress = (payment: PaymentWithPlayer) => {
     if (payment.paid) return;
@@ -338,10 +389,23 @@ export default function FinancialTransactionsScreen() {
   const handleConfirmPayment = async () => {
     if (!selectedPayment) return;
     try {
-      await updateMonthlyPayment(selectedPayment.id, {
-        paid: true,
-        paidAt: new Date().toISOString(),
-      });
+      if (selectedPayment.id === '') {
+        // Criar novo registro de pagamento
+        await addMonthlyPayment({
+          playerId: selectedPayment.playerId,
+          month: selectedPayment.month,
+          year: selectedPayment.year,
+          amount: selectedPayment.amount,
+          paid: true,
+          paidAt: new Date().toISOString(),
+        });
+      } else {
+        // Atualizar registro existente
+        await updateMonthlyPayment(selectedPayment.id, {
+          paid: true,
+          paidAt: new Date().toISOString(),
+        });
+      }
       await refreshData();
       setDialogVisible(false);
       setSelectedPayment(null);

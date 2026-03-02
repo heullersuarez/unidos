@@ -95,6 +95,11 @@ export default function AddMatchScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; content?: React.ReactNode; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; onCancel?: () => void; single?: boolean; confirmText?: string; cancelText?: string }>({ visible: false, title: '' });
 
+  // external player search to add players from the other category
+  const [showExternalSearch, setShowExternalSearch] = useState(false);
+  const [externalQuery, setExternalQuery] = useState('');
+  const [searchedQuery, setSearchedQuery] = useState('');
+
   // Prompt state for goals input
   const [goalPrompt, setGoalPrompt] = useState<{ playerId?: string; value: string }>({ playerId: undefined, value: '0' });
   
@@ -171,6 +176,13 @@ export default function AddMatchScreen() {
     !suspendedIds.has(p.id)
   );
 
+  const externalCandidates = searchedQuery.trim() === '' ? [] : players.filter(p =>
+    category && p.category !== category && // only opposite category
+    !allAssigned.has(p.id) &&
+    !suspendedIds.has(p.id) &&
+    (displayName(p).toLowerCase().includes(searchedQuery.toLowerCase()) || p.fullName.toLowerCase().includes(searchedQuery.toLowerCase()))
+  );
+
   const removeFromTeams = (playerId: string) => {
     setTeam1(prev => ({
       starters: prev.starters.filter(id => id !== playerId),
@@ -180,6 +192,27 @@ export default function AddMatchScreen() {
       starters: prev.starters.filter(id => id !== playerId),
       subs: prev.subs.filter(id => id !== playerId),
     }));
+  };
+
+  // assign player to team ignoring category (used for external additions)
+  const assignExternalTo = (team: 'team1' | 'team2', role: 'starters' | 'subs', playerId: string) => {
+    // remove from all first
+    removeFromTeams(playerId);
+    if (team === 'team1') {
+      setTeam1(prev => ({
+        starters: role === 'starters' ? [...prev.starters, playerId] : prev.starters,
+        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs,
+      }));
+    } else {
+      setTeam2(prev => ({
+        starters: role === 'starters' ? [...prev.starters, playerId] : prev.starters,
+        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs,
+      }));
+    }
+    // hide search after adding
+    setShowExternalSearch(false);
+    setExternalQuery('');
+    setSearchedQuery('');
   };
 
   const confirmRemoveFromTeams = (playerId: string) => {
@@ -666,6 +699,8 @@ export default function AddMatchScreen() {
             </View>
           </Card>
 
+          
+
           {!category && (
             <Card style={{ marginBottom: 16 }}>
               <Text style={{ fontSize: 14, color: Colors.textSecondary }}>
@@ -891,6 +926,7 @@ export default function AddMatchScreen() {
             <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 6 }}>
               Selecione o time de cada jogador
             </Text>
+            
             {relatedOpen && (
               relatedPlayers.length === 0 ? (
                 <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 12 }}>Todos jogadores selecionados</Text>
@@ -910,18 +946,8 @@ export default function AddMatchScreen() {
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
                       </View>
                       <View style={{ flexDirection: 'row' }}>
-                        <TouchableOpacity
-                          onPress={() => assignTo('team1', 'starters', player.id)}
-                          style={{ backgroundColor: Colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, marginHorizontal: 4 }}
-                        >
-                          <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>Time 1</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => assignTo('team2', 'starters', player.id)}
-                          style={{ backgroundColor: '#ffffff', borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, marginHorizontal: 4 }}
-                        >
-                          <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>Time 2</Text>
-                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => assignTo('team1', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                        <TouchableOpacity onPress={() => assignTo('team2', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
                       </View>
                     </View>
                   ))}
@@ -929,6 +955,55 @@ export default function AddMatchScreen() {
               )
             )}
           </Card>
+
+          {/* Card para adicionar jogador da categoria oposta (abaixo do Relacionados) */}
+          {category && (
+            <Card style={{ marginBottom: 16 }}>
+              <TouchableOpacity onPress={() => setShowExternalSearch(prev => !prev)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>{category === 'veteranos' ? 'Adicionar +novo' : 'Adicionar veterano'}</Text>
+                <Ionicons name={showExternalSearch ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
+              </TouchableOpacity>
+
+              {showExternalSearch && (
+                <View style={{ marginTop: 20 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput
+                      value={externalQuery}
+                      onChangeText={setExternalQuery}
+                      placeholder="Buscar jogador por nome"
+                      style={{ flex: 1, height: 40, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 8, backgroundColor: Colors.surface, color: Colors.textSecondary }}
+                      placeholderTextColor={Colors.textSecondary}
+                    />
+                    <TouchableOpacity onPress={() => setSearchedQuery(externalQuery.trim())} style={{ backgroundColor: Colors.primary, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name="search" size={18} color={Colors.background} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={{ marginTop: 8 }}>
+                    {searchedQuery.trim() === '' ? (
+                      ''
+                    ) : externalCandidates.length === 0 ? (
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhum jogador encontrado</Text>
+                    ) : (
+                      externalCandidates.map(p => (
+                        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+                          <View>
+                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(p)}</Text>
+                            <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
+                            <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{p.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                          </View>
+                              <View style={{ flexDirection: 'row' }}>
+                                <TouchableOpacity onPress={() => assignExternalTo('team1', 'starters', p.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                                <TouchableOpacity onPress={() => assignExternalTo('team2', 'starters', p.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                              </View>
+                        </View>
+                      ))
+                    )}
+                  </View>
+                </View>
+              )}
+            </Card>
+          )}
 
           {/* Time 1 - Jogadores (Accordion) */}
           <Card style={{ marginBottom: 16 }}>
@@ -938,7 +1013,10 @@ export default function AddMatchScreen() {
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
               <View>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>Time 1</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>Time</Text>
+                  <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border }} />
+                </View>
                 <Text style={{ fontSize: 11, color: Colors.textSecondary }}>
                   {[...team1.starters, ...team1.subs].length} jogadores
                 </Text>
@@ -953,8 +1031,9 @@ export default function AddMatchScreen() {
                 {([...team1.starters, ...team1.subs]).length === 0 ? (
                   <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhum jogador</Text>
                 ) : (
-                  sortPlayersByPosition(players.filter(p => [...team1.starters, ...team1.subs].includes(p.id))).map(p => {
-                    const id = p.id;
+                  ([...team1.starters, ...team1.subs]).map(id => {
+                    const p = players.find(pl => pl.id === id);
+                    if (!p) return null;
                     const hasYellow = lineup.yellowCards.includes(id);
                     const hasSecondYellow = lineup.secondYellowCards.includes(id);
                     const hasRed = lineup.redCards.includes(id);
@@ -971,7 +1050,14 @@ export default function AddMatchScreen() {
                               {isManOfTheMatch && (
                                 <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                               )}
-                              <Text style={{ color: Colors.text }}>{displayName(p)}</Text>
+                              <View style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                                {p.category !== category && (
+                                  <View style={{ backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginBottom: 4 }}>
+                                    <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{p.category === 'novos' ? '+Novos' : 'Veterano'}</Text>
+                                  </View>
+                                )}
+                                <Text style={{ color: Colors.text }}>{displayName(p)}</Text>
+                              </View>
                             </View>
                           </TouchableOpacity>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
@@ -1051,7 +1137,10 @@ export default function AddMatchScreen() {
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
               <View>
-                <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>Time 2</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>Time</Text>
+                  <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border }} />
+                </View>
                 <Text style={{ fontSize: 11, color: Colors.textSecondary }}>
                   {[...team2.starters, ...team2.subs].length} jogadores
                 </Text>
@@ -1066,8 +1155,9 @@ export default function AddMatchScreen() {
                 {([ ...team2.starters, ...team2.subs ]).length === 0 ? (
                   <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhum jogador</Text>
                 ) : (
-                  sortPlayersByPosition(players.filter(p => [...team2.starters, ...team2.subs].includes(p.id))).map(p => {
-                    const id = p.id;
+                  ([...team2.starters, ...team2.subs]).map(id => {
+                    const p = players.find(pl => pl.id === id);
+                    if (!p) return null;
                     const hasYellow = lineup.yellowCards.includes(id);
                     const hasSecondYellow = lineup.secondYellowCards.includes(id);
                     const hasRed = lineup.redCards.includes(id);
@@ -1084,7 +1174,14 @@ export default function AddMatchScreen() {
                               {isManOfTheMatch && (
                                 <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                               )}
-                              <Text style={{ color: Colors.text }}>{displayName(p)}</Text>
+                              <View style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                                {p.category !== category && (
+                                  <View style={{ backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginBottom: 4 }}>
+                                    <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{p.category === 'novos' ? '+Novos' : 'Veterano'}</Text>
+                                  </View>
+                                )}
+                                <Text style={{ color: Colors.text }}>{displayName(p)}</Text>
+                              </View>
                             </View>
                           </TouchableOpacity>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
