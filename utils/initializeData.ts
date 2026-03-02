@@ -1,5 +1,6 @@
 ﻿import { Player, Match, MonthlyPayment, FinancialTransaction } from '@/types';
 import { StorageService } from './storage';
+import Colors from '@/constants/Colors';
 
 export const initializeAppData = async (): Promise<void> => {
   try {
@@ -81,20 +82,40 @@ const createSampleData = async (): Promise<void> => {
   }
 
   // helper to build a minimal lineup from category
-  const makeLineup = (ids: string[]): Match['lineup'] => ({
-    starters: ids.slice(0, 8),
-    substitutes: [],
-    goalScorers: [],
-    yellowCards: [],
-    secondYellowCards: [],
-    ownGoals: [],
-    redCards: [],
-  });
+  // populate both team1 and team2 starters/substitutes so list views show both teams
+  const makeLineup = (ids: string[]): Match['lineup'] => {
+    const team1Starters = ids.slice(0, 8);
+    const team2Starters = ids.slice(8, 16);
+    return {
+      starters: team1Starters,
+      substitutes: [],
+      goalScorers: [],
+      yellowCards: [],
+      secondYellowCards: [],
+      ownGoals: [],
+      redCards: [],
+      team1Starters,
+      team1Substitutes: [],
+      team2Starters,
+      team2Substitutes: [],
+    } as Match['lineup'];
+  };
 
   const sampleMatches: Match[] = [];
 
   const nowIso = new Date().toISOString();
+  
+  // get players by category for easier lineup creation
+  const novosPlayers = samplePlayers.filter(p => p.category === 'novos');
+  const veteranosPlayers = samplePlayers.filter(p => p.category === 'veteranos');
+  
   // match for novos
+  const novosLineup = makeLineup(novosPlayers.map(p => p.id));
+  // add 1 goal to first starter
+  if (novosLineup.team1Starters && novosLineup.team1Starters.length > 0) {
+    novosLineup.goalScorers = [{ playerId: novosLineup.team1Starters[0], goals: 1 }];
+  }
+  
   sampleMatches.push({
     id: 'match_novos',
     date: nowIso,
@@ -103,13 +124,34 @@ const createSampleData = async (): Promise<void> => {
     goalsFor: 1,
     goalsAgainst: 0,
     category: 'novos',
-    lineup: makeLineup(samplePlayers.filter(p => p.category === 'novos').map(p => p.id)),
+    team1Color: Colors.success,
+    team2Color: Colors.error,
+    lineup: novosLineup,
     observations: '',
     manOfTheMatchId: samplePlayers.find(p => p.category === 'novos')!.id,
     createdAt: nowIso,
     updatedAt: nowIso,
   });
+  
   // match for veteranos
+  const veteranosLineup = makeLineup(veteranosPlayers.map(p => p.id));
+  // add 2 goals for Time 1 and 2 goals for Time 2 so the match is 2x2 with authors on both sides
+  if (veteranosLineup.team1Starters && veteranosLineup.team1Starters.length > 1) {
+    const team1Goals = [
+      { playerId: veteranosLineup.team1Starters[0], goals: 1 },
+      { playerId: veteranosLineup.team1Starters[1], goals: 1 }
+    ];
+
+    const team2Goals = (veteranosLineup.team2Starters && veteranosLineup.team2Starters.length > 1)
+      ? [
+          { playerId: veteranosLineup.team2Starters[0], goals: 1 },
+          { playerId: veteranosLineup.team2Starters[1], goals: 1 }
+        ]
+      : [];
+
+    veteranosLineup.goalScorers = [...team1Goals, ...team2Goals];
+  }
+  
   sampleMatches.push({
     id: 'match_veteranos',
     date: nowIso,
@@ -118,7 +160,9 @@ const createSampleData = async (): Promise<void> => {
     goalsFor: 2,
     goalsAgainst: 2,
     category: 'veteranos',
-    lineup: makeLineup(samplePlayers.filter(p => p.category === 'veteranos').map(p => p.id)),
+    team1Color: Colors.success,
+    team2Color: Colors.error,
+    lineup: veteranosLineup,
     observations: '',
     manOfTheMatchId: samplePlayers.find(p => p.category === 'veteranos')!.id,
     createdAt: nowIso,

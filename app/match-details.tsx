@@ -180,7 +180,7 @@ export default function MatchDetailsScreen() {
                   <MaterialCommunityIcons name="crown-outline" size={24} color={Colors.warning} style={{ marginBottom: 4 }} />
                   <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 4 }}>Craque do jogo</Text>
                   <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
-                    {match.manOfTheMatchId ? players.find(p => p.id === match.manOfTheMatchId)?.fullName || '—' : '—'}
+                    {match.manOfTheMatchId ? displayName(players.find(p => p.id === match.manOfTheMatchId)) || '—' : '—'}
                   </Text>
                 </View>
               </View>
@@ -192,7 +192,10 @@ export default function MatchDetailsScreen() {
               onPress={() => setTeam1Open(prev => !prev)}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
-              <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>Time 1</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginRight: 8 }}>Time</Text>
+                <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: (match as any).team1Color || Colors.primary, marginLeft: 8 }} />
+              </View>
               <Ionicons name={team1Open ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
             <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12 }}>
@@ -289,7 +292,10 @@ export default function MatchDetailsScreen() {
               onPress={() => setTeam2Open(prev => !prev)}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
-              <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>Time 2</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text, marginRight: 8 }}>Time</Text>
+                <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: (match as any).team2Color || Colors.secondary, marginLeft: 8 }} />
+              </View>
               <Ionicons name={team2Open ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
             <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12 }}>

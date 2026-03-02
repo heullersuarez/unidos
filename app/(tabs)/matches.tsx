@@ -9,6 +9,7 @@ import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
+import { displayName } from '@/helpers/player';
 
 export default function MatchesScreen() {
   const { matches, user, deleteMatch, players } = useApp();
@@ -136,7 +137,10 @@ export default function MatchesScreen() {
                   const topPlayers = maxCount > 0 
                     ? Object.entries(manOfTheMatchCount)
                         .filter(([_, count]) => count === maxCount)
-                        .map(([playerId]) => players.find(p => p.id === playerId)?.fullName || '—')
+                        .map(([playerId]) => {
+                          const p = players.find(p => p.id === playerId);
+                          return p ? displayName(p) : '—';
+                        })
                     : [];
 
                   // Calcular artilheiro(s) - quem mais marcou gols
@@ -150,7 +154,10 @@ export default function MatchesScreen() {
                   const topScorers = maxGoals > 0
                     ? Object.entries(goalScorersCount)
                         .filter(([_, goals]) => goals === maxGoals)
-                        .map(([playerId]) => players.find(p => p.id === playerId)?.fullName || '—')
+                        .map(([playerId]) => {
+                          const p = players.find(p => p.id === playerId);
+                          return p ? displayName(p) : '—';
+                        })
                     : [];
 
                   return (
@@ -227,7 +234,7 @@ export default function MatchesScreen() {
                               <Text style={{ fontSize: 10, color: Colors.textSecondary, marginBottom: 4 }}>
                                 {maxCount} {maxCount === 1 ? 'vez' : 'vezes'}
                               </Text>
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text, textAlign: 'center' }} numberOfLines={2} ellipsizeMode="tail">
                                 {topPlayers.length > 0 ? topPlayers.join(', ') : '—'}
                               </Text>
                             </View>
@@ -241,7 +248,7 @@ export default function MatchesScreen() {
                               <Text style={{ fontSize: 10, color: Colors.textSecondary, marginBottom: 4 }}>
                                 {maxGoals} {maxGoals === 1 ? 'gol' : 'gols'}
                               </Text>
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text, textAlign: 'center' }} numberOfLines={2} ellipsizeMode="tail">
                                 {topScorers.length > 0 ? topScorers.join(', ') : '—'}
                               </Text>
                             </View>
@@ -331,9 +338,17 @@ export default function MatchesScreen() {
 
                         <View style={{ alignItems: 'center' }}>
                           <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 2 }}>Placar final</Text>
-                          <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>
-                            {match.goalsFor} x {match.goalsAgainst}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
+                              <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: (match as any).team1Color || Colors.primary, marginRight: 8 }} />
+                              <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>{match.goalsFor}</Text>
+                            </View>
+                            <Text style={{ fontSize: 20, color: Colors.text, marginHorizontal: 6 }}>x</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8 }}>
+                              <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>{match.goalsAgainst}</Text>
+                              <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: (match as any).team2Color || Colors.secondary, marginLeft: 8 }} />
+                            </View>
+                          </View>
                         </View>
 
                         {user?.isAdmin && (
@@ -430,7 +445,7 @@ export default function MatchesScreen() {
                             <MaterialCommunityIcons name="crown-outline" size={24} color={Colors.warning} style={{ marginBottom: 4 }} />
                             <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 4 }}>Craque do jogo</Text>
                             <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.text, textAlign: 'center' }}>
-                              {match.manOfTheMatchId ? players.find(p => p.id === match.manOfTheMatchId)?.fullName || '—' : '—'}
+                              {match.manOfTheMatchId ? displayName(players.find(p => p.id === match.manOfTheMatchId)) || '—' : '—'}
                             </Text>
                           </View>
                         </View>

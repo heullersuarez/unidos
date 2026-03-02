@@ -11,7 +11,7 @@ import { displayName } from '@/helpers/player';
 import { DevTools } from '@/utils/devTools';
 
 export default function MenuScreen() {
-  const { user, logout, players } = useApp();
+  const { user, logout, players, forceReinitializeData } = useApp();
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [loading, setLoading] = useState(false);
   
@@ -70,6 +70,29 @@ export default function MenuScreen() {
       title: 'Desligamentos',
       icon: 'code-download-outline' as const,
       onPress: () => router.push('/suspensions'),
+    },
+    {
+      title: 'Resetar dados',
+      icon: 'refresh-outline' as const,
+      onPress: () => setDialog({
+        visible: true,
+        title: 'Resetar dados',
+        message: 'Isto irá apagar os dados atuais e restaurar os dados de exemplo. Deseja continuar?',
+        variant: 'destructive',
+        onConfirm: async () => {
+          setDialog({ visible: false, title: '' });
+          setLoading(true);
+          try {
+            await forceReinitializeData();
+            setDialog({ visible: true, title: 'Sucesso', message: 'Dados reiniciados com sucesso.', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+          } catch (error) {
+            console.error('Failed to force reinitialize:', error);
+            setDialog({ visible: true, title: 'Erro', message: 'Não foi possível resetar os dados.', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+          } finally {
+            setLoading(false);
+          }
+        }
+      })
     },
   ] : [];
 

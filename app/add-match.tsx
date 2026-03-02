@@ -339,6 +339,8 @@ export default function AddMatchScreen() {
         goalsAgainst: Number(formData.goalsAgainst),
         category: category,
         manOfTheMatchId: ManOfTheMatchId as string,
+          team1Color: colorMap[team1Color],
+          team2Color: colorMap[team2Color],
         lineup: {
           starters: team1.starters,
           substitutes: team1.subs,
@@ -732,21 +734,21 @@ export default function AddMatchScreen() {
             </View>
             {showColorOptions && (
               <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
-                {COLOR_OPTIONS.map(c => (
-                  <TouchableOpacity key={c} onPress={() => {
-                    // avoid selecting same color for both teams
-                    if ((showColorOptions === 'team1' && c === team2Color) ||
-                        (showColorOptions === 'team2' && c === team1Color)) {
-                      showFloat('Times não podem usar a mesma cor');
-                    } else {
+                {COLOR_OPTIONS
+                  .filter(c => {
+                    // only show options that are not currently selected by the other team
+                    if (showColorOptions === 'team1') return c !== team2Color;
+                    return c !== team1Color;
+                  })
+                  .map(c => (
+                    <TouchableOpacity key={c} onPress={() => {
                       if (showColorOptions === 'team1') setTeam1Color(c);
                       else setTeam2Color(c);
                       setShowColorOptions(null);
-                    }
-                  }}>
-                    <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colorMap[c], borderWidth: 1, borderColor: Colors.border }} />
-                  </TouchableOpacity>
-                ))}
+                    }}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colorMap[c], borderWidth: 1, borderColor: Colors.border }} />
+                    </TouchableOpacity>
+                  ))}
               </View>
             )}
           </Card>

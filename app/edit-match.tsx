@@ -8,6 +8,17 @@ import { useApp } from '@/contexts/AppContext';
 import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
+// color options for team selection
+const colorMap: Record<string,string> = {
+  green: Colors.success,
+  orange: Colors.warning,
+  blue: '#005bbb',
+  red: Colors.error,
+  white: '#FFFFFF',
+  black: '#000000',
+  pink: '#FFC0CB',
+};
+const COLOR_OPTIONS = ['green','orange','blue','red','white','black','pink'] as const;
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Card from '@/components/ui/Card';
@@ -81,6 +92,17 @@ export default function EditMatchScreen() {
   const cancelManOfTheMatch = () => {
     setManOfTheMatchDialog({ visible: false });
   };
+
+  // team color selection state
+  const [showColorOptions, setShowColorOptions] = useState<null | 'team1' | 'team2'>(null);
+  const initialTeam1Hex = (match as any)?.team1Color || colorMap.blue;
+  const initialTeam2Hex = (match as any)?.team2Color || colorMap.orange;
+  // try to find key for the stored hex (may be absent if custom); fallback to undefined
+  const findKeyByHex = (hex?: string) => Object.entries(colorMap).find(([k,v]) => v.toLowerCase() === (hex || '').toLowerCase())?.[0];
+  const [team1Key, setTeam1Key] = useState<string | undefined>(findKeyByHex(initialTeam1Hex));
+  const [team2Key, setTeam2Key] = useState<string | undefined>(findKeyByHex(initialTeam2Hex));
+  const [team1ColorHex, setTeam1ColorHex] = useState<string>(initialTeam1Hex);
+  const [team2ColorHex, setTeam2ColorHex] = useState<string>(initialTeam2Hex);
 
   // Toggle states for sections
   const [relatedOpen, setRelatedOpen] = useState(true);
@@ -401,6 +423,19 @@ export default function EditMatchScreen() {
       return;
     }
 
+    // validate colors
+    if (team1ColorHex && team2ColorHex && team1ColorHex.toLowerCase() === team2ColorHex.toLowerCase()) {
+      setDialog({
+        visible: true,
+        title: 'Cores inválidas',
+        message: 'Times não podem usar a mesma cor',
+        variant: 'warning',
+        single: true,
+        onConfirm: () => setDialog({ visible: false, title: '' }),
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       // Ajustar resultado conforme placar
@@ -411,6 +446,8 @@ export default function EditMatchScreen() {
         goalsAgainst: ga,
         result,
         observations: formData.observations,
+        team1Color: team1ColorHex,
+        team2Color: team2ColorHex,
         manOfTheMatchId: ManOfTheMatchId as string,
         lineup: {
           starters: lineup.team1Starters,
@@ -617,8 +654,51 @@ export default function EditMatchScreen() {
               </View>
             )}
           </Card>
+            <Card style={{ marginBottom: 16 }}>
+              <Text style={{
+                fontSize: 18,
+                fontWeight: 'bold',
+                color: Colors.text,
+                marginBottom: 16,
+              }}>
+                Cores dos times
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 24, alignItems: 'center' }}>
+                <TouchableOpacity onPress={() => setShowColorOptions(showColorOptions === 'team1' ? null : 'team1')} style={{ alignItems: 'center' }}>
+                  <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: team1ColorHex, borderWidth: 1, borderColor: Colors.border }} />
+                  <Text style={{ fontSize: 12, color: Colors.text, marginTop: 4 }}>Time 1</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setShowColorOptions(showColorOptions === 'team2' ? null : 'team2')} style={{ alignItems: 'center' }}>
+                  <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: team2ColorHex, borderWidth: 1, borderColor: Colors.border }} />
+                  <Text style={{ fontSize: 12, color: Colors.text, marginTop: 4 }}>Time 2</Text>
+                </TouchableOpacity>
+              </View>
+              {showColorOptions && (
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
+                  {COLOR_OPTIONS
+                    .filter(c => {
+                      if (showColorOptions === 'team1') return c !== team2Key;
+                      return c !== team1Key;
+                    })
+                    .map(c => (
+                      <TouchableOpacity key={c} onPress={() => {
+                        if (showColorOptions === 'team1') {
+                          setTeam1Key(c);
+                          setTeam1ColorHex(colorMap[c]);
+                        } else {
+                          setTeam2Key(c);
+                          setTeam2ColorHex(colorMap[c]);
+                        }
+                        setShowColorOptions(null);
+                      }}>
+                        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colorMap[c], borderWidth: 1, borderColor: Colors.border }} />
+                      </TouchableOpacity>
+                    ))}
+                </View>
+              )}
+            </Card>
 
-          {/* Jogadores disponíveis */}
+            {/* Jogadores disponíveis */}
           <Card style={{ marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => setRelatedOpen(prev => !prev)}

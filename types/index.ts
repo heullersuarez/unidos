@@ -29,6 +29,12 @@ export interface Match {
    * Required for new matches; may be undefined in legacy data
    */
   category?: 'novos' | 'veteranos';
+  /**
+   * Optional team colors used when rendering lists or summaries
+   * Example: hex strings like '#ff0000'
+   */
+  team1Color?: string;
+  team2Color?: string;
   lineup: MatchLineup;
   observations?: string;
   /**
