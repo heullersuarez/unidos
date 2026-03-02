@@ -9,6 +9,7 @@ import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
+import { SkeletonMatchCard, Skeleton, SkeletonListItem } from '@/components/Skeleton';
 
 // Ordem das posições conforme o select
 const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral direito', 'Volante', 'Meio-campo', 'Atacante'];
@@ -22,6 +23,7 @@ const sortPlayersByPosition = (players: any[]) => {
 export default function MatchDetailsScreen() {
   const { id } = useLocalSearchParams();
   const { matches, players } = useApp();
+  const [isLoading, setIsLoading] = React.useState(true);
   
   const match = matches.find(m => m.id === id);
 
@@ -30,6 +32,12 @@ export default function MatchDetailsScreen() {
   const [team2Open, setTeam2Open] = useState(true);
   const [observationsOpen, setObservationsOpen] = useState(true);
   const [faltasOpen, setFaltasOpen] = useState(true);
+
+  React.useEffect(() => {
+    if (matches.length > 0) {
+      setIsLoading(false);
+    }
+  }, [matches]);
 
   if (!match) {
     return (
@@ -91,6 +99,24 @@ export default function MatchDetailsScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
+          {isLoading ? (
+            <View style={{ gap: 16 }}>
+              <SkeletonMatchCard />
+              <Card style={{ padding: 16, gap: 12 }}>
+                <Skeleton width={150} height={16} />
+                <SkeletonListItem />
+                <SkeletonListItem />
+                <SkeletonListItem />
+              </Card>
+              <Card style={{ padding: 16, gap: 12 }}>
+                <Skeleton width={150} height={16} />
+                <SkeletonListItem />
+                <SkeletonListItem />
+                <SkeletonListItem />
+              </Card>
+            </View>
+          ) : (
+          <>
           {/* Informações gerais */}
           <Card style={{ marginBottom: 16 }}>
             <View style={{
@@ -438,6 +464,8 @@ export default function MatchDetailsScreen() {
               )
             )}
           </Card>
+          </>
+          )}
         </ScrollView>
       </View>
     </>

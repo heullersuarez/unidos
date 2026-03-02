@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons, Octicons } from '@expo/vector-icons';
@@ -10,6 +10,8 @@ import { router } from 'expo-router';
 import Dialog from '@/components/ui/Dialog';
 import Svg, { Path, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { displayName } from '@/helpers/player';
+import { StorageService } from '@/utils/storage';
+import { Skeleton, SkeletonFinancialCard } from '@/components/Skeleton';
 
 type Period = 'monthly' | 'annual';
 
@@ -28,6 +30,41 @@ export default function FinancialScreen() {
   const { user, players, financialTransactions = [], monthlyPayments = [], suspensions = [] } = useApp();
   const [period, setPeriod] = useState<Period>('monthly');
   const [showPendingDialog, setShowPendingDialog] = useState(false);
+  const [monthlyFeeAmount, setMonthlyFeeAmount] = useState<number>(30);
+  const [cardValues, setCardValues] = useState({ yellow: 2, secondYellow: 5, red: 10 });
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const loadConfigValues = async () => {
+      const amount = await StorageService.getMonthlyFeeAmount();
+      setMonthlyFeeAmount(amount);
+      const cards = await StorageService.getCardValues();
+      setCardValues(cards);
+      setIsLoading(false);
+    };
+    loadConfigValues();
+  }, []);
+
+  // Helper para detectar tipo de cartão pela descrição
+  const getCardTypeFromDescription = (description: string): 'yellow' | 'secondYellow' | 'red' | null => {
+    if (typeof description !== 'string') return null;
+    const desc = description.toLowerCase();
+    if (desc.includes('segundo cartão amarelo') || desc.includes('segundo amarelo')) return 'secondYellow';
+    if (desc.includes('cartão amarelo')) return 'yellow';
+    if (desc.includes('cartão vermelho')) return 'red';
+    return null;
+  };
+
+  // Helper para obter o valor atual de uma transação (usa valor configurado para cartões pendentes)
+  const getCurrentAmount = (transaction: Transaction): number => {
+    if (transaction.status === 'pending') {
+      const cardType = getCardTypeFromDescription(transaction.description);
+      if (cardType) {
+        return cardValues[cardType];
+      }
+    }
+    return transaction.amount;
+  };
 
   const screenWidth = Dimensions.get('window').width;
   const chartWidth = screenWidth - 32;
@@ -82,7 +119,7 @@ export default function FinancialScreen() {
       if (period === 'monthly') {
         // Mensal: considerar apenas o mês atual
         if (!existingPayment || !existingPayment.paid) {
-          pendingMonthly += existingPayment?.amount || 50; // valor padrão 50
+          pendingMonthly += existingPayment?.amount || monthlyFeeAmount;
         }
       } else {
         // Anual: considerar todos os meses do ano atual
@@ -91,7 +128,7 @@ export default function FinancialScreen() {
           const yearKey = `${player.id}-${currentYear}-${monthStr}`;
           const yearPayment = paymentsMap.get(yearKey);
           if (!yearPayment || !yearPayment.paid) {
-            pendingMonthly += yearPayment?.amount || 50;
+            pendingMonthly += yearPayment?.amount || monthlyFeeAmount;
           }
         }
       }
@@ -99,11 +136,11 @@ export default function FinancialScreen() {
 
     const pendingIncomeTransactions = transactions
       .filter(t => t.type === 'income' && (t as any).status === 'pending')
-      .reduce((sum, t) => sum + t.amount, 0);
+      .reduce((sum, t) => sum + getCurrentAmount(t), 0);
 
     const pendingExpenseTransactions = transactions
       .filter(t => t.type === 'expense' && (t as any).status === 'pending')
-      .reduce((sum, t) => sum + t.amount, 0);
+      .reduce((sum, t) => sum + getCurrentAmount(t), 0);
 
     const pending = pendingMonthly + pendingIncomeTransactions - pendingExpenseTransactions;
 
@@ -148,7 +185,7 @@ export default function FinancialScreen() {
       transactions,
       pending,
     };
-  }, [financialTransactions, period, monthlyPayments, suspensions, players]);
+  }, [financialTransactions, period, monthlyPayments, suspensions, players, monthlyFeeAmount, cardValues]);
 
   // Preparar dados de pendências para o dialog
   const pendingDetails = useMemo(() => {
@@ -212,7 +249,7 @@ export default function FinancialScreen() {
             playerName: player.fullName,
             month,
             year: currentYear,
-            amount: existingPayment?.amount || 50,
+            amount: existingPayment?.amount || monthlyFeeAmount,
             paid: false,
             paidAt: undefined,
           });
@@ -231,7 +268,7 @@ export default function FinancialScreen() {
               playerName: player.fullName,
               month,
               year: currentYear,
-              amount: existingPayment?.amount || 50,
+              amount: existingPayment?.amount || monthlyFeeAmount,
               paid: false,
               paidAt: undefined,
             });
@@ -251,7 +288,7 @@ export default function FinancialScreen() {
     });
 
     return { pendingIncomeTransactions, pendingExpenseTransactions, pendingMonthlyPayments };
-  }, [financialTransactions, monthlyPayments, players, suspensions, period]);
+  }, [financialTransactions, monthlyPayments, players, suspensions, period, monthlyFeeAmount]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -348,6 +385,19 @@ export default function FinancialScreen() {
       contentContainerStyle={{ paddingBottom: 100 }}
       showsVerticalScrollIndicator={false}
     >
+      {isLoading ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 20, gap: 16 }}>
+          <Skeleton width={200} height={16} />
+          <Skeleton width={180} height={40} />
+          <Skeleton width="100%" height={200} />
+          <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
+            <SkeletonFinancialCard style={{ flex: 1 }} />
+            <SkeletonFinancialCard style={{ flex: 1 }} />
+          </View>
+          <SkeletonFinancialCard />
+        </View>
+      ) : (
+        <>
       {/* Balanço e Período */}
       <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -482,6 +532,8 @@ export default function FinancialScreen() {
           </View>
         </TouchableOpacity>
       </View>
+        </>
+      )}
     </ScrollView>
   );
 
@@ -562,7 +614,7 @@ export default function FinancialScreen() {
                                 </Text>
                               </View>
                               <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
-                                {formatCurrency(t.amount)}
+                                {formatCurrency(getCurrentAmount(t))}
                               </Text>
                             </View>
                           </View>
@@ -615,7 +667,7 @@ export default function FinancialScreen() {
                                 </Text>
                               </View>
                               <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
-                                -{formatCurrency(t.amount)}
+                                -{formatCurrency(getCurrentAmount(t))}
                               </Text>
                             </View>
                           </View>

@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
 import MonthlyPaymentDialog from '@/components/MonthlyPaymentDialog';
+import { SkeletonListItem, Skeleton } from '@/components/Skeleton';
 
 type Category = 'novos' | 'veteranos';
 
@@ -36,6 +37,13 @@ export default function MonthlyFeesScreen() {
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
   const [dialogVisible, setDialogVisible] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<PaymentWithPlayer | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    if (players.length >= 0) {
+      setIsLoading(false);
+    }
+  }, [players]);
 
   // Processar dados de mensalidades por categoria
   const monthlyData = useMemo(() => {
@@ -342,6 +350,23 @@ export default function MonthlyFeesScreen() {
         </View>
 
         {/* Content */}
+        {isLoading ? (
+          <ScrollView
+            contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={{ gap: 12 }}>
+              <Skeleton width={200} height={24} style={{ marginBottom: 8 }} />
+              <SkeletonListItem />
+              <SkeletonListItem />
+              <SkeletonListItem />
+              <Skeleton width={200} height={24} style={{ marginTop: 16, marginBottom: 8 }} />
+              <SkeletonListItem />
+              <SkeletonListItem />
+              <SkeletonListItem />
+            </View>
+          </ScrollView>
+        ) : (
         <FlatList
           data={monthlyData}
           renderItem={renderMonthAccordion}
@@ -357,6 +382,7 @@ export default function MonthlyFeesScreen() {
             </View>
           }
         />
+        )}
       </View>
 
       {/* Payment Dialog */}

@@ -11,6 +11,10 @@ const STORAGE_KEYS = {
   TROPHIES: '@unidos_app:trophies',
   PLAYER_TROPHIES: '@unidos_app:player_trophies',
   QUIZZES: '@unidos_app:quizzes',
+  ANSWERED_QUIZZES: '@unidos_app:answered_quizzes',
+  MONTHLY_FEE_AMOUNT: '@unidos_app:monthly_fee_amount',
+  CARD_VALUES: '@unidos_app:card_values',
+  RANKING_POINTS: '@unidos_app:ranking_points',
   APP_VERSION: '@unidos_app:app_version',
 };
 
@@ -203,6 +207,143 @@ export const StorageService = {
       await this.setQuizzes(updatedQuizzes);
     } catch (error) {
       console.error('Error setting active quiz:', error);
+    }
+  },
+
+  async getAnsweredQuizzes(): Promise<string[]> {
+    try {
+      const answeredQuizzes = await AsyncStorage.getItem(STORAGE_KEYS.ANSWERED_QUIZZES);
+      return answeredQuizzes ? JSON.parse(answeredQuizzes) : [];
+    } catch (error) {
+      console.error('Error getting answered quizzes:', error);
+      return [];
+    }
+  },
+
+  async markQuizAsAnswered(quizId: string): Promise<void> {
+    try {
+      const answeredQuizzes = await this.getAnsweredQuizzes();
+      if (!answeredQuizzes.includes(quizId)) {
+        answeredQuizzes.push(quizId);
+        await AsyncStorage.setItem(STORAGE_KEYS.ANSWERED_QUIZZES, JSON.stringify(answeredQuizzes));
+      }
+    } catch (error) {
+      console.error('Error marking quiz as answered:', error);
+    }
+  },
+
+  async isQuizAnswered(quizId: string): Promise<boolean> {
+    try {
+      const answeredQuizzes = await this.getAnsweredQuizzes();
+      return answeredQuizzes.includes(quizId);
+    } catch (error) {
+      console.error('Error checking if quiz is answered:', error);
+      return false;
+    }
+  },
+
+  async getMonthlyFeeAmount(): Promise<number> {
+    try {
+      const amount = await AsyncStorage.getItem(STORAGE_KEYS.MONTHLY_FEE_AMOUNT);
+      return amount ? parseFloat(amount) : 30; // Default 30
+    } catch (error) {
+      console.error('Error getting monthly fee amount:', error);
+      return 30;
+    }
+  },
+
+  async setMonthlyFeeAmount(amount: number): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.MONTHLY_FEE_AMOUNT, amount.toString());
+    } catch (error) {
+      console.error('Error setting monthly fee amount:', error);
+    }
+  },
+
+  async getCardValues(): Promise<{ yellow: number; secondYellow: number; red: number }> {
+    try {
+      const values = await AsyncStorage.getItem(STORAGE_KEYS.CARD_VALUES);
+      return values ? JSON.parse(values) : { yellow: 2, secondYellow: 5, red: 10 };
+    } catch (error) {
+      console.error('Error getting card values:', error);
+      return { yellow: 2, secondYellow: 5, red: 10 };
+    }
+  },
+
+  async setCardValues(values: { yellow: number; secondYellow: number; red: number }): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.CARD_VALUES, JSON.stringify(values));
+    } catch (error) {
+      console.error('Error setting card values:', error);
+    }
+  },
+
+  async getRankingPoints(): Promise<{
+    presence: number;
+    victory: number;
+    draw: number;
+    goal: number;
+    manOfTheMatch: number;
+    monthlyPayment: number;
+    yellowCard: number;
+    secondYellowCard: number;
+    redCard: number;
+    ownGoal: number;
+    effectiveDate?: string;
+  }> {
+    try {
+      const values = await AsyncStorage.getItem(STORAGE_KEYS.RANKING_POINTS);
+      return values ? JSON.parse(values) : {
+        presence: 3,
+        victory: 3,
+        draw: 1,
+        goal: 1,
+        manOfTheMatch: 5,
+        monthlyPayment: 5,
+        yellowCard: -1,
+        secondYellowCard: -3,
+        redCard: -2,
+        ownGoal: -1,
+      };
+    } catch (error) {
+      console.error('Error getting ranking points:', error);
+      return {
+        presence: 3,
+        victory: 3,
+        draw: 1,
+        goal: 1,
+        manOfTheMatch: 5,
+        monthlyPayment: 5,
+        yellowCard: -1,
+        secondYellowCard: -3,
+        redCard: -2,
+        ownGoal: -1,
+      };
+    }
+  },
+
+  async setRankingPoints(values: {
+    presence: number;
+    victory: number;
+    draw: number;
+    goal: number;
+    manOfTheMatch: number;
+    monthlyPayment: number;
+    yellowCard: number;
+    secondYellowCard: number;
+    redCard: number;
+    ownGoal: number;
+    effectiveDate?: string;
+  }): Promise<void> {
+    try {
+      // Adicionar data de vigência quando não fornecida
+      const dataToSave = {
+        ...values,
+        effectiveDate: values.effectiveDate || new Date().toISOString(),
+      };
+      await AsyncStorage.setItem(STORAGE_KEYS.RANKING_POINTS, JSON.stringify(dataToSave));
+    } catch (error) {
+      console.error('Error setting ranking points:', error);
     }
   },
 

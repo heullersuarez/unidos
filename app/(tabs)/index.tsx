@@ -8,15 +8,22 @@ import Colors from '@/constants/Colors';
 import RankingCard from '@/components/RankingCard';
 import BirthdayCard from '@/components/BirthdayCard';
 import QuizCard from '@/components/QuizCard';
+import { SkeletonRankingCard, SkeletonBirthdayCard, SkeletonQuizCard } from '@/components/Skeleton';
 
 export default function FeedScreen() {
   const { user, ranking, players, refreshData } = useApp();
   const [birthdays, setBirthdays] = useState<Birthday[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const weeklyBirthdays = getBirthdaysThisWeek(players);
     setBirthdays(weeklyBirthdays);
+    
+    // Simular carregamento inicial
+    if (players.length > 0) {
+      setIsLoading(false);
+    }
   }, [players]);
 
   const onRefresh = async () => {
@@ -73,9 +80,21 @@ export default function FeedScreen() {
           }
         >
           <View style={{ paddingTop: 16 }}>
-            <RankingCard ranking={ranking} />
-            <BirthdayCard birthdays={birthdays} />
-            <QuizCard />
+            {isLoading ? (
+              <>
+                <SkeletonRankingCard style={{ marginHorizontal: 16, marginBottom: 16 }} />
+                <SkeletonRankingCard style={{ marginHorizontal: 16, marginBottom: 16 }} />
+                <SkeletonRankingCard style={{ marginHorizontal: 16, marginBottom: 16 }} />
+                <SkeletonBirthdayCard style={{ marginHorizontal: 16, marginBottom: 16 }} />
+                <SkeletonQuizCard style={{ marginHorizontal: 16, marginBottom: 16 }} />
+              </>
+            ) : (
+              <>
+                <RankingCard ranking={ranking} />
+                <BirthdayCard birthdays={birthdays} />
+                <QuizCard />
+              </>
+            )}
           </View>
         </ScrollView>
       </View>

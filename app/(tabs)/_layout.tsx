@@ -10,6 +10,8 @@ function TabBarIcon(props: {
   return <Ionicons size={24} style={{ marginBottom: -3 }} {...props} />;
 }
 
+TabBarIcon.displayName = 'TabBarIcon';
+
 export default function TabLayout() {
   return (
     <Tabs

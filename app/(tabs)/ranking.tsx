@@ -2,17 +2,22 @@ import React from 'react';
 import { ScrollView, View, Text, Image, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { differenceInYears, parseISO, format } from 'date-fns';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
+import { SkeletonRankingCard } from '@/components/Skeleton';
 
 export default function RankingScreen() {
-  const { ranking, matches } = useApp();
+  const { ranking, matches, trophies, playerTrophies } = useApp();
   const params = useLocalSearchParams();
   const [expandedPlayerId, setExpandedPlayerId] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState<'geral' | 'novos' | 'veteranos'>('geral');
   const [rankingType, setRankingType] = React.useState<'pontos' | 'artilharia' | 'craque'>('pontos');
+  const [isLoading, setIsLoading] = React.useState(true);
   const scrollViewRef = React.useRef<ScrollView>(null);
   const playerItemRefs = React.useRef<{ [key: string]: View | null }>({});
 
@@ -36,6 +41,13 @@ export default function RankingScreen() {
       }, 300);
     }
   }, [params.playerId]);
+
+  // Controlar loading
+  React.useEffect(() => {
+    if (ranking.length > 0) {
+      setIsLoading(false);
+    }
+  }, [ranking]);
 
   const toggleExpanded = (playerId: string) => {
     setExpandedPlayerId(expandedPlayerId === playerId ? null : playerId);
@@ -152,6 +164,187 @@ export default function RankingScreen() {
       )}
     </View>
   );
+
+  const renderPlayerCard = (entry: any) => {
+    const player = entry.player;
+    
+    // Calcular idade e formatar data
+    const age = differenceInYears(new Date(), parseISO(player.birthDate));
+    const formattedBirthDate = format(parseISO(player.birthDate), 'dd/MM/yyyy');
+    
+    // Taças do jogador
+    const playerTrophiesData = playerTrophies
+      .filter(pt => pt.playerId === player.id)
+      .map(pt => {
+        const trophy = trophies.find(t => t.id === pt.trophyId);
+        return trophy ? { ...trophy, quantity: pt.quantity } : null;
+      })
+      .filter((trophy): trophy is NonNullable<typeof trophy> => Boolean(trophy));
+
+    return (
+      <View style={{ marginTop: 12, marginBottom: 8 }}>
+        <Card style={{ padding: 0, overflow: 'hidden' }}>
+          <LinearGradient
+            colors={['#b8b8b8', '#d8d8d8', '#f0f0f0', '#d8d8d8', '#b8b8b8']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ flex: 1, position: 'relative' }}
+          >
+            {/* Header: faixa com nome e número */}
+            <View style={{ paddingVertical: 10, paddingHorizontal: 16, marginBottom: 10, position: 'relative', zIndex: 1 }}>
+              <Text style={{ fontSize: 22, fontWeight: '800', color: '#2a2a2a', letterSpacing: 0.5 }}>
+                #{player.jerseyNumber ?? '—'}  {displayName(player)}
+              </Text>
+            </View>
+
+            {/* Foto e informações lado a lado */}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, position: 'relative', zIndex: 1 }}>
+              {/* Foto do jogador */}
+              <View style={{ alignItems: 'center' }}>
+                <View style={{ width: 90, height: 105, overflow: 'hidden', backgroundColor: Colors.surface }}>
+                  {player.profilePhoto ? (
+                    <Image
+                      source={{ uri: player.profilePhoto }}
+                      style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+                    />
+                  ) : (
+                    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 32, fontWeight: '700', color: Colors.primary }}>
+                        {player.fullName.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                
+                {/* Faixa com valor em euros */}
+                <View style={{ width: 90, backgroundColor: Colors.primary, paddingVertical: 5, alignItems: 'center', marginTop: 0, borderBottomLeftRadius: 6, borderBottomRightRadius: 6 }}>
+                  <Text style={{ color: '#1a1a1a', fontWeight: '700', fontSize: 14, fontFamily: 'sans-serif' }}>
+                    €{entry.points.toFixed(2).replace('.', ',')} mi.
+                  </Text>
+                </View>
+              </View>
+
+              {/* Informações do jogador */}
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                {/* Escudo Unidos, nome Unidos, categoria */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                  <Image source={require('../../assets/images/logo.png')} style={{ width: 28, height: 28, marginRight: 6, resizeMode: 'contain' }} />
+                  <View>
+                    <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#2a2a2a' }}>UNIDOS</Text>
+                    <Text style={{ fontSize: 11, color: '#2a2a2a', fontWeight: 'bold' }}>{player.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                  </View>
+                </View>
+
+                {/* Nasc/Idade */}
+                <View style={{ marginBottom: 6 }}>
+                  <Text style={{ fontSize: 11, color: '#4a4a4a' }}>Nasc/Idade</Text>
+                  <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>{formattedBirthDate} ({age} anos)</Text>
+                </View>
+
+                {/* Nacionalidade */}
+                <View style={{ marginBottom: 6 }}>
+                  <Text style={{ fontSize: 11, color: '#4a4a4a' }}>Nacionalidade</Text>
+                  <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>🇧🇷 Brasil</Text>
+                </View>
+
+                {/* Posição em campo */}
+                <View style={{ marginBottom: 30 }}>
+                  <Text style={{ fontSize: 11, color: '#4a4a4a' }}>Posição</Text>
+                  <Text style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 'bold' }}>{player.position ?? '—'}</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Taças do jogador - ocupando toda a largura */}
+            {playerTrophiesData.length > 0 && (
+              <View style={{ 
+                paddingHorizontal: 12,
+                paddingBottom: 12,
+                paddingTop: 12,
+                position: 'relative',
+                zIndex: 1,
+              }}>
+                <View style={{ 
+                  flexDirection: 'row', 
+                  flexWrap: 'wrap', 
+                  gap: 8,
+                  justifyContent: 'flex-start',
+                }}>
+                  {playerTrophiesData.slice(0, 8).map((trophy, index) => (
+                    <View key={index} style={{
+                      width: 40,
+                      height: 32,
+                      position: 'relative',
+                      alignItems: 'flex-start',
+                      justifyContent: 'center',
+                    }}>
+                      <View style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                      }}>
+                        <Image
+                          source={{ uri: trophy.imageUrl }}
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="cover"
+                        />
+                      </View>
+                      {/* Badge de quantidade */}
+                      {trophy.quantity >= 1 && (
+                        <View style={{
+                          position: 'absolute',
+                          top: -4,
+                          right: 0,
+                          backgroundColor: '#D4A574',
+                          borderRadius: 10,
+                          minWidth: 20,
+                          height: 20,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderWidth: 2,
+                          borderColor: '#fff',
+                        }}>
+                          <Text style={{
+                            fontSize: 9,
+                            fontWeight: 'bold',
+                            color: '#fff',
+                          }}>
+                            {trophy.quantity}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  ))}
+                  {playerTrophiesData.length > 8 && (
+                    <View style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 16,
+                      backgroundColor: Colors.primary,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 2,
+                      borderColor: Colors.primary,
+                    }}>
+                      <Text style={{
+                        fontSize: 12,
+                        fontWeight: 'bold',
+                        color: Colors.background,
+                      }}>
+                        +{playerTrophiesData.length - 8}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            )}
+          </LinearGradient>
+        </Card>
+      </View>
+    );
+  };
 
   const renderPointsBreakdown = (entry: any) => {
     const { pointsBreakdown } = entry;
@@ -427,7 +620,17 @@ export default function RankingScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 100 }}
         >
-          {filteredRanking.length > 0 && (
+          {isLoading ? (
+            <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 12 }}>
+              <SkeletonRankingCard />
+              <SkeletonRankingCard />
+              <SkeletonRankingCard />
+              <SkeletonRankingCard />
+              <SkeletonRankingCard />
+              <SkeletonRankingCard />
+            </View>
+          ) : (
+            filteredRanking.length > 0 && (
             <Card style={{ marginHorizontal: 16, marginBottom: 16, marginTop: 16 }}>
               {filteredRanking.map((entry: any) => (
                 <View 
@@ -523,13 +726,19 @@ export default function RankingScreen() {
                     </View>
                   </TouchableOpacity>
 
-                  {expandedPlayerId === entry.playerId && renderPointsBreakdown(entry)}
+                  {expandedPlayerId === entry.playerId && (
+                    <>
+                      {renderPointsBreakdown(entry)}
+                      {renderPlayerCard(entry)}
+                    </>
+                  )}
                 </View>
               ))}
             </Card>
+          )
           )}
 
-          {filteredRanking.length === 0 && (
+          {!isLoading && filteredRanking.length === 0 && (
             <Card style={{ margin: 16 }}>
               <Text style={{
                 fontSize: 16,

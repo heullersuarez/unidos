@@ -13,6 +13,7 @@ export default function QuizCard() {
   const [resultVisible, setResultVisible] = useState(false);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [isAnswered, setIsAnswered] = useState(false);
 
   useEffect(() => {
     loadActiveQuiz();
@@ -20,10 +21,16 @@ export default function QuizCard() {
 
   const loadActiveQuiz = async () => {
     const activeQuiz = await StorageService.getActiveQuiz();
-    setQuiz(activeQuiz);
+    if (activeQuiz) {
+      const answered = await StorageService.isQuizAnswered(activeQuiz.id);
+      setIsAnswered(answered);
+      if (!answered) {
+        setQuiz(activeQuiz);
+      }
+    }
   };
 
-  if (!quiz) {
+  if (!quiz || isAnswered) {
     return null;
   }
 
@@ -118,12 +125,15 @@ export default function QuizCard() {
         confirmText={'Confirmar'}
         cancelText={'Cancelar'}
         onCancel={() => setConfirmVisible(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
           setConfirmVisible(false);
-          if (selectedOption !== null) {
+          if (selectedOption !== null && quiz) {
             const correct = quiz.options[selectedOption] === quiz.correctAnswer;
             setIsCorrect(correct);
             setResultVisible(true);
+            // Marcar quiz como respondido
+            await StorageService.markQuizAsAnswered(quiz.id);
+            setIsAnswered(true);
           }
         }}
       />

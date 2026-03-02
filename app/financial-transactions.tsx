@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, FlatList, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,8 @@ import { displayName } from '@/helpers/player';
 import { router, useLocalSearchParams } from 'expo-router';
 import MonthlyPaymentDialog from '@/components/MonthlyPaymentDialog';
 import Dialog from '@/components/ui/Dialog';
+import { StorageService } from '@/utils/storage';
+import { SkeletonListItem, Skeleton } from '@/components/Skeleton';
 
 type TransactionType = 'income' | 'expense';
 type TabType = 'all' | 'monthly';
@@ -60,8 +62,19 @@ export default function FinancialTransactionsScreen() {
   const [selectedPendingTransaction, setSelectedPendingTransaction] = useState<Transaction | null>(null);
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set());
   const [pendingTxDialogVisible, setPendingTxDialogVisible] = useState(false);
+  const [monthlyFeeAmount, setMonthlyFeeAmount] = useState<number>(30);
+  const [isLoading, setIsLoading] = useState(true);
 
   const isIncome = transactionType === 'income';
+
+  useEffect(() => {
+    const loadMonthlyFeeAmount = async () => {
+      const amount = await StorageService.getMonthlyFeeAmount();
+      setMonthlyFeeAmount(amount);
+      setIsLoading(false);
+    };
+    loadMonthlyFeeAmount();
+  }, []);
 
   // Exibir apenas entradas e saídas de outubro e novembro
   const transactions = useMemo(() => {
@@ -362,7 +375,7 @@ export default function FinancialTransactionsScreen() {
             playerName: displayName(player),
             month,
             year,
-            amount: 50, // valor padrão
+            amount: monthlyFeeAmount,
             paid: false,
             paidAt: undefined,
           };
@@ -400,7 +413,7 @@ export default function FinancialTransactionsScreen() {
     return monthStats
       .filter(stat => stat.payments.length > 0)
       .sort((a, b) => a.year === b.year ? parseInt(b.month) - parseInt(a.month) : b.year - a.year);
-  }, [players, monthlyPayments, suspensions, selectedCategory, selectedTab]);
+  }, [players, monthlyPayments, suspensions, selectedCategory, selectedTab, monthlyFeeAmount]);
 
   const handlePaymentPress = (payment: PaymentWithPlayer) => {
     if (payment.paid) return;
@@ -645,8 +658,22 @@ export default function FinancialTransactionsScreen() {
           contentContainerStyle={{ padding:16, paddingBottom:120 }}
           showsVerticalScrollIndicator={false}
         >
-          {selectedTab === 'all' && renderAllTransactions()}
-          {selectedTab === 'monthly' && renderMonthlyTab()}
+          {isLoading ? (
+            <View style={{ gap: 12 }}>
+              <Skeleton width={150} height={20} style={{ marginBottom: 8 }} />
+              <SkeletonListItem />
+              <SkeletonListItem />
+              <SkeletonListItem />
+              <SkeletonListItem />
+              <SkeletonListItem />
+              <SkeletonListItem />
+            </View>
+          ) : (
+            <>
+              {selectedTab === 'all' && renderAllTransactions()}
+              {selectedTab === 'monthly' && renderMonthlyTab()}
+            </>
+          )}
         </ScrollView>
 
         {/* Floating Action Button */}

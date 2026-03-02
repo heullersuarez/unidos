@@ -1,12 +1,20 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
+import { Skeleton } from '@/components/Skeleton';
 
 export default function BiographyScreen() {
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Simula o carregamento de biografia (que é estática)
+    setTimeout(() => setIsLoading(false), 300);
+  }, []);
+
   const milestones = [
     {
       year: "2020",
@@ -86,6 +94,40 @@ export default function BiographyScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
+          {isLoading ? (
+            <View>
+              <Card style={{ marginBottom: 16 }}>
+                <View style={{ alignItems: 'center', marginBottom: 20 }}>
+                  <Skeleton width={100} height={100} style={{ borderRadius: 50, marginBottom: 16 }} />
+                  <Skeleton width={150} height={28} style={{ marginBottom: 8 }} />
+                  <Skeleton width={200} height={16} />
+                </View>
+                <Skeleton width="100%" height={60} style={{ marginBottom: 16 }} />
+                <Skeleton width="100%" height={40} />
+              </Card>
+              <Card style={{ marginBottom: 16 }}>
+                <Skeleton width={180} height={20} style={{ marginBottom: 16 }} />
+                {[...Array(3)].map((_, i) => (
+                  <View key={i} style={{ marginBottom: 16 }}>
+                    <Skeleton width={60} height={32} style={{ borderRadius: 16, marginBottom: 8 }} />
+                    <Skeleton width="100%" height={14} style={{ marginBottom: 4 }} />
+                    <Skeleton width="90%" height={14} />
+                  </View>
+                ))}
+              </Card>
+              <Card>
+                <Skeleton width={180} height={20} style={{ marginBottom: 16 }} />
+                {[...Array(2)].map((_, i) => (
+                  <View key={i} style={{ marginBottom: 16 }}>
+                    <Skeleton width={48} height={48} style={{ borderRadius: 24, marginBottom: 8 }} />
+                    <Skeleton width={120} height={16} style={{ marginBottom: 8 }} />
+                    <Skeleton width="100%" height={40} />
+                  </View>
+                ))}
+              </Card>
+            </View>
+          ) : (
+            <>
           <Card style={{ marginBottom: 16 }}>
             <View style={{ alignItems: 'center', marginBottom: 20 }}>
               <View style={{
@@ -293,6 +335,8 @@ export default function BiographyScreen() {
               </Text>
             </View>
           </Card>
+          </>
+          )}
         </ScrollView>
       </View>
     </>

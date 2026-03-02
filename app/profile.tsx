@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, Image, Modal, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -14,10 +14,12 @@ import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Dialog from '@/components/ui/Dialog';
+import { Skeleton, SkeletonCircle } from '@/components/Skeleton';
 
 export default function ProfileScreen() {
   const { user, players, ranking, updatePlayer, trophies, playerTrophies } = useApp();
   const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [passwords, setPasswords] = useState({
     current: '',
     new: '',
@@ -67,6 +69,12 @@ export default function ProfileScreen() {
       })
       .filter((trophy): trophy is NonNullable<typeof trophy> => Boolean(trophy));
   }, [playerTrophies, trophies, user?.id]);
+
+  useEffect(() => {
+    if (players.length >= 0 && ranking.length >= 0) {
+      setIsLoading(false);
+    }
+  }, [players, ranking]);
 
   // Password strength helpers (same policy as first-login change)
   const pwScore = useMemo(() => {
@@ -301,6 +309,43 @@ export default function ProfileScreen() {
             onCancel={() => setDialog({ visible: false, title: '' })}
             actions={dialog.actions}
           />
+          {isLoading ? (
+            <View>
+              <Card style={{ marginBottom: 16, padding: 16 }}>
+                <Skeleton width={200} height={26} style={{ marginBottom: 12 }} />
+                <View style={{ flexDirection: 'row' }}>
+                  <View style={{ alignItems: 'center' }}>
+                    <Skeleton width={120} height={140} />
+                    <Skeleton width={120} height={30} style={{ marginTop: 0 }} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 18 }}>
+                    <Skeleton width={120} height={32} style={{ marginBottom: 8 }} />
+                    <Skeleton width="100%" height={14} style={{ marginBottom: 4 }} />
+                    <Skeleton width="90%" height={16} style={{ marginBottom: 8 }} />
+                    <Skeleton width="100%" height={14} style={{ marginBottom: 4 }} />
+                    <Skeleton width="90%" height={16} style={{ marginBottom: 8 }} />
+                    <Skeleton width="100%" height={14} style={{ marginBottom: 4 }} />
+                    <Skeleton width="70%" height={16} />
+                  </View>
+                </View>
+              </Card>
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
+                {[...Array(3)].map((_, i) => (
+                  <Card key={i} style={{ flex: 1, padding: 16, alignItems: 'center' }}>
+                    <Skeleton width={24} height={24} style={{ marginBottom: 8 }} />
+                    <Skeleton width={60} height={14} />
+                  </Card>
+                ))}
+              </View>
+              {[...Array(2)].map((_, i) => (
+                <Card key={i} style={{ marginBottom: 12, padding: 16 }}>
+                  <Skeleton width={150} height={18} style={{ marginBottom: 12 }} />
+                  <Skeleton width="100%" height={14} />
+                </Card>
+              ))}
+            </View>
+          ) : (
+            <>
           {/* Card único com layout similar à imagem solicitada */}
           <TouchableOpacity activeOpacity={0.9} onPress={() => setShowCardModal(true)}>
             <Card style={{ marginBottom: 16, padding: 0, overflow: 'hidden' }}>
@@ -873,6 +918,8 @@ export default function ProfileScreen() {
                 </>
               )}
             </Card>
+          )}
+          </>
           )}
         </ScrollView>
       </View>

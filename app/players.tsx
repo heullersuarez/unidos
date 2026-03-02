@@ -10,13 +10,21 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Dialog from '@/components/ui/Dialog';
 import { displayName } from '@/helpers/player';
+import { SkeletonPlayerCard } from '@/components/Skeleton';
 
 export default function PlayersScreen() {
   const { players, user, deletePlayer } = useApp();
   const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [activeTab, setActiveTab] = useState<'novos' | 'veteranos'>('novos');
   const [searchQuery, setSearchQuery] = useState('');
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+
+  React.useEffect(() => {
+    if (players.length >= 0) {
+      setIsLoading(false);
+    }
+  }, [players]);
 
   // Ordem personalizada de posições
   const positionOrder: Record<string, number> = {
@@ -267,6 +275,15 @@ export default function PlayersScreen() {
               onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
               onCancel={() => setDialog({ visible: false, title: '' })}
             />
+          {isLoading ? (
+            <View style={{ gap: 12 }}>
+              <SkeletonPlayerCard />
+              <SkeletonPlayerCard />
+              <SkeletonPlayerCard />
+              <SkeletonPlayerCard />
+              <SkeletonPlayerCard />
+            </View>
+          ) : (
           <Card style={{ marginBottom: 16 }}>
             <Text style={{
               fontSize: 16,
@@ -399,6 +416,7 @@ export default function PlayersScreen() {
               ))
             )}
           </Card>
+          )}
         </ScrollView>
 
         {user?.isAdmin && (

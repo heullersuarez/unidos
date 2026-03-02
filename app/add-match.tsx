@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -13,6 +13,7 @@ import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 import { maskDateBR, validateDateBR, brToIsoDate, unmaskDigits } from '@/helpers/mask';
 import { displayName } from '@/helpers/player';
+import { StorageService } from '@/utils/storage';
 
 // Ordem das posições conforme o select
 const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral direito', 'Volante', 'Meio-campo', 'Atacante'];
@@ -38,6 +39,15 @@ const colorMap: Record<string,string> = {
 export default function AddMatchScreen() {
   const [ManOfTheMatchId, setManOfTheMatchId] = useState<string | null>(null);
   const [ManOfTheMatchDialog, setManOfTheMatchDialog] = useState<{ visible: boolean; playerId?: string; playerName?: string }>({ visible: false });
+  const [cardValues, setCardValues] = useState({ yellow: 2, secondYellow: 5, red: 10 });
+
+  useEffect(() => {
+    const loadCardValues = async () => {
+      const values = await StorageService.getCardValues();
+      setCardValues(values);
+    };
+    loadCardValues();
+  }, []);
 
   const openManOfTheMatchDialog = (playerId: string, playerName: string) => {
     setManOfTheMatchDialog({ visible: true, playerId, playerName });
@@ -390,11 +400,11 @@ export default function AddMatchScreen() {
       });
 
       // Após registrar a súmula, criar transações pendentes para cartões
-      // Valores: cartão amarelo = 2, segundo amarelo = 5, vermelho direto = 10
+      // Valores: cartão amarelo, segundo amarelo, vermelho direto (configuráveis)
       const cardPrices: Record<string, number> = {
-        yellow: 2,
-        secondYellow: 5,
-        red: 10,
+        yellow: cardValues.yellow,
+        secondYellow: cardValues.secondYellow,
+        red: cardValues.red,
       };
 
       // Contar ocorrências por jogador para cada tipo

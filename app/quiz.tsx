@@ -8,16 +8,22 @@ import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 import { StorageService } from '@/utils/storage';
 import { Quiz } from '@/types';
+import { Skeleton, SkeletonCard } from '@/components/Skeleton';
 
 export default function QuizScreen() {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ visible: boolean; quizId: string | null }>({ visible: false, quizId: null });
   const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     loadQuizzes();
   }, []);
+
+  useEffect(() => {
+    setIsLoading(false);
+  }, [quizzes]);
 
   const loadQuizzes = async () => {
     const data = await StorageService.getQuizzes();
@@ -74,7 +80,13 @@ export default function QuizScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
-          {quizzes.length === 0 ? (
+          {isLoading ? (
+            <View style={{ gap: 12 }}>
+              {[...Array(3)].map((_, i) => (
+                <SkeletonCard key={i} />
+              ))}
+            </View>
+          ) : quizzes.length === 0 ? (
             <Card>
               <Text style={{ color: Colors.textSecondary, textAlign: 'center' }}>
                 Nenhum quiz cadastrado. Adicione o primeiro!

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, Image, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,11 +7,19 @@ import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
+import { Skeleton, SkeletonCircle } from '@/components/Skeleton';
 
 export default function TrophiesScreen() {
   const { user, trophies, deleteTrophy } = useApp();
   const [selectedTrophy, setSelectedTrophy] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (trophies.length >= 0) {
+      setIsLoading(false);
+    }
+  }, [trophies]);
 
   if (!user?.isAdmin) {
     return (
@@ -69,7 +77,25 @@ export default function TrophiesScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
-          {trophies.length === 0 ? (
+          {isLoading ? (
+            <View style={{ gap: 12 }}>
+              {[...Array(4)].map((_, i) => (
+                <Card key={i} style={{ padding: 16 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <SkeletonCircle size={60} style={{ marginRight: 16 }} />
+                    <View style={{ flex: 1 }}>
+                      <Skeleton width={150} height={16} style={{ marginBottom: 8 }} />
+                      <Skeleton width={80} height={20} />
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <Skeleton width={36} height={36} style={{ borderRadius: 20 }} />
+                      <Skeleton width={36} height={36} style={{ borderRadius: 20 }} />
+                    </View>
+                  </View>
+                </Card>
+              ))}
+            </View>
+          ) : trophies.length === 0 ? (
             <Card style={{ padding: 24, alignItems: 'center' }}>
               <Ionicons name="trophy-outline" size={48} color={Colors.textMuted} style={{ marginBottom: 16 }} />
               <Text style={{ fontSize: 18, fontWeight: '600', color: Colors.text, marginBottom: 8 }}>

@@ -74,6 +74,8 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+AuthWrapper.displayName = 'AuthWrapper';
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
@@ -129,3 +131,7 @@ function RootLayoutNav() {
     </ThemeProvider>
   );
 }
+
+RootLayoutNav.displayName = 'RootLayoutNav';
+
+RootLayoutNav.displayName = 'RootLayoutNav';

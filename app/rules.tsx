@@ -1,12 +1,20 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
+import { Skeleton } from '@/components/Skeleton';
 
 export default function RulesScreen() {
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Simula o carregamento de regras (que são estáticas)
+    setTimeout(() => setIsLoading(false), 300);
+  }, []);
+
   const rules = [
     {
       title: "1. Participação nos Jogos",
@@ -78,6 +86,27 @@ export default function RulesScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
+          {isLoading ? (
+            <View>
+              <Card style={{ marginBottom: 16 }}>
+                <View style={{ alignItems: 'center', marginBottom: 20 }}>
+                  <Skeleton width={80} height={80} style={{ borderRadius: 40, marginBottom: 12 }} />
+                  <Skeleton width={150} height={24} style={{ marginBottom: 8 }} />
+                  <Skeleton width={200} height={16} />
+                </View>
+                <Skeleton width="100%" height={60} />
+              </Card>
+              {[...Array(5)].map((_, i) => (
+                <Card key={i} style={{ marginBottom: 16 }}>
+                  <Skeleton width={200} height={16} style={{ marginBottom: 12 }} />
+                  <Skeleton width="100%" height={14} style={{ marginBottom: 4 }} />
+                  <Skeleton width="100%" height={14} style={{ marginBottom: 4 }} />
+                  <Skeleton width="80%" height={14} />
+                </Card>
+              ))}
+            </View>
+          ) : (
+            <>
           <Card style={{ marginBottom: 16 }}>
             <View style={{ alignItems: 'center', marginBottom: 20 }}>
               <View style={{
@@ -173,6 +202,8 @@ export default function RulesScreen() {
               </Text>
             </View>
           </Card>
+          </>
+          )}
         </ScrollView>
       </View>
     </>

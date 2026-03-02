@@ -8,12 +8,20 @@ import { format, parseISO, differenceInYears } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
+import { SkeletonCircle, Skeleton } from '@/components/Skeleton';
 
 export default function PlayerDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { players, user } = useApp();
+  const [isLoading, setIsLoading] = React.useState(true);
 
   const player = players.find(p => p.id === id);
+
+  React.useEffect(() => {
+    if (players.length > 0) {
+      setIsLoading(false);
+    }
+  }, [players]);
 
   if (!player) {
     return (
@@ -122,6 +130,23 @@ export default function PlayerDetailsScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         >
+          {isLoading ? (
+            <Card style={{ marginBottom: 16 }}>
+              <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+                <SkeletonCircle size={100} style={{ marginBottom: 16 }} />
+                <Skeleton width={200} height={24} style={{ marginBottom: 8 }} />
+                <Skeleton width={100} height={20} style={{ marginBottom: 16 }} />
+              </View>
+              <View style={{ gap: 12, marginTop: 16 }}>
+                <Skeleton width="100%" height={60} />
+                <Skeleton width="100%" height={60} />
+                <Skeleton width="100%" height={60} />
+                <Skeleton width="100%" height={60} />
+                <Skeleton width="100%" height={60} />
+              </View>
+            </Card>
+          ) : (
+          <>
           <Card style={{ marginBottom: 16 }}>
             <View style={{ alignItems: 'center', paddingVertical: 8 }}>
               <View style={{
@@ -270,6 +295,8 @@ export default function PlayerDetailsScreen() {
               </View>
             </View>
           </Card>
+          </>
+          )}
         </ScrollView>
       </View>
     </>

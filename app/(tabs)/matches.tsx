@@ -10,13 +10,21 @@ import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import { displayName } from '@/helpers/player';
+import { SkeletonMatchCard, Skeleton } from '@/components/Skeleton';
 
 export default function MatchesScreen() {
   const { matches, user, deleteMatch, players } = useApp();
   const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [recentFilter, setRecentFilter] = useState<'all' | 'novos' | 'veteranos'>('all');
   const [overviewOpen, setOverviewOpen] = useState(true);
+
+  React.useEffect(() => {
+    if (matches.length >= 0) {
+      setIsLoading(false);
+    }
+  }, [matches]);
 
   const handleDeleteMatch = (matchId: string, opponents: string) => {
     setDialog({
@@ -96,7 +104,26 @@ export default function MatchesScreen() {
             onCancel={() => setDialog({ visible: false, title: '' })}
           />
 
-          {matches.length > 0 ? (
+          {isLoading ? (
+            <View style={{ gap: 16 }}>
+              <Card style={{ padding: 16, gap: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <Skeleton width="60%" height={16} />
+                    <Skeleton width="40%" height={14} />
+                  </View>
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <Skeleton width="60%" height={16} />
+                    <Skeleton width="40%" height={14} />
+                  </View>
+                </View>
+              </Card>
+              <SkeletonMatchCard />
+              <SkeletonMatchCard />
+              <SkeletonMatchCard />
+              <SkeletonMatchCard />
+            </View>
+          ) : matches.length > 0 ? (
             <>
               {/* Cabeçalho da visão geral (accordion) */}
               <TouchableOpacity

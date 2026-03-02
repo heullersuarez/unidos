@@ -5,6 +5,7 @@ import { formatBirthdayDate } from '@/utils/birthdays';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import { Ionicons } from '@expo/vector-icons';
+import { displayName } from '@/helpers/player';
 
 interface BirthdayCardProps {
   birthdays: Birthday[];

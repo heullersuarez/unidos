@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -9,12 +9,21 @@ import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import { format, parseISO } from 'date-fns';
+import { displayName } from '@/helpers/player';
+import { Skeleton, SkeletonListItem } from '@/components/Skeleton';
 
 export default function SuspensionsScreen() {
   const { suspensions, players, user, deleteSuspension } = useApp();
   const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [activeTab, setActiveTab] = useState<'novos' | 'veteranos'>('novos');
+
+  useEffect(() => {
+    if (suspensions.length >= 0 && players.length >= 0) {
+      setIsLoading(false);
+    }
+  }, [suspensions, players]);
 
   const getReasonLabel = (reason: string) => {
     const labels: Record<string, string> = {
@@ -185,7 +194,16 @@ export default function SuspensionsScreen() {
             onCancel={() => setDialog({ visible: false, title: '' })}
           />
 
-          {sortedSuspensions.length === 0 ? (
+          {isLoading ? (
+            <Card>
+              <Skeleton width={200} height={16} style={{ marginBottom: 16 }} />
+              <View style={{ gap: 12 }}>
+                {[...Array(5)].map((_, i) => (
+                  <SkeletonListItem key={i} />
+                ))}
+              </View>
+            </Card>
+          ) : sortedSuspensions.length === 0 ? (
             <Card>
               <View style={{ paddingVertical: 32, alignItems: 'center' }}>
                 <Ionicons name="people-outline" size={64} color={Colors.textSecondary} style={{ marginBottom: 16 }} />

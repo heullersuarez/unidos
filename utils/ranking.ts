@@ -1,15 +1,33 @@
 import { Player, Match, MonthlyPayment, RankingEntry, PlayerTrophy, Trophy } from '@/types';
 import { format, getMonth, getYear } from 'date-fns';
+import { StorageService } from './storage';
 
-export const calculatePlayerRanking = (
+export const calculatePlayerRanking = async (
   players: Player[],
   matches: Match[],
   monthlyPayments: MonthlyPayment[],
   playerTrophies: PlayerTrophy[] = [],
   trophies: Trophy[] = []
-): RankingEntry[] => {
+): Promise<RankingEntry[]> => {
   const currentMonth = format(new Date(), 'MM');
   const currentYear = getYear(new Date());
+
+  // Carregar pontos configuráveis
+  const rankingPointsConfig = await StorageService.getRankingPoints();
+  
+  // Valores padrão (usados para partidas antigas)
+  const defaultPoints = {
+    presence: 3,
+    victory: 3,
+    draw: 1,
+    goal: 1,
+    manOfTheMatch: 5,
+    monthlyPayment: 5,
+    yellowCard: -1,
+    secondYellowCard: -3,
+    redCard: -2,
+    ownGoal: -1,
+  };
 
   const rankingEntries: RankingEntry[] = players.map(player => {
     let points = 0;
@@ -48,77 +66,86 @@ export const calculatePlayerRanking = (
         || team2Substitutes.includes(player.id);
 
       if (isInLineup) {
+        // Determinar qual configuração de pontos usar
+        // Se há effectiveDate e a partida é anterior, usar valores padrão
+        // Caso contrário, usar valores configurados
+        const matchDate = new Date(match.date);
+        const effectiveDate = rankingPointsConfig.effectiveDate ? new Date(rankingPointsConfig.effectiveDate) : null;
+        const useNewPoints = !effectiveDate || matchDate >= effectiveDate;
+        
+        const rankingPoints = useNewPoints ? rankingPointsConfig : defaultPoints;
+
         matchesPlayed++;
         
-        // Presença: +3 pontos
-        presencePoints += 3;
-        points += 3;
+        // Presença: pontos configuráveis
+        presencePoints += rankingPoints.presence;
+        points += rankingPoints.presence;
 
         // Resultado da partida
         if (match.result === 'win') {
           wins++;
-          // Vitória: +3 pontos
-          victoryPoints += 3;
-          points += 3;
+          // Vitória: pontos configuráveis
+          victoryPoints += rankingPoints.victory;
+          points += rankingPoints.victory;
         } else if (match.result === 'draw') {
           draws++;
-          // Empate: +1 ponto
-          drawPoints += 1;
-          points += 1;
+          // Empate: pontos configuráveis
+          drawPoints += rankingPoints.draw;
+          points += rankingPoints.draw;
         } else {
           losses++;
           // Derrota: 0 pontos (já não faz nada)
         }
 
-        // Gols marcados: +1 ponto por gol
+        // Gols marcados: pontos configuráveis por gol
         const playerGoals = match.lineup.goalScorers.find(gs => gs.playerId === player.id);
         if (playerGoals) {
           goals += playerGoals.goals;
-          goalsPoints += playerGoals.goals;
-          points += playerGoals.goals;
+          goalsPoints += playerGoals.goals * rankingPoints.goal;
+          points += playerGoals.goals * rankingPoints.goal;
         }
 
-        // Gols contra: -1 ponto por gol contra
+        // Gols contra: pontos configuráveis por gol contra
         const playerOwnGoals = (match.lineup.ownGoals || []).find(og => og.playerId === player.id);
         if (playerOwnGoals && playerOwnGoals.goals > 0) {
-          points -= playerOwnGoals.goals;
-          goalsPoints -= playerOwnGoals.goals; // contabiliza no breakdown de gols como negativo
+          points += playerOwnGoals.goals * rankingPoints.ownGoal;
+          goalsPoints += playerOwnGoals.goals * rankingPoints.ownGoal;
         }
 
         // Verificar se foi expulso por 2 amarelos
         const hasSecondYellow = ((match.lineup as any).secondYellowCards || []).includes(player.id);
         
         if (hasSecondYellow) {
-          // Expulsão por 2 amarelos: -3 pontos (conta como expulsão, não como amarelo)
+          // Expulsão por 2 amarelos: pontos configuráveis
           secondYellowCards++;
-          secondYellowCardsPoints -= 3;
-          points -= 3;
+          secondYellowCardsPoints += rankingPoints.secondYellowCard;
+          points += rankingPoints.secondYellowCard;
         } else if (match.lineup.yellowCards.includes(player.id)) {
-          // Cartão amarelo simples: -1 ponto
+          // Cartão amarelo simples: pontos configuráveis
           yellowCards++;
-          yellowCardsPoints -= 1;
-          points -= 1;
+          yellowCardsPoints += rankingPoints.yellowCard;
+          points += rankingPoints.yellowCard;
         }
 
-        // Cartão vermelho direto: -2 pontos (apenas vermelhos que não são por 2 amarelos)
+        // Cartão vermelho direto: pontos configuráveis (apenas vermelhos que não são por 2 amarelos)
         if (match.lineup.redCards.includes(player.id) && !hasSecondYellow) {
           redCards++;
-          redCardsPoints -= 2;
-          points -= 2;
+          redCardsPoints += rankingPoints.redCard;
+          points += rankingPoints.redCard;
         }
 
-        // Craque do jogo: +5 pontos
+        // Craque do jogo: pontos configuráveis
         if (match.manOfTheMatchId === player.id) {
           manOfTheMatchCount++;
-          manOfTheMatchPoints += 5;
-          points += 5;
+          manOfTheMatchPoints += rankingPoints.manOfTheMatch;
+          points += rankingPoints.manOfTheMatch;
         }
       }
     });
 
-    // Mensalidades pagas: +5 pontos cada
+    // Mensalidades pagas: sempre usa configuração atual (não tem data específica)
     const paidMonthlyPayments = monthlyPayments.filter(mp => mp.playerId === player.id && mp.paid);
-    const monthlyPaymentPoints = paidMonthlyPayments.length * 5;
+    const monthlyPaymentPoints = paidMonthlyPayments.length * rankingPointsConfig.monthlyPayment;
     points += monthlyPaymentPoints;
 
     // Taças: pontos conforme configurado em cada taça, multiplicado pela quantidade
