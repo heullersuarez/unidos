@@ -51,16 +51,7 @@ O sistema inicializa com dados de exemplo. Use estas credenciais para login:
 
 ### Administrador
 - **CPF**: 111.206.996-81
-- **Senha**: 123456
-
-### Jogadores
-- **CPF**: 987.654.321-09 (Pedro Santos)
-- **CPF**: 111.222.333-44 (Carlos Oliveira)
-- **CPF**: 444.333.222-11 (Roberto Lima)
-- **CPF**: 555.666.777-88 (André Costa)
-- **CPF**: 999.888.777-66 (Fernando Alves)
-- **CPF**: 123.123.123-12 (Lucas Ferreira)
-- **Senha**: 123456 (para todos)
+- **Senha**: 12345678
 
 ## 🛠️ Tecnologias
 
@@ -124,7 +115,7 @@ npm start
 ### 👥 **Gerenciamento de Jogadores (Admin)**
 - Cadastro completo com CPF, nome, data nascimento
 - Campos opcionais: posição, telefone, foto
-- Sistema de credenciais automático (CPF + senha 123456)
+- Sistema de credenciais automático (CPF + senha definida no cadastro)
 - Visualização, edição e exclusão de jogadores
 
 ### 📱 **Experiência do Usuário**

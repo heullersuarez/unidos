@@ -10,7 +10,6 @@ import { displayName } from '@/helpers/player';
 import { router, useLocalSearchParams } from 'expo-router';
 import MonthlyPaymentDialog from '@/components/MonthlyPaymentDialog';
 import Dialog from '@/components/ui/Dialog';
-import { StorageService } from '@/utils/storage';
 import { SkeletonListItem, Skeleton } from '@/components/Skeleton';
 
 type TransactionType = 'income' | 'expense';
@@ -52,7 +51,7 @@ interface MonthlyPaymentGroup {
 export default function FinancialTransactionsScreen() {
   const params = useLocalSearchParams();
   const transactionType = (params.type as TransactionType) || 'income';
-  const { players, financialTransactions = [], monthlyPayments = [], suspensions = [], updateMonthlyPayment, addMonthlyPayment, updateFinancialTransaction, deleteFinancialTransaction, refreshData } = useApp();
+  const { players, financialTransactions = [], monthlyPayments = [], suspensions = [], updateMonthlyPayment, addMonthlyPayment, updateFinancialTransaction, deleteFinancialTransaction, refreshData, settings } = useApp();
   const initialTabParam = (params.tab as string) === 'monthly' ? 'monthly' : 'all';
   const [selectedTab, setSelectedTab] = useState<TabType>(initialTabParam as TabType);
   const [selectedCategory, setSelectedCategory] = useState<Category>('novos');
@@ -62,19 +61,11 @@ export default function FinancialTransactionsScreen() {
   const [selectedPendingTransaction, setSelectedPendingTransaction] = useState<Transaction | null>(null);
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set());
   const [pendingTxDialogVisible, setPendingTxDialogVisible] = useState(false);
-  const [monthlyFeeAmount, setMonthlyFeeAmount] = useState<number>(30);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading] = useState(false);
+
+  const monthlyFeeAmount = settings.monthlyFeeAmount;
 
   const isIncome = transactionType === 'income';
-
-  useEffect(() => {
-    const loadMonthlyFeeAmount = async () => {
-      const amount = await StorageService.getMonthlyFeeAmount();
-      setMonthlyFeeAmount(amount);
-      setIsLoading(false);
-    };
-    loadMonthlyFeeAmount();
-  }, []);
 
   // Exibir apenas entradas e saídas de outubro e novembro
   const transactions = useMemo(() => {
@@ -329,15 +320,14 @@ export default function FinancialTransactionsScreen() {
       p.category === selectedCategory && !suspendedPlayerIds.has(p.id)
     );
 
-    // Gerar últimos 12 meses + mês atual + próximos 3 meses
+    // Derivar range de meses diretamente dos registros existentes no banco
     const now = new Date();
-    const months: Array<{ month: string; year: number }> = [];
-    for (let i = -12; i <= 3; i++) {
-      const date = new Date(now.getFullYear(), now.getMonth() + i, 1);
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const year = date.getFullYear();
-      months.push({ month, year });
-    }
+    const monthsSet = new Set<string>();
+    monthlyPayments.forEach(p => monthsSet.add(`${p.year}-${String(p.month).padStart(2, '0')}`));
+    // Sempre incluir o mês atual mesmo sem registros
+    monthsSet.add(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
+    const months: Array<{ month: string; year: number }> = Array.from(monthsSet)
+      .map(key => ({ year: parseInt(key.split('-')[0]), month: key.split('-')[1] }));
 
     // Criar mapa de pagamentos existentes
     const paymentsMap = new Map<string, typeof monthlyPayments[0]>();
@@ -409,7 +399,7 @@ export default function FinancialTransactionsScreen() {
       };
     });
 
-    // Filtrar apenas meses que têm pelo menos um jogador ativo
+    // Filtrar apenas meses que têm jogadores ativos na categoria selecionada
     return monthStats
       .filter(stat => stat.payments.length > 0)
       .sort((a, b) => a.year === b.year ? parseInt(b.month) - parseInt(a.month) : b.year - a.year);

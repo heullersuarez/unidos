@@ -3,7 +3,6 @@ import { View, Text, TextInput, StyleSheet, ScrollView } from 'react-native';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
-import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import { router } from 'expo-router';
 import { unmaskDigits } from '@/utils/mask';
@@ -21,17 +20,17 @@ function passwordScore(pw: string) {
 }
 
 export default function RecoverPasswordScreen() {
-  const { players, updatePlayer } = useApp();
   const [step, setStep] = useState<'phone' | 'code' | 'newPassword'>('phone');
   const [cpf, setCpf] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState(['', '', '', '', '', '']);
-  const [errors, setErrors] = useState<{ cpf?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ cpf?: string; phone?: string; code?: string }>({});
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [recoveryPlayerId, setRecoveryPlayerId] = useState<string | null>(null);
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [loadingStep, setLoadingStep] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   
   // Refs para os inputs do código
@@ -65,7 +64,7 @@ export default function RecoverPasswordScreen() {
     }
   };
 
-  const handleSendPhone = () => {
+  const handleSendPhone = async () => {
     const newErrors: { cpf?: string; phone?: string } = {};
     
     const cleanedCpf = cpf.replace(/[^\d]/g, '');
@@ -82,38 +81,31 @@ export default function RecoverPasswordScreen() {
       newErrors.phone = 'Informe um número de celular válido (11 dígitos)';
     }
     
-    // Se formato ok, validar existência e correspondência
-    if (Object.keys(newErrors).length === 0) {
-      const playerByCpf = players.find(p => p.cpf === cleanedCpf);
-      const playerByPhone = players.find(p => unmaskDigits(p.phoneNumber || '') === phoneDigits);
-
-      if (!playerByCpf) newErrors.cpf = 'CPF não encontrado';
-      if (!playerByPhone) newErrors.phone = 'Telefone não encontrado';
-
-      if (playerByCpf && playerByPhone) {
-        if (playerByCpf.id !== playerByPhone.id) {
-          // Não pertencem ao mesmo usuário
-          setDialog({
-            visible: true,
-            title: 'Dados não conferem',
-            message: 'O CPF e o telefone informados não pertencem ao mesmo jogador.',
-            variant: 'destructive',
-            single: true,
-            onConfirm: () => setDialog({ visible: false, title: '' }),
-          });
-        } else {
-          setRecoveryPlayerId(playerByCpf.id);
-          setErrors({});
-          setStep('code');
-          return;
-        }
-      }
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
     }
 
-    setErrors(newErrors);
+    setLoadingStep(true);
+    try {
+      await AuthService.recoverPasswordVerifyIdentity(cleanedCpf, phoneDigits);
+      setErrors({});
+      setStep('code');
+    } catch (e: any) {
+      setDialog({
+        visible: true,
+        title: 'Erro',
+        message: e?.message || 'CPF ou telefone não encontrado.',
+        variant: 'destructive',
+        single: true,
+        onConfirm: () => setDialog({ visible: false, title: '' }),
+      });
+    } finally {
+      setLoadingStep(false);
+    }
   };
 
-  const handleCodeChange = (value: string, idx: number) => {
+  const handleCodeChange = async (value: string, idx: number) => {
     if (/^\d?$/.test(value)) {
       const newCode = [...code];
       newCode[idx] = value;
@@ -126,11 +118,18 @@ export default function RecoverPasswordScreen() {
       
       // Verificar se todos os dígitos foram preenchidos
       if (newCode.every(c => c.length === 1)) {
-        if (newCode.join('') === '555777') {
+        const enteredCode = newCode.join('');
+        const cleanedCpf = cpf.replace(/[^\d]/g, '');
+        setLoadingStep(true);
+        try {
+          const token = await AuthService.recoverPasswordVerifyCode(cleanedCpf, enteredCode);
+          setResetToken(token);
           setErrors({});
           setStep('newPassword');
-        } else {
-          setErrors({ cpf: 'Código incorreto' });
+        } catch (e: any) {
+          setErrors({ code: e?.message || 'Código incorreto' });
+        } finally {
+          setLoadingStep(false);
         }
       } else {
         setErrors({});
@@ -162,11 +161,10 @@ export default function RecoverPasswordScreen() {
   const canSubmit = pwValid && matchValid;
 
   const handleSetNewPassword = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || !resetToken) return;
+    setLoadingStep(true);
     try {
-      if (recoveryPlayerId) {
-        await updatePlayer(recoveryPlayerId, { password: newPassword, mustChangePassword: false });
-      }
+      await AuthService.recoverPasswordReset(resetToken, newPassword);
       setDialog({
         visible: true,
         title: 'Senha alterada',
@@ -178,17 +176,19 @@ export default function RecoverPasswordScreen() {
           router.replace('/(auth)/login');
         },
       });
-    } catch (e) {
+    } catch (e: any) {
       setDialog({
         visible: true,
         title: 'Erro',
-        message: 'Não foi possível atualizar a senha. Tente novamente.',
+        message: e?.message || 'Não foi possível atualizar a senha. Tente novamente.',
         variant: 'destructive',
         single: true,
         onConfirm: () => setDialog({ visible: false, title: '' }),
       });
+    } finally {
+      setLoadingStep(false);
     }
-  };
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
@@ -263,7 +263,7 @@ export default function RecoverPasswordScreen() {
                 style={[
                   styles.codeInput,
                   digit ? styles.codeInputFilled : {},
-                  errors.cpf && code.every(c => c.length === 1) ? styles.codeInputError : {}
+                  errors.code && code.every(c => c.length === 1) ? styles.codeInputError : {}
                 ]}
                 value={digit}
                 onChangeText={(value) => handleCodeChange(value, idx)}
@@ -276,8 +276,10 @@ export default function RecoverPasswordScreen() {
             ))}
           </View>
           <View style={{ height: 40, justifyContent: 'center', marginTop: 16 }}>
-            {errors.cpf ? (
-              <Text style={{ color: Colors.error, textAlign: 'center' }}>{errors.cpf}</Text>
+            {errors.code ? (
+              <Text style={{ color: Colors.error, textAlign: 'center' }}>{errors.code}</Text>
+            ) : loadingStep ? (
+              <Text style={{ color: Colors.textSecondary, textAlign: 'center', fontSize: 12 }}>Verificando...</Text>
             ) : null}
           </View>
           <Text style={{ color: Colors.primary, textAlign: 'center', marginTop: 8, fontSize: 14 }}>Reenviar código</Text>
@@ -328,7 +330,7 @@ export default function RecoverPasswordScreen() {
             error={confirmPassword.length > 0 && newPassword !== confirmPassword ? 'As senhas não coincidem' : undefined}
           />
 
-          <Button title="Salvar nova senha" onPress={handleSetNewPassword} disabled={!canSubmit} style={{ marginTop: 16 }} />
+          <Button title="Salvar nova senha" onPress={handleSetNewPassword} disabled={!canSubmit} loading={loadingStep} style={{ marginTop: 16 }} />
         </>
       )}
       </ScrollView>

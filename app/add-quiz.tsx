@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
-import { StorageService } from '@/utils/storage';
+import { ApiClient } from '@/utils/api';
 import { Quiz } from '@/types';
 
 export default function AddQuizScreen() {
@@ -57,18 +57,12 @@ export default function AddQuizScreen() {
     setLoading(true);
 
     try {
-      const quizzes = await StorageService.getQuizzes();
-      const newQuiz: Quiz = {
-        id: Date.now().toString(),
+      await ApiClient.post('/quizzes', {
         question: question.trim(),
         options: options.map(opt => opt.trim()),
-        correctAnswer: options[correctAnswerIndex].trim(),
-        isActive: quizzes.length === 0, // First quiz is active by default
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      await StorageService.setQuizzes([...quizzes, newQuiz]);
+        correctAnswer: options[correctAnswerIndex!].trim(),
+        isActive: false,
+      });
 
       setDialog({
         visible: true,

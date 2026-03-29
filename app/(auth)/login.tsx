@@ -42,9 +42,9 @@ export default function LoginScreen() {
     try {
       const cleanedCpf = cpf.replace(/[^\d]/g, '');
       
-      const success = await login(cleanedCpf, password);
+      const result = await login(cleanedCpf, password);
       
-      if (!success) {
+      if (!result.success) {
         setErrors({ cpf: 'CPF ou senha incorretos', password: '' });
       }
     } catch (error) {

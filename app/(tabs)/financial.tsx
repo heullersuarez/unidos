@@ -10,7 +10,6 @@ import { router } from 'expo-router';
 import Dialog from '@/components/ui/Dialog';
 import Svg, { Path, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { displayName } from '@/helpers/player';
-import { StorageService } from '@/utils/storage';
 import { Skeleton, SkeletonFinancialCard } from '@/components/Skeleton';
 
 type Period = 'monthly' | 'annual';
@@ -27,23 +26,12 @@ interface Transaction {
 }
 
 export default function FinancialScreen() {
-  const { user, players, financialTransactions = [], monthlyPayments = [], suspensions = [] } = useApp();
+  const { user, players, financialTransactions = [], monthlyPayments = [], suspensions = [], settings } = useApp();
   const [period, setPeriod] = useState<Period>('monthly');
   const [showPendingDialog, setShowPendingDialog] = useState(false);
-  const [monthlyFeeAmount, setMonthlyFeeAmount] = useState<number>(30);
-  const [cardValues, setCardValues] = useState({ yellow: 2, secondYellow: 5, red: 10 });
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const loadConfigValues = async () => {
-      const amount = await StorageService.getMonthlyFeeAmount();
-      setMonthlyFeeAmount(amount);
-      const cards = await StorageService.getCardValues();
-      setCardValues(cards);
-      setIsLoading(false);
-    };
-    loadConfigValues();
-  }, []);
+  const monthlyFeeAmount = settings.monthlyFeeAmount;
+  const cardValues = settings.cardValues;
+  const [isLoading, setIsLoading] = useState(false);
 
   // Helper para detectar tipo de cartão pela descrição
   const getCardTypeFromDescription = (description: string): 'yellow' | 'secondYellow' | 'red' | null => {

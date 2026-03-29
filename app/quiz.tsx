@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
-import { StorageService } from '@/utils/storage';
+import { ApiClient } from '@/utils/api';
 import { Quiz } from '@/types';
 import { Skeleton, SkeletonCard } from '@/components/Skeleton';
 
@@ -26,14 +26,13 @@ export default function QuizScreen() {
   }, [quizzes]);
 
   const loadQuizzes = async () => {
-    const data = await StorageService.getQuizzes();
+    const data = await ApiClient.get<Quiz[]>('/quizzes');
     setQuizzes(data);
   };
 
   const handleDelete = async (quizId: string) => {
     setLoading(true);
-    const updatedQuizzes = quizzes.filter(q => q.id !== quizId);
-    await StorageService.setQuizzes(updatedQuizzes);
+    await ApiClient.del(`/quizzes/${quizId}`);
     await loadQuizzes();
     setDeleteDialog({ visible: false, quizId: null });
     setLoading(false);
@@ -41,7 +40,7 @@ export default function QuizScreen() {
 
   const handleActivate = async (quizId: string) => {
     setLoading(true);
-    await StorageService.setActiveQuiz(quizId);
+    await ApiClient.patch(`/quizzes/${quizId}/activate`, {});
     await loadQuizzes();
     setLoading(false);
   };

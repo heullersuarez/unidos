@@ -1,33 +1,46 @@
 import { Player, Match, MonthlyPayment, RankingEntry, PlayerTrophy, Trophy } from '@/types';
-import { format, getMonth, getYear } from 'date-fns';
-import { StorageService } from './storage';
+import { format, getYear } from 'date-fns';
+
+export interface RankingPointsConfig {
+  presence: number;
+  victory: number;
+  draw: number;
+  goal: number;
+  manOfTheMatch: number;
+  monthlyPayment: number;
+  yellowCard: number;
+  secondYellowCard: number;
+  redCard: number;
+  ownGoal: number;
+  effectiveDate?: string;
+}
+
+const DEFAULT_RANKING_POINTS: RankingPointsConfig = {
+  presence: 3,
+  victory: 3,
+  draw: 1,
+  goal: 1,
+  manOfTheMatch: 5,
+  monthlyPayment: 5,
+  yellowCard: -1,
+  secondYellowCard: -3,
+  redCard: -2,
+  ownGoal: -1,
+};
 
 export const calculatePlayerRanking = async (
   players: Player[],
   matches: Match[],
   monthlyPayments: MonthlyPayment[],
   playerTrophies: PlayerTrophy[] = [],
-  trophies: Trophy[] = []
+  trophies: Trophy[] = [],
+  rankingPointsConfig: RankingPointsConfig = DEFAULT_RANKING_POINTS,
 ): Promise<RankingEntry[]> => {
-  const currentMonth = format(new Date(), 'MM');
   const currentYear = getYear(new Date());
-
-  // Carregar pontos configuráveis
-  const rankingPointsConfig = await StorageService.getRankingPoints();
   
-  // Valores padrão (usados para partidas antigas)
-  const defaultPoints = {
-    presence: 3,
-    victory: 3,
-    draw: 1,
-    goal: 1,
-    manOfTheMatch: 5,
-    monthlyPayment: 5,
-    yellowCard: -1,
-    secondYellowCard: -3,
-    redCard: -2,
-    ownGoal: -1,
-  };
+  
+  // Valores padrão (usados para partidas anteriores à effectiveDate)
+  const defaultPoints = DEFAULT_RANKING_POINTS;
 
   const rankingEntries: RankingEntry[] = players.map(player => {
     let points = 0;

@@ -1,75 +1,94 @@
-import { Player, AuthUser } from '@/types';
-import { StorageService } from './storage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AuthUser } from '@/types';
+import { ApiClient, ApiError } from './api';
+
+const USER_KEY = '@unidos_app:user';
 
 export const AuthService = {
-  async login(cpf: string, password: string): Promise<AuthUser | null> {
+  async login(
+    cpf: string,
+    password: string,
+  ): Promise<(AuthUser & { mustChangePassword: boolean }) | null> {
     try {
-      const players = await StorageService.getPlayers();
-      const player = players.find(p => p.cpf === cpf && p.password === password);
-      
-      if (player) {
-        const authUser: AuthUser = {
-          id: player.id,
-          cpf: player.cpf,
-          fullName: player.fullName,
-          isAdmin: player.isAdmin,
-          token: `token_${player.id}_${Date.now()}`,
+      const data = await ApiClient.post<{
+        token: string;
+        player: {
+          id: string;
+          fullName: string;
+          nickname?: string;
+          isAdmin: boolean;
+          mustChangePassword: boolean;
         };
-        
-        await StorageService.setUser(authUser);
-        return authUser;
-      }
-      
-      return null;
+      }>('/auth/login', { cpf, password });
+
+      ApiClient.setToken(data.token);
+
+      const authUser = {
+        id: data.player.id,
+        cpf,
+        fullName: data.player.fullName,
+        isAdmin: data.player.isAdmin,
+        token: data.token,
+        mustChangePassword: data.player.mustChangePassword,
+      };
+
+      await AsyncStorage.setItem(USER_KEY, JSON.stringify(authUser));
+      return authUser;
     } catch (error) {
-      console.error('Login error:', error);
-      return null;
+      if (error instanceof ApiError && (error.status === 401 || error.status === 400)) {
+        return null;
+      }
+      throw error;
     }
   },
 
   async logout(): Promise<void> {
     try {
-      await StorageService.setUser(null);
-    } catch (error) {
-      console.error('Logout error:', error);
-    }
+      await ApiClient.post('/auth/logout', {});
+    } catch {}
+    ApiClient.setToken(null);
+    await AsyncStorage.removeItem(USER_KEY);
   },
 
-  async getCurrentUser(): Promise<AuthUser | null> {
+  async getCurrentUser(): Promise<(AuthUser & { mustChangePassword?: boolean }) | null> {
     try {
-      return await StorageService.getUser();
-    } catch (error) {
-      console.error('Get current user error:', error);
+      const data = await AsyncStorage.getItem(USER_KEY);
+      if (!data) return null;
+      const user = JSON.parse(data);
+      ApiClient.setToken(user.token);
+      return user;
+    } catch {
       return null;
     }
   },
 
-  async changePassword(playerId: string, newPassword: string): Promise<boolean> {
-    try {
-      const players = await StorageService.getPlayers();
-      const playerIndex = players.findIndex(p => p.id === playerId);
-      
-      if (playerIndex !== -1) {
-        players[playerIndex].password = newPassword;
-        players[playerIndex].updatedAt = new Date().toISOString();
-        await StorageService.setPlayers(players);
-        return true;
-      }
-      
-      return false;
-    } catch (error) {
-      console.error('Change password error:', error);
-      return false;
-    }
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await ApiClient.post('/auth/change-password', { currentPassword, newPassword });
+  },
+
+  async recoverPasswordVerifyIdentity(cpf: string, phoneNumber: string): Promise<void> {
+    await ApiClient.post('/auth/recover-password/verify-identity', { cpf, phoneNumber });
+  },
+
+  async recoverPasswordVerifyCode(cpf: string, code: string): Promise<string> {
+    const data = await ApiClient.post<{ resetToken: string }>(
+      '/auth/recover-password/verify-code',
+      { cpf, code },
+    );
+    return data.resetToken;
+  },
+
+  async recoverPasswordReset(resetToken: string, newPassword: string): Promise<void> {
+    await ApiClient.post('/auth/recover-password/reset', { resetToken, newPassword });
   },
 
   validateCPF(cpf: string): boolean {
     cpf = cpf.replace(/[^\d]/g, '');
-    
+
     if (cpf.length !== 11) return false;
-    
+
     if (/^(\d)\1{10}$/.test(cpf)) return false;
-    
+
     let sum = 0;
     for (let i = 0; i < 9; i++) {
       sum += parseInt(cpf[i]) * (10 - i);
@@ -77,7 +96,7 @@ export const AuthService = {
     let remainder = (sum * 10) % 11;
     if (remainder === 10 || remainder === 11) remainder = 0;
     if (remainder !== parseInt(cpf[9])) return false;
-    
+
     sum = 0;
     for (let i = 0; i < 10; i++) {
       sum += parseInt(cpf[i]) * (11 - i);
@@ -85,7 +104,7 @@ export const AuthService = {
     remainder = (sum * 10) % 11;
     if (remainder === 10 || remainder === 11) remainder = 0;
     if (remainder !== parseInt(cpf[10])) return false;
-    
+
     return true;
   },
 

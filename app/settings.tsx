@@ -7,11 +7,10 @@ import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 import Input from '@/components/ui/Input';
-import { StorageService } from '@/utils/storage';
 import { useApp } from '@/contexts/AppContext';
 
 export default function SettingsScreen() {
-  const { monthlyPayments, updateMonthlyPayment, refreshData } = useApp();
+  const { settings, updateSettings } = useApp();
   const [monthlyFeeAmount, setMonthlyFeeAmount] = useState<string>('30');
   const [cardValues, setCardValues] = useState({ yellow: 2, secondYellow: 5, red: 10 });
   const [rankingPoints, setRankingPoints] = useState({
@@ -33,26 +32,12 @@ export default function SettingsScreen() {
   const [tempValue, setTempValue] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Sync local state from context settings whenever they change
   useEffect(() => {
-    loadMonthlyFeeAmount();
-    loadCardValues();
-    loadRankingPoints();
-  }, []);
-
-  const loadMonthlyFeeAmount = async () => {
-    const amount = await StorageService.getMonthlyFeeAmount();
-    setMonthlyFeeAmount(amount.toString());
-  };
-
-  const loadCardValues = async () => {
-    const values = await StorageService.getCardValues();
-    setCardValues(values);
-  };
-
-  const loadRankingPoints = async () => {
-    const points = await StorageService.getRankingPoints();
-    setRankingPoints(points);
-  };
+    setMonthlyFeeAmount(settings.monthlyFeeAmount.toString());
+    setCardValues(settings.cardValues);
+    setRankingPoints(settings.rankingPoints);
+  }, [settings]);
 
   const handleEditMonthlyFee = () => {
     setTempValue(monthlyFeeAmount);
@@ -75,34 +60,8 @@ export default function SettingsScreen() {
 
     setLoading(true);
     try {
-      // Salvar novo valor padrão
-      await StorageService.setMonthlyFeeAmount(value);
-      setMonthlyFeeAmount(value.toString());
-      
-      // Atualizar mensalidades do mês atual em diante
-      const currentDate = new Date();
-      const currentMonth = currentDate.getMonth() + 1;
-      const currentYear = currentDate.getFullYear();
-      
-      // Filtrar e atualizar pagamentos futuros (não pagos)
-      const updatePromises = monthlyPayments
-        .filter(payment => {
-          if (payment.paid) return false; // Não atualizar pagos
-          const paymentYear = payment.year;
-          const paymentMonth = parseInt(payment.month);
-          
-          // Verificar se é do mês atual ou futuro
-          if (paymentYear > currentYear) return true;
-          if (paymentYear === currentYear && paymentMonth >= currentMonth) return true;
-          return false;
-        })
-        .map(payment => updateMonthlyPayment(payment.id, { amount: value }));
-      
-      await Promise.all(updatePromises);
-      
-      // Atualizar dados no contexto
-      await refreshData();
-      
+      // PUT /settings — server automatically updates all unpaid future payments
+      await updateSettings({ monthlyFeeAmount: value });
       setEditDialog(false);
       setDialog({
         visible: true,
@@ -150,9 +109,7 @@ export default function SettingsScreen() {
     setLoading(true);
     try {
       const newCardValues = { ...cardValues, [editCardDialog]: value };
-      await StorageService.setCardValues(newCardValues);
-      setCardValues(newCardValues);
-      
+      await updateSettings({ cardValues: newCardValues });
       setEditCardDialog(null);
       setDialog({
         visible: true,
@@ -209,12 +166,7 @@ export default function SettingsScreen() {
     setLoading(true);
     try {
       const newRankingPoints = { ...rankingPoints, [editRankingDialog]: value };
-      await StorageService.setRankingPoints(newRankingPoints);
-      setRankingPoints(newRankingPoints);
-      
-      // Recalcular ranking com novos pontos
-      await refreshData();
-      
+      await updateSettings({ rankingPoints: newRankingPoints });
       setEditRankingDialog(null);
       setDialog({
         visible: true,

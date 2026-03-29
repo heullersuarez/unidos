@@ -15,7 +15,7 @@ export const DevTools = {
   },
 
   /**
-   * Força a reinicialização dos dados de exemplo
+   * Força a reinicialização para os dados mínimos (apenas admin padrão)
    */
   async forceReinitializeData(): Promise<void> {
     try {
@@ -73,7 +73,7 @@ export const DevTools = {
       const { AuthService } = await import('./auth');
       
       const testCpf = '11120699681';
-      const testPassword = '123456';
+      const testPassword = '12345678';
       
       const isValidCpf = AuthService.validateCPF(testCpf);
       

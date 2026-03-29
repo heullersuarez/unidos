@@ -3,7 +3,8 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
-import { StorageService } from '@/utils/storage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ApiClient } from '@/utils/api';
 import { Quiz } from '@/types';
 
 export default function QuizCard() {
@@ -20,13 +21,19 @@ export default function QuizCard() {
   }, []);
 
   const loadActiveQuiz = async () => {
-    const activeQuiz = await StorageService.getActiveQuiz();
-    if (activeQuiz) {
-      const answered = await StorageService.isQuizAnswered(activeQuiz.id);
-      setIsAnswered(answered);
-      if (!answered) {
-        setQuiz(activeQuiz);
+    try {
+      const activeQuiz = await ApiClient.get<any>('/quizzes/active');
+      if (activeQuiz && activeQuiz.id) {
+        const answeredRaw = await AsyncStorage.getItem('@unidos_app:answered_quizzes');
+        const answered: string[] = answeredRaw ? JSON.parse(answeredRaw) : [];
+        const isAnsweredAlready = answered.includes(activeQuiz.id);
+        setIsAnswered(isAnsweredAlready);
+        if (!isAnsweredAlready) {
+          setQuiz(activeQuiz);
+        }
       }
+    } catch {
+      // No active quiz or network error — show nothing
     }
   };
 
@@ -132,7 +139,12 @@ export default function QuizCard() {
             setIsCorrect(correct);
             setResultVisible(true);
             // Marcar quiz como respondido
-            await StorageService.markQuizAsAnswered(quiz.id);
+            const answeredRaw = await AsyncStorage.getItem('@unidos_app:answered_quizzes');
+            const answered: string[] = answeredRaw ? JSON.parse(answeredRaw) : [];
+            if (!answered.includes(quiz.id)) {
+              answered.push(quiz.id);
+              await AsyncStorage.setItem('@unidos_app:answered_quizzes', JSON.stringify(answered));
+            }
             setIsAnswered(true);
           }
         }}

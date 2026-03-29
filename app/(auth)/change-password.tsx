@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { useApp } from '@/contexts/AppContext';
 import Dialog from '@/components/ui/Dialog';
+import { AuthService } from '@/utils/auth';
 
 function passwordScore(pw: string) {
   const lengthOK = pw.length >= 8;
@@ -20,13 +21,15 @@ function passwordScore(pw: string) {
 }
 
 export default function ChangePasswordScreen() {
-  const { user, players, updatePlayer } = useApp();
+  const { user, refreshData } = useApp();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({ newPassword: '', confirmPassword: '' });
+  const [errors, setErrors] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
   useEffect(() => {
@@ -35,21 +38,19 @@ export default function ChangePasswordScreen() {
     }
   }, [user]);
 
-  const currentPlayer = useMemo(() => usersPlayer(players, user?.id), [players, user?.id]);
-
-  // password strength meters removed per request – only require 8+ chars in placeholder
   const matchValid = newPassword.length > 0 && newPassword === confirmPassword;
-  const canSubmit = newPassword.length >= 8 && matchValid && !loading;
+  const canSubmit = currentPassword.length > 0 && newPassword.length >= 8 && matchValid && !loading;
 
   const handleSubmit = async () => {
     if (!user) return;
     if (!canSubmit) return;
 
     setLoading(true);
-    setErrors({ newPassword: '', confirmPassword: '' });
+    setErrors({ currentPassword: '', newPassword: '', confirmPassword: '' });
     
     try {
-      await updatePlayer(user.id, { password: newPassword, mustChangePassword: false });
+      await AuthService.changePassword(currentPassword, newPassword);
+      await refreshData();
       setDialog({
         visible: true,
         title: 'Senha atualizada',
@@ -61,8 +62,9 @@ export default function ChangePasswordScreen() {
           router.replace('/(tabs)');
         },
       });
-    } catch (e) {
-      setErrors({ newPassword: 'Não foi possível atualizar a senha. Tente novamente.', confirmPassword: '' });
+    } catch (e: any) {
+      const msg = e?.message || 'Não foi possível atualizar a senha. Tente novamente.';
+      setErrors({ currentPassword: msg.toLowerCase().includes('senha') ? msg : '', newPassword: msg, confirmPassword: '' });
     } finally {
       setLoading(false);
     }
@@ -97,6 +99,21 @@ export default function ChangePasswordScreen() {
               Por segurança, é necessário trocar a senha no primeiro acesso.
             </Text>
           </View>
+
+          <Input
+            label="Senha atual"
+            value={currentPassword}
+            onChangeText={(text) => {
+              setCurrentPassword(text);
+              if (errors.currentPassword) setErrors(prev => ({ ...prev, currentPassword: '' }));
+            }}
+            placeholder="Digite sua senha atual"
+            secureTextEntry={!showCurrentPw}
+            leftIcon="lock-closed-outline"
+            rightIcon={showCurrentPw ? 'eye-off-outline' : 'eye-outline'}
+            onRightIconPress={() => setShowCurrentPw(!showCurrentPw)}
+            error={errors.currentPassword}
+          />
 
           <Input
             label="Nova senha"
