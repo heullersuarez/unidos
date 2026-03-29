@@ -25,7 +25,7 @@ export const unstable_settings = {
 ExpoSplashScreen.preventAutoHideAsync();
 
 function AuthWrapper({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useApp();
+  const { user, loading, players } = useApp();
   const segments = useSegments();
   const router = useRouter();
   const MIN_SPLASH_MS = 1800; // mínimo para ver a animação
@@ -37,16 +37,35 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !minTimeDone) return;
 
     const inAuthGroup = segments[0] === '(auth)';
 
-    if (!user && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (user && inAuthGroup) {
-      router.replace('/(tabs)');
+    // Se não há usuário logado, redirecionar para login
+    if (!user) {
+      if (!inAuthGroup || segments[1] !== 'login') {
+        router.replace('/(auth)/login');
+      }
+      return;
     }
-  }, [user, segments, loading]);
+
+    // Se há usuário logado, verificar se precisa trocar senha
+    const currentPlayer = players.find(p => p.id === user.id);
+    // Only honor the explicit `mustChangePassword` flag — do not force change based on a hardcoded password value
+    const mustChange = !!currentPlayer && (currentPlayer.mustChangePassword === true);
+
+    if (mustChange) {
+      // Usuário deve trocar senha
+      if (!inAuthGroup || segments[1] !== 'change-password') {
+        router.replace('/(auth)/change-password');
+      }
+    } else {
+      // Usuário não precisa trocar senha
+      if (inAuthGroup) {
+        router.replace('/(tabs)');
+      }
+    }
+  }, [user, segments, loading, minTimeDone, players]);
 
   if (loading || !minTimeDone) {
     return <CustomSplashScreen />;
@@ -54,6 +73,8 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
 
   return <>{children}</>;
 }
+
+AuthWrapper.displayName = 'AuthWrapper';
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -110,3 +131,7 @@ function RootLayoutNav() {
     </ThemeProvider>
   );
 }
+
+RootLayoutNav.displayName = 'RootLayoutNav';
+
+RootLayoutNav.displayName = 'RootLayoutNav';

@@ -30,7 +30,8 @@ export default function Input({
   const [touched, setTouched] = useState(false);
   const valueStr = String((props as any).value ?? '');
   const hasValue = valueStr.trim().length > 0;
-  const showInvalid = touched && !isFocused && hasValue && !success && !error;
+  // Ajuste: não marcar como inválido automaticamente; apenas quando `error` vier definido.
+  const showInvalid = false;
 
   const handleBlur = (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
     setIsFocused(false);
@@ -44,7 +45,7 @@ export default function Input({
   };
 
   const getBorderColor = () => {
-    if (error || showInvalid) return Colors.error;
+    if (error) return Colors.error;
     if (success) return Colors.success;
     if (isFocused) return Colors.primary;
     return Colors.border;
@@ -115,15 +116,6 @@ export default function Input({
             name="checkmark-circle"
             size={20}
             color={Colors.success}
-            style={{ marginLeft: 12 }}
-          />
-        )}
-        
-        {(error || showInvalid) && !rightIcon && (
-          <Ionicons
-            name="close-circle"
-            size={20}
-            color={Colors.error}
             style={{ marginLeft: 12 }}
           />
         )}

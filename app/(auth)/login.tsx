@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Colors from '@/constants/Colors';
@@ -42,13 +42,13 @@ export default function LoginScreen() {
     try {
       const cleanedCpf = cpf.replace(/[^\d]/g, '');
       
-      const success = await login(cleanedCpf, password);
+      const result = await login(cleanedCpf, password);
       
-      if (!success) {
-        setDialog({ visible: true, title: 'Erro', message: 'CPF ou senha incorretos', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      if (!result.success) {
+        setErrors({ cpf: 'CPF ou senha incorretos', password: '' });
       }
     } catch (error) {
-      setDialog({ visible: true, title: 'Erro', message: 'Ocorreu um erro ao fazer login', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      setErrors({ cpf: 'Ocorreu um erro ao fazer login', password: '' });
     } finally {
       setLoading(false);
     }
@@ -67,10 +67,19 @@ export default function LoginScreen() {
   return (
     <>
       <StatusBar style="light" />
-      <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: Colors.background }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <View style={{ flex: 1, backgroundColor: Colors.background }}>
+        {/* Keep Dialog outside ScrollView to avoid layout shifts when it opens */}
+        <Dialog
+          visible={dialog.visible}
+          title={dialog.title}
+          message={dialog.message}
+          variant={dialog.variant}
+          confirmText="OK"
+          cancelText="Cancelar"
+          singleButton={dialog.single}
+          onConfirm={dialog.onConfirm}
+          onCancel={() => setDialog({ visible: false, title: '' })}
+        />
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
@@ -78,18 +87,8 @@ export default function LoginScreen() {
             paddingHorizontal: 24,
           }}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <Dialog
-            visible={dialog.visible}
-            title={dialog.title}
-            message={dialog.message}
-            variant={dialog.variant}
-            confirmText="OK"
-            cancelText="Cancelar"
-            singleButton={dialog.single}
-            onConfirm={dialog.onConfirm}
-            onCancel={() => setDialog({ visible: false, title: '' })}
-          />
           <View style={{ marginBottom: 48 }}>
             <Text style={{
               fontSize: 32,
@@ -119,7 +118,6 @@ export default function LoginScreen() {
               maxLength={14}
               leftIcon="person-outline"
               error={errors.cpf}
-              success={!errors.cpf && cpf.length > 0 && AuthService.validateCPF(cpf.replace(/[^\d]/g, ''))}
             />
 
             <Input
@@ -137,8 +135,11 @@ export default function LoginScreen() {
               rightIcon={showPassword ? "eye-off-outline" : "eye-outline"}
               onRightIconPress={() => setShowPassword(!showPassword)}
               error={errors.password}
-              success={!errors.password && password.length > 0}
             />
+
+            <Pressable onPress={() => router.push('/(auth)/recover-password')} style={{ alignSelf: 'flex-end', marginTop: 6 }}>
+              <Text style={{ color: Colors.primary, fontSize: 14 }}>Recuperar senha</Text>
+            </Pressable>
           </View>
 
           <Button
@@ -148,18 +149,17 @@ export default function LoginScreen() {
             style={{ marginBottom: 24 }}
           />
 
-
-
           <Text style={{
             fontSize: 14,
             color: Colors.textSecondary,
             textAlign: 'center',
             lineHeight: 20,
           }}>
-            Novo jogador? Entre em contato com o administrador para criar sua conta.
+            <Text style={{ fontWeight: '700' }}>Novo jogador?</Text>{' '}
+            Entre em contato com o administrador para criar sua conta.
           </Text>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </>
   );
 }

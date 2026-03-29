@@ -1,9 +1,162 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry } from '@/types';
-import { StorageService } from '@/utils/storage';
+import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
+import { ApiClient, ApiError } from '@/utils/api';
 import { AuthService } from '@/utils/auth';
-import { calculatePlayerRanking } from '@/utils/ranking';
-import { initializeAppData, forceReinitializeData as forceReinitializeDataUtil } from '@/utils/initializeData';
+import { calculatePlayerRanking, RankingPointsConfig } from '@/utils/ranking';
+
+export interface Settings {
+  monthlyFeeAmount: number;
+  cardValues: { yellow: number; secondYellow: number; red: number };
+  rankingPoints: RankingPointsConfig;
+}
+
+const DEFAULT_SETTINGS: Settings = {
+  monthlyFeeAmount: 30,
+  cardValues: { yellow: 2, secondYellow: 5, red: 10 },
+  rankingPoints: {
+    presence: 3,
+    victory: 3,
+    draw: 1,
+    goal: 1,
+    manOfTheMatch: 5,
+    monthlyPayment: 5,
+    yellowCard: -1,
+    secondYellowCard: -3,
+    redCard: -2,
+    ownGoal: -1,
+  },
+};
+
+// ─── API response transformers ────────────────────────────────────────────────
+
+function apiMatchToMatch(apiMatch: any): Match {
+  const mp: any[] = apiMatch.matchPlayers || [];
+  return {
+    id: apiMatch.id,
+    date: apiMatch.date,
+    opponents: '',
+    result: apiMatch.result,
+    goalsFor: Number(apiMatch.goalsFor),
+    goalsAgainst: Number(apiMatch.goalsAgainst),
+    category: apiMatch.category,
+    team1Color: apiMatch.team1Color,
+    team2Color: apiMatch.team2Color,
+    manOfTheMatchId: apiMatch.manOfTheMatchId,
+    observations: apiMatch.observations,
+    lineup: {
+      starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map(p => p.playerId),
+      substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map(p => p.playerId),
+      goalScorers: mp.filter(p => Number(p.goals) > 0).map(p => ({ playerId: p.playerId, goals: Number(p.goals) })),
+      ownGoals: mp.filter(p => Number(p.ownGoals) > 0).map(p => ({ playerId: p.playerId, goals: Number(p.ownGoals) })),
+      yellowCards: mp.filter(p => p.yellowCard).map(p => p.playerId),
+      secondYellowCards: mp.filter(p => p.secondYellowCard).map(p => p.playerId),
+      redCards: mp.filter(p => p.redCard).map(p => p.playerId),
+      team1Starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map(p => p.playerId),
+      team1Substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map(p => p.playerId),
+      team2Starters: mp.filter(p => p.team === 'team2' && p.role === 'starter').map(p => p.playerId),
+      team2Substitutes: mp.filter(p => p.team === 'team2' && p.role === 'substitute').map(p => p.playerId),
+    },
+    createdAt: apiMatch.createdAt,
+    updatedAt: apiMatch.updatedAt,
+  };
+}
+
+function matchToApiPlayers(match: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>) {
+  const lineup = match.lineup;
+  const team1Starters = lineup.team1Starters || lineup.starters || [];
+  const team1Substitutes = lineup.team1Substitutes || lineup.substitutes || [];
+  const team2Starters = lineup.team2Starters || [];
+  const team2Substitutes = lineup.team2Substitutes || [];
+
+  const build = (ids: string[], team: 'team1' | 'team2', role: 'starter' | 'substitute') =>
+    ids.map(playerId => ({
+      playerId,
+      team,
+      role,
+      goals: lineup.goalScorers.find(gs => gs.playerId === playerId)?.goals ?? 0,
+      ownGoals: lineup.ownGoals?.find(og => og.playerId === playerId)?.goals ?? 0,
+      yellowCard: lineup.yellowCards.includes(playerId),
+      secondYellowCard: lineup.secondYellowCards?.includes(playerId) ?? false,
+      redCard: lineup.redCards.includes(playerId),
+    }));
+
+  return [
+    ...build(team1Starters, 'team1', 'starter'),
+    ...build(team1Substitutes, 'team1', 'substitute'),
+    ...build(team2Starters, 'team2', 'starter'),
+    ...build(team2Substitutes, 'team2', 'substitute'),
+  ];
+}
+
+function apiPaymentToPayment(p: any): MonthlyPayment {
+  return {
+    ...p,
+    month: String(p.month).padStart(2, '0'),
+    amount: Number(p.amount),
+    paidAt: p.paidAt ?? undefined,
+    financialTransactionId: p.financialTransactionId ?? undefined,
+  };
+}
+
+function apiTransactionToTransaction(t: any): FinancialTransaction {
+  return {
+    ...t,
+    amount: Number(t.amount),
+    playerId: t.playerId ?? undefined,
+    status: t.status ?? undefined,
+  };
+}
+
+function apiSettingsToSettings(s: any): Settings {
+  return {
+    monthlyFeeAmount: Number(s.monthlyFeeAmount),
+    cardValues: {
+      yellow: Number(s.cardYellow),
+      secondYellow: Number(s.cardSecondYellow),
+      red: Number(s.cardRed),
+    },
+    rankingPoints: {
+      presence: s.pointsPresence,
+      victory: s.pointsWin,
+      draw: s.pointsDraw,
+      goal: s.pointsGoal,
+      manOfTheMatch: s.pointsManOfMatch,
+      monthlyPayment: s.pointsMonthlyPayment,
+      yellowCard: s.pointsYellowCard,
+      secondYellowCard: s.pointsSecondYellow,
+      redCard: s.pointsRedCard,
+      ownGoal: s.pointsOwnGoal,
+      effectiveDate: s.rankingEffectiveDate ?? undefined,
+    },
+  };
+}
+
+function settingsToApiPayload(settings: Partial<Settings>): object {
+  const payload: any = {};
+  if (settings.monthlyFeeAmount !== undefined) payload.monthlyFeeAmount = settings.monthlyFeeAmount;
+  if (settings.cardValues) {
+    payload.cardYellow = settings.cardValues.yellow;
+    payload.cardSecondYellow = settings.cardValues.secondYellow;
+    payload.cardRed = settings.cardValues.red;
+  }
+  if (settings.rankingPoints) {
+    const rp = settings.rankingPoints;
+    if (rp.presence !== undefined) payload.pointsPresence = rp.presence;
+    if (rp.victory !== undefined) payload.pointsWin = rp.victory;
+    if (rp.draw !== undefined) payload.pointsDraw = rp.draw;
+    if (rp.goal !== undefined) payload.pointsGoal = rp.goal;
+    if (rp.manOfTheMatch !== undefined) payload.pointsManOfMatch = rp.manOfTheMatch;
+    if (rp.monthlyPayment !== undefined) payload.pointsMonthlyPayment = rp.monthlyPayment;
+    if (rp.yellowCard !== undefined) payload.pointsYellowCard = rp.yellowCard;
+    if (rp.secondYellowCard !== undefined) payload.pointsSecondYellow = rp.secondYellowCard;
+    if (rp.redCard !== undefined) payload.pointsRedCard = rp.redCard;
+    if (rp.ownGoal !== undefined) payload.pointsOwnGoal = rp.ownGoal;
+    if (rp.effectiveDate !== undefined) payload.rankingEffectiveDate = rp.effectiveDate;
+  }
+  return payload;
+}
+
+// ─── Context types ────────────────────────────────────────────────────────────
 
 interface AppContextType {
   user: AuthUser | null;
@@ -11,12 +164,16 @@ interface AppContextType {
   matches: Match[];
   financialTransactions: FinancialTransaction[];
   monthlyPayments: MonthlyPayment[];
+  suspensions: Suspension[];
   ranking: RankingEntry[];
+  trophies: Trophy[];
+  playerTrophies: PlayerTrophy[];
+  settings: Settings;
   loading: boolean;
-  
-  login: (cpf: string, password: string) => Promise<boolean>;
+
+  login: (cpf: string, password: string) => Promise<{ success: boolean; mustChangePassword?: boolean }>;
   logout: () => Promise<void>;
-  addPlayer: (player: Omit<Player, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  addPlayer: (player: Omit<Player, 'id' | 'createdAt' | 'updatedAt' | 'password'>) => Promise<void>;
   updatePlayer: (id: string, updates: Partial<Player>) => Promise<void>;
   deletePlayer: (id: string) => Promise<void>;
   addMatch: (match: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
@@ -28,8 +185,17 @@ interface AppContextType {
   addMonthlyPayment: (payment: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateMonthlyPayment: (id: string, updates: Partial<MonthlyPayment>) => Promise<void>;
   deleteMonthlyPayment: (id: string) => Promise<void>;
+  addSuspension: (suspension: Omit<Suspension, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateSuspension: (id: string, updates: Partial<Suspension>) => Promise<void>;
+  deleteSuspension: (id: string) => Promise<void>;
+  addTrophy: (trophy: Omit<Trophy, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateTrophy: (id: string, updates: Partial<Trophy>) => Promise<void>;
+  deleteTrophy: (id: string) => Promise<void>;
+  assignTrophy: (trophyId: string, playerIds: string[]) => Promise<void>;
+  updatePlayerTrophyQuantity: (playerId: string, trophyId: string, quantity: number) => Promise<void>;
+  removePlayerTrophy: (id: string) => Promise<void>;
+  updateSettings: (updates: Partial<Settings>) => Promise<void>;
   refreshData: () => Promise<void>;
-  forceReinitializeData: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -52,34 +218,62 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   const [matches, setMatches] = useState<Match[]>([]);
   const [financialTransactions, setFinancialTransactions] = useState<FinancialTransaction[]>([]);
   const [monthlyPayments, setMonthlyPayments] = useState<MonthlyPayment[]>([]);
+  const [suspensions, setSuspensions] = useState<Suspension[]>([]);
   const [ranking, setRanking] = useState<RankingEntry[]>([]);
+  const [trophies, setTrophies] = useState<Trophy[]>([]);
+  const [playerTrophies, setPlayerTrophies] = useState<PlayerTrophy[]>([]);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
 
   const refreshData = async () => {
     try {
-      await initializeAppData();
-      
       const [
-        userData,
         playersData,
         matchesData,
         financialData,
         paymentsData,
+        suspensionsData,
+        trophiesData,
+        playerTrophiesData,
+        settingsData,
       ] = await Promise.all([
-        StorageService.getUser(),
-        StorageService.getPlayers(),
-        StorageService.getMatches(),
-        StorageService.getFinancialTransactions(),
-        StorageService.getMonthlyPayments(),
+        ApiClient.get<any[]>('/players'),
+        ApiClient.get<any[]>('/matches'),
+        ApiClient.get<any[]>('/financial/transactions'),
+        ApiClient.get<any[]>('/monthly-payments'),
+        ApiClient.get<any[]>('/suspensions'),
+        ApiClient.get<any[]>('/trophies'),
+        ApiClient.get<any[]>('/player-trophies'),
+        ApiClient.get<any>('/settings'),
       ]);
 
-      setUser(userData);
-      setPlayers(playersData);
-      setMatches(matchesData);
-      setFinancialTransactions(financialData);
-      setMonthlyPayments(paymentsData);
+      const mappedPlayers: Player[] = playersData.map(p => ({ ...p, password: '' }));
+      const mappedMatches: Match[] = matchesData.map(apiMatchToMatch);
+      const mappedTransactions: FinancialTransaction[] = financialData.map(apiTransactionToTransaction);
+      const mappedPayments: MonthlyPayment[] = paymentsData.map(apiPaymentToPayment);
+      const mappedSuspensions: Suspension[] = suspensionsData;
+      const mappedTrophies: Trophy[] = trophiesData;
+      const mappedPlayerTrophies: PlayerTrophy[] = playerTrophiesData;
+      const mappedSettings: Settings = apiSettingsToSettings(settingsData);
 
-      const rankingData = calculatePlayerRanking(playersData, matchesData, paymentsData);
+      setPlayers(mappedPlayers);
+      setMatches(mappedMatches);
+      setFinancialTransactions(mappedTransactions);
+      setMonthlyPayments(mappedPayments);
+      setSuspensions(mappedSuspensions);
+      setTrophies(mappedTrophies);
+      setPlayerTrophies(mappedPlayerTrophies);
+      setSettings(mappedSettings);
+
+      // Ranking calculated locally using raw data + settings from API
+      const rankingData = await calculatePlayerRanking(
+        mappedPlayers,
+        mappedMatches,
+        mappedPayments,
+        mappedPlayerTrophies,
+        mappedTrophies,
+        mappedSettings.rankingPoints,
+      );
       setRanking(rankingData);
     } catch (error) {
       console.error('Error refreshing data:', error);
@@ -89,186 +283,220 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   };
 
   useEffect(() => {
-    refreshData();
+    const init = async () => {
+      await ApiClient.initToken();
+      const currentUser = await AuthService.getCurrentUser();
+      if (currentUser) {
+        setUser(currentUser);
+        await refreshData();
+      } else {
+        setLoading(false);
+      }
+    };
+    init();
   }, []);
 
-  const login = async (cpf: string, password: string): Promise<boolean> => {
+  const login = async (cpf: string, password: string): Promise<{ success: boolean; mustChangePassword?: boolean }> => {
     try {
       const authUser = await AuthService.login(cpf, password);
       if (authUser) {
         setUser(authUser);
-        return true;
+        await refreshData();
+        return { success: true, mustChangePassword: authUser.mustChangePassword };
       }
-      return false;
+      return { success: false };
     } catch (error) {
       console.error('Login error:', error);
-      return false;
+      return { success: false };
     }
   };
 
   const logout = async (): Promise<void> => {
     try {
       await AuthService.logout();
-      setUser(null);
     } catch (error) {
       console.error('Logout error:', error);
     }
+    setUser(null);
+    setPlayers([]);
+    setMatches([]);
+    setFinancialTransactions([]);
+    setMonthlyPayments([]);
+    setSuspensions([]);
+    setRanking([]);
+    setTrophies([]);
+    setPlayerTrophies([]);
+    setSettings(DEFAULT_SETTINGS);
   };
 
-  const addPlayer = async (playerData: Omit<Player, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
-    const newPlayer: Player = {
-      ...playerData,
-      id: `player_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const updatedPlayers = [...players, newPlayer];
-    setPlayers(updatedPlayers);
-    await StorageService.setPlayers(updatedPlayers);
-    
-    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
-    setRanking(rankingData);
+  const addPlayer = async (playerData: Omit<Player, 'id' | 'createdAt' | 'updatedAt' | 'password'>): Promise<void> => {
+    const res = await ApiClient.post<any>('/players', playerData);
+    const newPlayer: Player = { ...res, password: '' };
+    setPlayers(prev => [...prev, newPlayer]);
+    await refreshData();
   };
 
   const updatePlayer = async (id: string, updates: Partial<Player>): Promise<void> => {
-    const updatedPlayers = players.map(player =>
-      player.id === id
-        ? { ...player, ...updates, updatedAt: new Date().toISOString() }
-        : player
-    );
-    
-    setPlayers(updatedPlayers);
-    await StorageService.setPlayers(updatedPlayers);
-    
-    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
-    setRanking(rankingData);
+    const { password, ...safeUpdates } = updates as any;
+    await ApiClient.put<any>(`/players/${id}`, safeUpdates);
+    await refreshData();
   };
 
   const deletePlayer = async (id: string): Promise<void> => {
-    const updatedPlayers = players.filter(player => player.id !== id);
-    setPlayers(updatedPlayers);
-    await StorageService.setPlayers(updatedPlayers);
-    
-    const rankingData = calculatePlayerRanking(updatedPlayers, matches, monthlyPayments);
-    setRanking(rankingData);
+    await ApiClient.del(`/players/${id}`);
+    setPlayers(prev => prev.filter(p => p.id !== id));
+    await refreshData();
   };
 
   const addMatch = async (matchData: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
-    const newMatch: Match = {
-      ...matchData,
-      id: `match_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+    const payload = {
+      date: matchData.date,
+      category: matchData.category,
+      goalsFor: matchData.goalsFor,
+      goalsAgainst: matchData.goalsAgainst,
+      team1Color: matchData.team1Color,
+      team2Color: matchData.team2Color,
+      manOfTheMatchId: matchData.manOfTheMatchId,
+      observations: matchData.observations,
+      players: matchToApiPlayers(matchData),
     };
-
-    const updatedMatches = [...matches, newMatch];
-    setMatches(updatedMatches);
-    await StorageService.setMatches(updatedMatches);
-    
-    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
-    setRanking(rankingData);
+    const res = await ApiClient.post<any>('/matches', payload);
+    setMatches(prev => [...prev, apiMatchToMatch(res)]);
+    await refreshData();
   };
 
   const updateMatch = async (id: string, updates: Partial<Match>): Promise<void> => {
-    const updatedMatches = matches.map(match =>
-      match.id === id
-        ? { ...match, ...updates, updatedAt: new Date().toISOString() }
-        : match
-    );
-    
-    setMatches(updatedMatches);
-    await StorageService.setMatches(updatedMatches);
-    
-    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
-    setRanking(rankingData);
+    const payload: any = { ...updates };
+    if (updates.lineup) {
+      payload.players = matchToApiPlayers(updates as any);
+      delete payload.lineup;
+    }
+    delete payload.id;
+    delete payload.createdAt;
+    delete payload.updatedAt;
+    delete payload.opponents;
+    await ApiClient.put<any>(`/matches/${id}`, payload);
+    await refreshData();
   };
 
   const deleteMatch = async (id: string): Promise<void> => {
-    const updatedMatches = matches.filter(match => match.id !== id);
-    setMatches(updatedMatches);
-    await StorageService.setMatches(updatedMatches);
-    
-    const rankingData = calculatePlayerRanking(players, updatedMatches, monthlyPayments);
-    setRanking(rankingData);
+    await ApiClient.del(`/matches/${id}`);
+    setMatches(prev => prev.filter(m => m.id !== id));
+    await refreshData();
   };
 
-  const addFinancialTransaction = async (transactionData: Omit<FinancialTransaction, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
-    const newTransaction: FinancialTransaction = {
-      ...transactionData,
-      id: `transaction_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const updatedTransactions = [...financialTransactions, newTransaction];
-    setFinancialTransactions(updatedTransactions);
-    await StorageService.setFinancialTransactions(updatedTransactions);
+  const addFinancialTransaction = async (
+    transactionData: Omit<FinancialTransaction, 'id' | 'createdAt' | 'updatedAt'>,
+  ): Promise<void> => {
+    const res = await ApiClient.post<any>('/financial/transactions', transactionData);
+    setFinancialTransactions(prev => [...prev, apiTransactionToTransaction(res)]);
   };
 
   const updateFinancialTransaction = async (id: string, updates: Partial<FinancialTransaction>): Promise<void> => {
-    const updatedTransactions = financialTransactions.map(transaction =>
-      transaction.id === id
-        ? { ...transaction, ...updates, updatedAt: new Date().toISOString() }
-        : transaction
+    const res = await ApiClient.put<any>(`/financial/transactions/${id}`, updates);
+    setFinancialTransactions(prev =>
+      prev.map(t => (t.id === id ? apiTransactionToTransaction(res) : t)),
     );
-    
-    setFinancialTransactions(updatedTransactions);
-    await StorageService.setFinancialTransactions(updatedTransactions);
   };
 
   const deleteFinancialTransaction = async (id: string): Promise<void> => {
-    const updatedTransactions = financialTransactions.filter(transaction => transaction.id !== id);
-    setFinancialTransactions(updatedTransactions);
-    await StorageService.setFinancialTransactions(updatedTransactions);
+    await ApiClient.del(`/financial/transactions/${id}`);
+    setFinancialTransactions(prev => prev.filter(t => t.id !== id));
   };
 
-  const addMonthlyPayment = async (paymentData: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
-    const newPayment: MonthlyPayment = {
-      ...paymentData,
-      id: `payment_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const updatedPayments = [...monthlyPayments, newPayment];
-    setMonthlyPayments(updatedPayments);
-    await StorageService.setMonthlyPayments(updatedPayments);
-    
-    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
-    setRanking(rankingData);
+  const addMonthlyPayment = async (
+    _payment: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>,
+  ): Promise<void> => {
+    // Monthly payments are auto-generated by the API when a player is created.
+    // This path should not be reached with the API backend.
+    console.warn('addMonthlyPayment: não suportado via API. As mensalidades são geradas automaticamente.');
   };
 
   const updateMonthlyPayment = async (id: string, updates: Partial<MonthlyPayment>): Promise<void> => {
-    const updatedPayments = monthlyPayments.map(payment =>
-      payment.id === id
-        ? { ...payment, ...updates, updatedAt: new Date().toISOString() }
-        : payment
-    );
-    
-    setMonthlyPayments(updatedPayments);
-    await StorageService.setMonthlyPayments(updatedPayments);
-    
-    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
-    setRanking(rankingData);
-  };
-
-  const deleteMonthlyPayment = async (id: string): Promise<void> => {
-    const updatedPayments = monthlyPayments.filter(payment => payment.id !== id);
-    setMonthlyPayments(updatedPayments);
-    await StorageService.setMonthlyPayments(updatedPayments);
-    
-    const rankingData = calculatePlayerRanking(players, matches, updatedPayments);
-    setRanking(rankingData);
-  };
-
-  const handleForceReinitializeData = async (): Promise<void> => {
-    try {
-      await forceReinitializeDataUtil();
-      await refreshData();
-    } catch (error) {
-      console.error('Error in forced reinitialization:', error);
+    if (updates.paid === true) {
+      const res = await ApiClient.patch<any>(`/monthly-payments/${id}/pay`, {});
+      setMonthlyPayments(prev =>
+        prev.map(p => (p.id === id ? apiPaymentToPayment(res) : p)),
+      );
+    } else if (updates.paid === false) {
+      const res = await ApiClient.patch<any>(`/monthly-payments/${id}/unpay`, {});
+      setMonthlyPayments(prev =>
+        prev.map(p => (p.id === id ? apiPaymentToPayment(res) : p)),
+      );
     }
+    // Updates to amount only (e.g. from settings) are handled server-side via PUT /settings.
+  };
+
+  const deleteMonthlyPayment = async (_id: string): Promise<void> => {
+    console.warn('deleteMonthlyPayment: não suportado via API.');
+  };
+
+  const addSuspension = async (
+    suspensionData: Omit<Suspension, 'id' | 'createdAt' | 'updatedAt'>,
+  ): Promise<void> => {
+    const res = await ApiClient.post<any>('/suspensions', suspensionData);
+    setSuspensions(prev => [...prev, res]);
+  };
+
+  const updateSuspension = async (_id: string, _updates: Partial<Suspension>): Promise<void> => {
+    // No PATCH /suspensions/:id endpoint in the API. No-op.
+    console.warn('updateSuspension: não suportado via API.');
+  };
+
+  const deleteSuspension = async (id: string): Promise<void> => {
+    await ApiClient.del(`/suspensions/${id}`);
+    setSuspensions(prev => prev.filter(s => s.id !== id));
+  };
+
+  const addTrophy = async (trophyData: Omit<Trophy, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
+    const res = await ApiClient.post<any>('/trophies', trophyData);
+    setTrophies(prev => [...prev, res]);
+  };
+
+  const updateTrophy = async (id: string, updates: Partial<Trophy>): Promise<void> => {
+    const res = await ApiClient.put<any>(`/trophies/${id}`, updates);
+    setTrophies(prev => prev.map(t => (t.id === id ? res : t)));
+    await refreshData();
+  };
+
+  const deleteTrophy = async (id: string): Promise<void> => {
+    await ApiClient.del(`/trophies/${id}`);
+    setTrophies(prev => prev.filter(t => t.id !== id));
+    setPlayerTrophies(prev => prev.filter(pt => pt.trophyId !== id));
+    await refreshData();
+  };
+
+  const assignTrophy = async (trophyId: string, playerIds: string[]): Promise<void> => {
+    await Promise.all(
+      playerIds.map(playerId =>
+        ApiClient.put<any>('/player-trophies', { playerId, trophyId, quantity: 1 }),
+      ),
+    );
+    await refreshData();
+  };
+
+  const updatePlayerTrophyQuantity = async (
+    playerId: string,
+    trophyId: string,
+    quantity: number,
+  ): Promise<void> => {
+    await ApiClient.put<any>('/player-trophies', { playerId, trophyId, quantity });
+    await refreshData();
+  };
+
+  const removePlayerTrophy = async (id: string): Promise<void> => {
+    const pt = playerTrophies.find(p => p.id === id);
+    if (!pt) return;
+    await ApiClient.put<any>('/player-trophies', { playerId: pt.playerId, trophyId: pt.trophyId, quantity: 0 });
+    setPlayerTrophies(prev => prev.filter(p => p.id !== id));
+    await refreshData();
+  };
+
+  const updateSettings = async (updates: Partial<Settings>): Promise<void> => {
+    const payload = settingsToApiPayload(updates);
+    const res = await ApiClient.put<any>('/settings', payload);
+    setSettings(apiSettingsToSettings(res));
+    await refreshData();
   };
 
   const value: AppContextType = {
@@ -277,7 +505,11 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     matches,
     financialTransactions,
     monthlyPayments,
+    suspensions,
     ranking,
+    trophies,
+    playerTrophies,
+    settings,
     loading,
     login,
     logout,
@@ -293,8 +525,17 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     addMonthlyPayment,
     updateMonthlyPayment,
     deleteMonthlyPayment,
+    addSuspension,
+    updateSuspension,
+    deleteSuspension,
+    addTrophy,
+    updateTrophy,
+    deleteTrophy,
+    assignTrophy,
+    updatePlayerTrophyQuantity,
+    removePlayerTrophy,
+    updateSettings,
     refreshData,
-    forceReinitializeData: handleForceReinitializeData,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

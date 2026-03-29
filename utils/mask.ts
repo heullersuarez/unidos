@@ -51,3 +51,23 @@ export const isoToBrDate = (iso: string) => {
   const [_, yyyy, mm, dd] = m;
   return `${dd}/${mm}/${yyyy}`;
 };
+
+export const maskMoney = (s: string) => {
+  const digits = unmaskDigits(s);
+  if (!digits) return '';
+  const num = parseInt(digits, 10);
+  const real = Math.floor(num / 100);
+  const cents = num % 100;
+  return `R$ ${real.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${cents.toString().padStart(2, '0')}`;
+};
+
+export const applyMoneyMask = (s: string) => {
+  return maskMoney(s);
+};
+
+export const removeMask = (s: string) => {
+  const digits = unmaskDigits(s);
+  if (!digits) return '0';
+  const num = parseInt(digits, 10);
+  return (num / 100).toString();
+};

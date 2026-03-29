@@ -5,6 +5,7 @@ import { formatBirthdayDate } from '@/utils/birthdays';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import { Ionicons } from '@expo/vector-icons';
+import { displayName } from '@/helpers/player';
 
 interface BirthdayCardProps {
   birthdays: Birthday[];
@@ -87,7 +88,7 @@ export default function BirthdayCard({ birthdays }: BirthdayCardProps) {
                   fontWeight: 'bold',
                   color: Colors.primary,
                 }}>
-                  {birthday.player.fullName.charAt(0).toUpperCase()}
+                  {displayName(birthday.player).charAt(0).toUpperCase()}
                 </Text>
               )}
             </View>
@@ -99,7 +100,7 @@ export default function BirthdayCard({ birthdays }: BirthdayCardProps) {
                 color: Colors.text,
                 marginBottom: 2,
               }}>
-                {birthday.player.fullName}
+                {displayName(birthday.player)}
               </Text>
               <Text style={{
                 fontSize: 14,

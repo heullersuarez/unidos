@@ -1,14 +1,17 @@
 import React from 'react';
-import { View, Text, Image, ScrollView } from 'react-native';
+import { View, Text, Image, ScrollView, TouchableOpacity } from 'react-native';
+import { useRouter } from 'expo-router';
 import { RankingEntry } from '@/types';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
+import { displayName } from '@/helpers/player';
 
 interface RankingCardProps {
   ranking: RankingEntry[];
 }
 
 export default function RankingCard({ ranking }: RankingCardProps) {
+  const router = useRouter();
   const getMedalColor = (position: number) => {
     if (position === 1) return '#FFD700'; // Ouro
     if (position === 2) return '#C0C0C0'; // Prata
@@ -44,9 +47,13 @@ export default function RankingCard({ ranking }: RankingCardProps) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 8 }}
       >
-        {ranking.slice(0, 10).map((entry) => (
-          <View
+        {ranking.map((entry) => (
+          <TouchableOpacity
             key={entry.playerId}
+            onPress={() => router.push({
+              pathname: '/(tabs)/ranking',
+              params: { playerId: entry.playerId }
+            })}
             style={{
               alignItems: 'center',
               marginHorizontal: 8,
@@ -79,31 +86,9 @@ export default function RankingCard({ ranking }: RankingCardProps) {
                   fontWeight: 'bold',
                   color: Colors.primary,
                 }}>
-                  {entry.player.fullName.charAt(0).toUpperCase()}
+                  {displayName(entry.player).charAt(0).toUpperCase()}
                 </Text>
               )}
-              
-              <View style={{
-                position: 'absolute',
-                top: -6,
-                right: -6,
-                backgroundColor: Colors.primary,
-                borderRadius: 12,
-                minWidth: 24,
-                height: 24,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderWidth: 2,
-                borderColor: Colors.background,
-              }}>
-                <Text style={{
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  color: Colors.background,
-                }}>
-                  {entry.position}
-                </Text>
-              </View>
             </View>
 
             <Text style={{
@@ -113,7 +98,7 @@ export default function RankingCard({ ranking }: RankingCardProps) {
               textAlign: 'center',
               marginBottom: 4,
             }} numberOfLines={2}>
-              {entry.player.fullName.split(' ')[0]}
+              {displayName(entry.player).split(' ')[0]}
             </Text>
 
             <Text style={{
@@ -124,7 +109,7 @@ export default function RankingCard({ ranking }: RankingCardProps) {
             }}>
               {entry.points}pts
             </Text>
-          </View>
+          </TouchableOpacity>
         ))}
       </ScrollView>
     </Card>

@@ -7,12 +7,14 @@ import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
+import { displayName } from '@/helpers/player';
 
 export default function MenuScreen() {
   const { user, logout, players } = useApp();
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   
   const player = players.find(p => p.id === user?.id);
+  const shownName = player ? displayName(player) : user?.fullName || '';
 
   const handleLogout = () => {
     setDialog({
@@ -35,6 +37,11 @@ export default function MenuScreen() {
       onPress: () => router.push('/profile'),
     },
     {
+      title: 'Quiz',
+      icon: 'help-circle-outline' as const,
+      onPress: () => router.push('/quiz'),
+    },
+    {
       title: 'Regulamento',
       icon: 'document-text-outline' as const,
       onPress: () => router.push('/rules'),
@@ -44,6 +51,11 @@ export default function MenuScreen() {
       icon: 'information-circle-outline' as const,
       onPress: () => router.push('/biography'),
     },
+    {
+      title: 'Configurações',
+      icon: 'settings-outline' as const,
+      onPress: () => router.push('/settings'),
+    },
   ];
 
   const adminItems = user?.isAdmin ? [
@@ -51,6 +63,16 @@ export default function MenuScreen() {
       title: 'Gerenciar jogadores',
       icon: 'people-outline' as const,
       onPress: () => router.push('/players'),
+    },
+    {
+      title: 'Taças',
+      icon: 'trophy-outline' as const,
+      onPress: () => router.push('/trophies'),
+    },
+    {
+      title: 'Desligamentos',
+      icon: 'code-download-outline' as const,
+      onPress: () => router.push('/suspensions'),
     },
   ] : [];
 
@@ -118,7 +140,7 @@ export default function MenuScreen() {
                       fontWeight: 'bold',
                       color: Colors.primary,
                     }}>
-                      {user?.fullName.charAt(0).toUpperCase()}
+                      {shownName.charAt(0).toUpperCase()}
                     </Text>
                   )}
                 </View>
@@ -130,7 +152,7 @@ export default function MenuScreen() {
                 color: Colors.text,
                 marginBottom: 4,
               }}>
-                {user?.fullName}
+                {shownName}
               </Text>
               
               {user?.isAdmin && (

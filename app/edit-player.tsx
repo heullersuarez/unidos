@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -23,21 +23,41 @@ export default function EditPlayerScreen() {
   const [formData, setFormData] = useState({
     fullName: '',
     birthDate: '',
+    category: '',
+    jerseyNumber: '',
     position: '',
     phoneNumber: '',
+    isAdmin: false,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [positionTouched, setPositionTouched] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+  const [lockToast, setLockToast] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showLockToast = () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setLockToast(true);
+    toastTimer.current = setTimeout(() => setLockToast(false), 2400);
+  };
+
+  const checkJerseyNumberExists = (jerseyNum: number, category: string): boolean => {
+    return players.some(
+      (p) => p.id !== id && p.jerseyNumber === jerseyNum && p.category === category
+    );
+  };
 
   useEffect(() => {
     if (player) {
       setFormData({
         fullName: player.fullName,
         birthDate: isoToBrDate(player.birthDate),
+        category: player.category || '',
+        jerseyNumber: player.jerseyNumber?.toString() || '',
         position: player.position || '',
         phoneNumber: player.phoneNumber || '',
+        isAdmin: player.isAdmin || false,
       });
     }
   }, [player]);
@@ -55,6 +75,21 @@ export default function EditPlayerScreen() {
       const val = formData.birthDate;
       if (!validateDateBR(val)) {
         newErrors.birthDate = 'Data deve estar no formato dd/mm/aaaa';
+      }
+    }
+
+    if (!formData.category.trim()) {
+      newErrors.category = 'Categoria é obrigatória';
+    }
+
+    if (!formData.jerseyNumber.trim()) {
+      newErrors.jerseyNumber = 'Número da camisa é obrigatório';
+    } else {
+      const jerseyNum = parseInt(formData.jerseyNumber);
+      if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 999) {
+        newErrors.jerseyNumber = 'Número deve ser entre 1 e 999';
+      } else if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
+        newErrors.jerseyNumber = `Número ${jerseyNum} já está em uso na categoria ${formData.category === 'novos' ? '+Novos' : 'Veteranos'}`;
       }
     }
 
@@ -84,8 +119,11 @@ export default function EditPlayerScreen() {
       await updatePlayer(player.id, {
         fullName: formData.fullName.trim(),
         birthDate: birthIso,
+        category: formData.category as 'novos' | 'veteranos',
+        jerseyNumber: parseInt(formData.jerseyNumber),
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
+        isAdmin: formData.isAdmin,
       });
 
       setDialog({
@@ -99,8 +137,11 @@ export default function EditPlayerScreen() {
           router.back();
         },
       });
-    } catch (error) {
-      setDialog({ visible: true, title: 'Erro', message: 'Não foi possível atualizar os dados do jogador', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+    } catch (error: any) {
+      const msg = error?.message === 'CPF_EXISTS'
+        ? 'Já existe um jogador com este CPF'
+        : 'Não foi possível atualizar os dados do jogador';
+      setDialog({ visible: true, title: 'Erro', message: msg, variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setLoading(false);
     }
@@ -206,6 +247,37 @@ export default function EditPlayerScreen() {
           </Text>
         </View>
 
+        {/* Floating warning toast when trying to change category */}
+        {lockToast && (
+          <View
+            style={{
+              position: 'absolute',
+              top: 60 + 12,
+              left: 16,
+              right: 16,
+              backgroundColor: Colors.warning,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: Colors.warning,
+              paddingVertical: 14,
+              paddingHorizontal: 16,
+              zIndex: 50,
+              shadowColor: '#000',
+              shadowOpacity: 0.2,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 3,
+            }}
+          >
+            <Text style={{ color: Colors.background, fontWeight: '700', marginBottom: 4 }}>Aviso</Text>
+            <Text style={{ color: Colors.background }}>
+              {player?.id === user?.id 
+                ? 'Você não pode alterar seu próprio tipo de usuário.'
+                : 'Não é possível definir uma nova categoria.'}
+            </Text>
+          </View>
+        )}
+
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
@@ -235,7 +307,6 @@ export default function EditPlayerScreen() {
             placeholder="Digite o nome completo"
             leftIcon="person-outline"
             error={errors.fullName}
-            success={!errors.fullName && formData.fullName.trim().length > 0}
             onBlur={() => {
               if (!formData.fullName.trim()) {
                 setErrors(prev => ({ ...prev, fullName: 'Nome completo é obrigatório' }));
@@ -258,12 +329,118 @@ export default function EditPlayerScreen() {
             maxLength={10}
             leftIcon="calendar-outline"
             error={errors.birthDate}
-            success={!errors.birthDate && formData.birthDate.length === 10 && validateDateBR(formData.birthDate)}
             onBlur={() => {
               if (!formData.birthDate.trim()) {
                 setErrors(prev => ({ ...prev, birthDate: 'Data de Nascimento é obrigatória' }));
               } else if (!validateDateBR(formData.birthDate)) {
                 setErrors(prev => ({ ...prev, birthDate: 'Data deve estar no formato dd/mm/aaaa' }));
+              }
+            }}
+          />
+
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '500',
+              color: Colors.text,
+              marginBottom: 8,
+            }}>
+              Categoria *
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
+              <TouchableOpacity
+                onPress={showLockToast}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: formData.category === 'novos' ? Colors.primary : Colors.border,
+                  backgroundColor: formData.category === 'novos' ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: formData.category === 'novos' ? Colors.primary : Colors.text,
+                }}>
+                  +Novos
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={showLockToast}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: formData.category === 'veteranos' ? Colors.primary : Colors.border,
+                  backgroundColor: formData.category === 'veteranos' ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: formData.category === 'veteranos' ? Colors.primary : Colors.text,
+                }}>
+                  Veteranos
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {errors.category ? (
+              <Text style={{ fontSize: 12, color: Colors.error, marginTop: 4, marginLeft: 4 }}>
+                {errors.category}
+              </Text>
+            ) : null}
+          </View>
+
+          <Input
+            label="Número da camisa *"
+            value={formData.jerseyNumber}
+            onChangeText={(text) => {
+              const cleaned = text.replace(/[^\d]/g, '');
+              if (cleaned === '' || (parseInt(cleaned) >= 1 && parseInt(cleaned) <= 999)) {
+                setFormData(prev => ({ ...prev, jerseyNumber: cleaned }));
+                
+                // Validação em tempo real
+                if (cleaned) {
+                  const jerseyNum = parseInt(cleaned);
+                  if (jerseyNum >= 1 && jerseyNum <= 999) {
+                    if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
+                      setErrors(prev => ({ 
+                        ...prev, 
+                        jerseyNumber: `Número ${jerseyNum} já está em uso na categoria ${formData.category === 'novos' ? '+Novos' : 'Veteranos'}` 
+                      }));
+                    } else {
+                      setErrors(prev => ({ ...prev, jerseyNumber: '' }));
+                    }
+                  }
+                }
+              }
+            }}
+            placeholder="1 a 999"
+            keyboardType="numeric"
+            maxLength={3}
+            leftIcon="shirt-outline"
+            error={errors.jerseyNumber}
+            onBlur={() => {
+              if (!formData.jerseyNumber.trim()) {
+                setErrors(prev => ({ ...prev, jerseyNumber: 'Número da camisa é obrigatório' }));
+              } else {
+                const jerseyNum = parseInt(formData.jerseyNumber);
+                if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 999) {
+                  setErrors(prev => ({ ...prev, jerseyNumber: 'Número deve ser entre 1 e 999' }));
+                } else if (formData.category && checkJerseyNumberExists(jerseyNum, formData.category)) {
+                  setErrors(prev => ({ 
+                    ...prev, 
+                    jerseyNumber: `Número ${jerseyNum} já está em uso na categoria ${formData.category === 'novos' ? '+Novos' : 'Veteranos'}` 
+                  }));
+                }
               }
             }}
           />
@@ -281,7 +458,7 @@ export default function EditPlayerScreen() {
               backgroundColor: Colors.surface,
               borderRadius: 12,
               borderWidth: 1,
-              borderColor: errors.position ? Colors.error : (formData.position ? Colors.success : Colors.border),
+              borderColor: errors.position ? Colors.error : Colors.border,
               overflow: 'hidden',
             }}>
               <Picker
@@ -301,14 +478,14 @@ export default function EditPlayerScreen() {
                   }
                 }}
               >
-                <Picker.Item label="Selecione uma posição" value="" color={Colors.textSecondary} />
-                <Picker.Item label="Goleiro" value="Goleiro" />
-                <Picker.Item label="Zagueiro" value="Zagueiro" />
-                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" />
-                <Picker.Item label="Lateral direito" value="Lateral direito" />
-                <Picker.Item label="Volante" value="Volante" />
-                <Picker.Item label="Meio-campo" value="Meio-campo" />
-                <Picker.Item label="Atacante" value="Atacante" />
+                <Picker.Item label="Selecione uma posição" value="" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Goleiro" value="Goleiro" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Zagueiro" value="Zagueiro" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Lateral direito" value="Lateral direito" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Volante" value="Volante" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Meio-campo" value="Meio-campo" color={Platform.OS === 'android' ? '#000' : undefined} />
+                <Picker.Item label="Atacante" value="Atacante" color={Platform.OS === 'android' ? '#000' : undefined} />
               </Picker>
             </View>
             {errors.position ? (
@@ -327,7 +504,6 @@ export default function EditPlayerScreen() {
             maxLength={15}
             leftIcon="call-outline"
             error={errors.phoneNumber}
-            success={!errors.phoneNumber && unmaskDigits(formData.phoneNumber).length === 11}
             onBlur={() => {
               const phoneDigits = unmaskDigits(formData.phoneNumber);
               if (!phoneDigits) {
@@ -337,6 +513,81 @@ export default function EditPlayerScreen() {
               }
             }}
           />
+
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '500',
+              color: Colors.text,
+              marginBottom: 8,
+            }}>
+              Tipo de usuário
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (player.id === user?.id) {
+                    showLockToast();
+                  } else {
+                    setFormData(prev => ({ ...prev, isAdmin: false }));
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: !formData.isAdmin ? Colors.primary : Colors.border,
+                  backgroundColor: !formData.isAdmin ? `${Colors.primary}15` : Colors.surface,
+                  alignItems: 'center',
+                  opacity: player.id === user?.id ? 0.6 : 1,
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: !formData.isAdmin ? Colors.primary : Colors.text,
+                }}>
+                  Jogador
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  if (player.id === user?.id) {
+                    showLockToast();
+                  } else {
+                    setFormData(prev => ({ ...prev, isAdmin: true }));
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 16,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: formData.isAdmin ? Colors.warning : Colors.border,
+                  backgroundColor: formData.isAdmin ? `${Colors.warning}15` : Colors.surface,
+                  alignItems: 'center',
+                  opacity: player.id === user?.id ? 0.6 : 1,
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: formData.isAdmin ? Colors.warning : Colors.text,
+                }}>
+                  Administrador
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {player.id === user?.id && (
+              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 4, marginLeft: 4 }}>
+                Você não pode alterar seu próprio tipo de usuário
+              </Text>
+            )}
+          </View>
 
           <Button
             title="Editar jogador"

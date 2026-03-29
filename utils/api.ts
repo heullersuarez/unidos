@@ -1,0 +1,80 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// Use the host machine's LAN IP so physical devices on the same network can reach the API.
+const BASE_URL = 'http://192.168.3.106:3000';
+const TOKEN_KEY = '@unidos_app:jwt_token';
+
+let _token: string | null = null;
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, method: string, body?: object): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (_token) headers['Authorization'] = `Bearer ${_token}`;
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  let data: any = {};
+  try {
+    data = await res.json();
+  } catch {}
+
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error ?? 'Erro desconhecido');
+  }
+  return data as T;
+}
+
+export const ApiClient = {
+  async initToken(): Promise<void> {
+    try {
+      _token = await AsyncStorage.getItem(TOKEN_KEY);
+    } catch {
+      _token = null;
+    }
+  },
+
+  setToken(token: string | null): void {
+    _token = token;
+    if (token) {
+      AsyncStorage.setItem(TOKEN_KEY, token).catch(() => {});
+    } else {
+      AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+    }
+  },
+
+  getToken(): string | null {
+    return _token;
+  },
+
+  get<T>(path: string): Promise<T> {
+    return request<T>(path, 'GET');
+  },
+
+  post<T>(path: string, body: object): Promise<T> {
+    return request<T>(path, 'POST', body);
+  },
+
+  put<T>(path: string, body: object): Promise<T> {
+    return request<T>(path, 'PUT', body);
+  },
+
+  patch<T>(path: string, body: object): Promise<T> {
+    return request<T>(path, 'PATCH', body);
+  },
+
+  del<T>(path: string): Promise<T> {
+    return request<T>(path, 'DELETE');
+  },
+};

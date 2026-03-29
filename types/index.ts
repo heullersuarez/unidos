@@ -2,11 +2,16 @@ export interface Player {
   id: string;
   cpf: string;
   fullName: string;
+  /** opcional apelido/fan name */
+  nickname?: string;
   birthDate: string;
+  category: 'novos' | 'veteranos';
+  jerseyNumber: number;
   position?: string;
   phoneNumber?: string;
   profilePhoto?: string;
   password: string;
+  mustChangePassword?: boolean;
   isAdmin: boolean;
   createdAt: string;
   updatedAt: string;
@@ -19,7 +24,23 @@ export interface Match {
   result: 'win' | 'draw' | 'loss';
   goalsFor: number;
   goalsAgainst: number;
+  /**
+   * Categoria da súmula: define quais jogadores podem ser relacionados
+   * Required for new matches; may be undefined in legacy data
+   */
+  category?: 'novos' | 'veteranos';
+  /**
+   * Optional team colors used when rendering lists or summaries
+   * Example: hex strings like '#ff0000'
+   */
+  team1Color?: string;
+  team2Color?: string;
   lineup: MatchLineup;
+  observations?: string;
+  /**
+   * Craque do jogo (MVP) - id do jogador destacado na súmula
+   */
+  manOfTheMatchId: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -29,7 +50,9 @@ export interface MatchLineup {
   substitutes: string[];
   goalScorers: PlayerGoal[];
   yellowCards: string[];
+  secondYellowCards?: string[];
   redCards: string[];
+  ownGoals?: PlayerGoal[];
   team1Starters?: string[];
   team1Substitutes?: string[];
   team2Starters?: string[];
@@ -44,11 +67,12 @@ export interface PlayerGoal {
 export interface FinancialTransaction {
   id: string;
   type: 'income' | 'expense';
-  category: 'monthly_fee' | 'donation' | 'sponsorship' | 'raffle' | 'materials' | 'referee' | 'other';
+  category: 'monthly_fee' | 'sponsorship' | 'raffle' | 'simple' | 'materials' | 'referee' | 'other';
   amount: number;
   description: string;
   playerId?: string;
   date: string;
+  status?: 'pending' | 'finished';
   createdAt: string;
   updatedAt: string;
 }
@@ -61,6 +85,36 @@ export interface MonthlyPayment {
   amount: number;
   paid: boolean;
   paidAt?: string;
+  /** Id da transação financeira gerada quando o pagamento é confirmado */
+  financialTransactionId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Suspension {
+  id: string;
+  playerId: string;
+  reason: 'permanente' | 'saida_sem_debitos' | 'saida_com_debitos' | 'machucado';
+  debtAmount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Trophy {
+  id: string;
+  name: string;
+  imageUrl: string;
+  hasPoints: boolean;
+  points: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlayerTrophy {
+  id: string;
+  playerId: string;
+  trophyId: string;
+  quantity: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -71,8 +125,11 @@ export interface PointsBreakdown {
   draws: number;
   goals: number;
   yellowCards: number;
+  secondYellowCards: number;
   redCards: number;
   monthlyPayment: number;
+  manOfTheMatch: number;
+  trophies: number;
 }
 
 export interface RankingEntry {
@@ -85,8 +142,11 @@ export interface RankingEntry {
   losses: number;
   goals: number;
   yellowCards: number;
+  secondYellowCards: number;
   redCards: number;
   monthlyPayments: number;
+  manOfTheMatchCount: number;
+  trophiesCount: number;
   position: number;
   pointsBreakdown: PointsBreakdown;
 }
@@ -106,11 +166,24 @@ export interface Birthday {
   age: number;
 }
 
+export interface Quiz {
+  id: string;
+  question: string;
+  options: string[];
+  correctAnswer: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppState {
   user: AuthUser | null;
   players: Player[];
   matches: Match[];
   financialTransactions: FinancialTransaction[];
   monthlyPayments: MonthlyPayment[];
+  suspensions: Suspension[];
   ranking: RankingEntry[];
+  trophies: Trophy[];
+  playerTrophies: PlayerTrophy[];
 }

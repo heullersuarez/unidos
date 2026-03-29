@@ -7,12 +7,24 @@ import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
 import Dialog from '@/components/ui/Dialog';
+import { displayName } from '@/helpers/player';
+import { SkeletonPlayerCard } from '@/components/Skeleton';
 
 export default function PlayersScreen() {
   const { players, user, deletePlayer } = useApp();
   const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [activeTab, setActiveTab] = useState<'novos' | 'veteranos'>('novos');
+  const [searchQuery, setSearchQuery] = useState('');
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+
+  React.useEffect(() => {
+    if (players.length >= 0) {
+      setIsLoading(false);
+    }
+  }, [players]);
 
   // Ordem personalizada de posições
   const positionOrder: Record<string, number> = {
@@ -25,16 +37,31 @@ export default function PlayersScreen() {
     'Atacante': 6,
   };
 
-  // Ordenar jogadores por posição
-  const sortedPlayers = [...players].sort((a, b) => {
-    const posA = positionOrder[a.position || ''] ?? 99;
-    const posB = positionOrder[b.position || ''] ?? 99;
-    
-    if (posA !== posB) {
-      return posA - posB;
-    }
-    // Se tiverem a mesma posição, ordena por nome
-    return a.fullName.localeCompare(b.fullName);
+  // Filtrar jogadores por categoria
+  const novosPlayers = players.filter(p => p.category === 'novos');
+  const veteranosPlayers = players.filter(p => p.category === 'veteranos');
+
+  // Pegar a lista baseada na tab ativa
+  const filteredPlayers = activeTab === 'novos' ? novosPlayers : veteranosPlayers;
+
+  // Aplicar filtro de pesquisa (nome, posição e número da camisa)
+  const searchedPlayers = filteredPlayers.filter(player => {
+    const query = searchQuery.toLowerCase().trim();
+    if (!query) return true;
+
+    const nameMatch = displayName(player).toLowerCase().includes(query);
+    const positionMatch = player.position?.toLowerCase().includes(query);
+    const queryDigits = query.replace(/\D+/g, '');
+    const jerseyMatch = queryDigits
+      ? String(player.jerseyNumber ?? '').includes(queryDigits)
+      : false;
+
+    return nameMatch || positionMatch || jerseyMatch;
+  });
+
+  // Ordenar jogadores por ordem alfabética (nome)
+  const sortedPlayers = [...searchedPlayers].sort((a, b) => {
+    return displayName(a).localeCompare(displayName(b));
   });
 
   const handleDeletePlayer = (playerId: string, playerName: string) => {
@@ -157,20 +184,80 @@ export default function PlayersScreen() {
               Gerenciar jogadores
             </Text>
           </View>
-          
-          <TouchableOpacity 
-            onPress={() => router.push('/add-player')}
+          {/** header add removed; using floating action button below */}
+        </View>
+
+        {/* Tabs de Categoria */}
+        <View style={{
+          flexDirection: 'row',
+          backgroundColor: Colors.surface,
+          paddingHorizontal: 16,
+          paddingBottom: 8,
+          gap: 8,
+        }}>
+          <TouchableOpacity
+            onPress={() => {
+              setActiveTab('novos');
+              setSearchQuery('');
+            }}
             style={{
-              backgroundColor: Colors.primary,
-              borderRadius: 20,
-              width: 40,
-              height: 40,
+              flex: 1,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              borderRadius: 8,
+              backgroundColor: activeTab === 'novos' ? Colors.primary : Colors.background,
               alignItems: 'center',
-              justifyContent: 'center',
             }}
           >
-            <Ionicons name="add" size={24} color={Colors.background} />
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '600',
+              color: activeTab === 'novos' ? Colors.background : Colors.text,
+            }}>
+              +Novos
+            </Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              setActiveTab('veteranos');
+              setSearchQuery('');
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              borderRadius: 8,
+              backgroundColor: activeTab === 'veteranos' ? Colors.primary : Colors.background,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '600',
+              color: activeTab === 'veteranos' ? Colors.background : Colors.text,
+            }}>
+              Veteranos
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Barra de Pesquisa */}
+        <View style={{
+          backgroundColor: Colors.surface,
+          paddingHorizontal: 16,
+          paddingTop: 16,
+          paddingBottom: 16,
+        }}>
+          <Input
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Pesquisar por jogador"
+            leftIcon="search-outline"
+            rightIcon={searchQuery ? "close-circle" : undefined}
+            onRightIconPress={() => setSearchQuery('')}
+            style={{ textAlign: 'left' }}
+          />
         </View>
 
         <ScrollView
@@ -188,16 +275,56 @@ export default function PlayersScreen() {
               onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
               onCancel={() => setDialog({ visible: false, title: '' })}
             />
+          {isLoading ? (
+            <View style={{ gap: 12 }}>
+              <SkeletonPlayerCard />
+              <SkeletonPlayerCard />
+              <SkeletonPlayerCard />
+              <SkeletonPlayerCard />
+              <SkeletonPlayerCard />
+            </View>
+          ) : (
           <Card style={{ marginBottom: 16 }}>
             <Text style={{
               fontSize: 16,
               color: Colors.textSecondary,
               marginBottom: 16,
             }}>
-              Total de jogadores: {players.length}
+              {searchQuery ? (
+                <>
+                  {sortedPlayers.length} {sortedPlayers.length === 1 ? 'resultado encontrado' : 'resultados encontrados'}
+                  {sortedPlayers.length > 0 && ` de ${filteredPlayers.length}`}
+                </>
+              ) : (
+                <>
+                  {activeTab === 'novos' ? '+Novos' : 'Veteranos'}: {filteredPlayers.length} {filteredPlayers.length === 1 ? 'jogador' : 'jogadores'}
+                </>
+              )}
             </Text>
 
-            {sortedPlayers.map((player, index) => (
+            {sortedPlayers.length === 0 ? (
+              <View style={{ paddingVertical: 32, alignItems: 'center' }}>
+                <Ionicons name="people-outline" size={48} color={Colors.textSecondary} style={{ marginBottom: 16 }} />
+                <Text style={{
+                  fontSize: 16,
+                  color: Colors.textSecondary,
+                  textAlign: 'center',
+                }}>
+                  {searchQuery 
+                    ? `Nenhum jogador encontrado para "${searchQuery}"`
+                    : `Nenhum jogador na categoria ${activeTab === 'novos' ? '+Novos' : 'Veteranos'}`
+                  }
+                </Text>
+                {!searchQuery && (
+                  <Button
+                    title="Cadastrar jogador"
+                    onPress={() => router.push('/add-player')}
+                    style={{ marginTop: 16 }}
+                  />
+                )}
+              </View>
+            ) : (
+              sortedPlayers.map((player, index) => (
               <View
                 key={player.id}
                 style={{
@@ -222,7 +349,7 @@ export default function PlayersScreen() {
                         color: Colors.text,
                         marginBottom: 2,
                       }}>
-                        {player.fullName}
+                        {displayName(player)}
                       </Text>
                       {player.isAdmin && (
                         <View style={{
@@ -246,7 +373,8 @@ export default function PlayersScreen() {
                       fontSize: 14,
                       color: Colors.textSecondary,
                     }}>
-                      {player.position || 'Posição não definida'} • CPF: {player.cpf}
+                      {(player.position || 'Posição não definida')}
+                      {typeof player.jerseyNumber === 'number' ? ` • ${player.jerseyNumber}` : ''}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -269,7 +397,7 @@ export default function PlayersScreen() {
 
                   {!player.isAdmin && (
                     <TouchableOpacity
-                      onPress={() => handleDeletePlayer(player.id, player.fullName)}
+                      onPress={() => handleDeletePlayer(player.id, displayName(player))}
                       style={{
                         backgroundColor: Colors.surface,
                         borderRadius: 20,
@@ -285,9 +413,36 @@ export default function PlayersScreen() {
                   )}
                 </View>
               </View>
-            ))}
+              ))
+            )}
           </Card>
+          )}
         </ScrollView>
+
+        {user?.isAdmin && (
+          <TouchableOpacity
+            onPress={() => router.push('/add-player')}
+            style={{
+              position: 'absolute',
+              right: 24,
+              bottom: 90,
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              backgroundColor: Colors.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#000',
+              shadowOpacity: 0.2,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 6,
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="add" size={28} color={Colors.background} />
+          </TouchableOpacity>
+        )}
       </View>
     </>
   );
