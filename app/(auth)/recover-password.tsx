@@ -69,14 +69,14 @@ export default function RecoverPasswordScreen() {
     
     const cleanedCpf = cpf.replace(/[^\d]/g, '');
     if (!cleanedCpf) {
-      newErrors.cpf = 'CPF é obrigatório';
+      newErrors.cpf = 'Digite seu CPF';
     } else if (!AuthService.validateCPF(cleanedCpf)) {
       newErrors.cpf = 'CPF inválido';
     }
     
     const phoneDigits = unmaskDigits(phone);
     if (!phoneDigits) {
-      newErrors.phone = 'Número de contato é obrigatório';
+      newErrors.phone = 'Digite seu telefone';
     } else if (phoneDigits.length !== 11) {
       newErrors.phone = 'Informe um número de celular válido (11 dígitos)';
     }
@@ -222,7 +222,7 @@ export default function RecoverPasswordScreen() {
             label="CPF *"
             value={cpf}
             onChangeText={formatCPF}
-            placeholder="000.000.000-00"
+            placeholder="Digite seu CPF"
             keyboardType="numeric"
             maxLength={14}
             leftIcon="person-outline"
@@ -232,7 +232,7 @@ export default function RecoverPasswordScreen() {
             label="Telefone *"
             value={phone}
             onChangeText={formatPhone}
-            placeholder="(11) 99999-9999"
+            placeholder="Digite seu telefone"
             keyboardType="phone-pad"
             maxLength={15}
             leftIcon="call-outline"
@@ -240,7 +240,7 @@ export default function RecoverPasswordScreen() {
             onBlur={() => {
               const phoneDigits = unmaskDigits(phone);
               if (!phoneDigits) {
-                setErrors(prev => ({ ...prev, phone: 'Número de contato é obrigatório' }));
+                  setErrors(prev => ({ ...prev, phone: 'Digite seu telefone' }));
               } else if (phoneDigits.length !== 11) {
                 setErrors(prev => ({ ...prev, phone: 'Informe um número de celular válido (11 dígitos)' }));
               }

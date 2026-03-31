@@ -8,7 +8,7 @@ import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import { AppProvider, useApp } from '@/contexts/AppContext';
-import CustomSplashScreen from '@/components/SplashScreen';
+import CustomSplashScreen, { SPLASH_ANIMATION_MS } from '@/components/SplashScreen';
 import Colors from '@/constants/Colors';
 
 export {
@@ -28,7 +28,7 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
   const { user, loading, players } = useApp();
   const segments = useSegments();
   const router = useRouter();
-  const MIN_SPLASH_MS = 1800; // mínimo para ver a animação
+  const MIN_SPLASH_MS = SPLASH_ANIMATION_MS;
   const [minTimeDone, setMinTimeDone] = useState(false);
 
   useEffect(() => {
@@ -40,10 +40,12 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
     if (loading || !minTimeDone) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    const authScreen = segments[1];
 
     // Se não há usuário logado, redirecionar para login
     if (!user) {
-      if (!inAuthGroup || segments[1] !== 'login') {
+      const publicAuthScreens = new Set(['login', 'recover-password']);
+      if (!inAuthGroup || !publicAuthScreens.has(String(authScreen))) {
         router.replace('/(auth)/login');
       }
       return;

@@ -290,7 +290,7 @@ export default function AddMatchScreen() {
     const newErrors: Record<string, string> = {};
 
     if (!formData.date.trim()) {
-      newErrors.date = 'Data é obrigatória';
+        newErrors.date = 'Digite a data';
     } else if (!validateDateBR(formData.date)) {
       newErrors.date = 'Data deve estar no formato dd/mm/aaaa';
     }
@@ -298,11 +298,11 @@ export default function AddMatchScreen() {
     // Nome do adversário removido, não validar
 
     if (!formData.goalsFor.trim() || isNaN(Number(formData.goalsFor)) || Number(formData.goalsFor) < 0) {
-      newErrors.goalsFor = 'Campo obrigatório';
+      newErrors.goalsFor = 'Assinale os gols marcados';
     } 
 
     if (!formData.goalsAgainst.trim() || isNaN(Number(formData.goalsAgainst)) || Number(formData.goalsAgainst) < 0) {
-      newErrors.goalsAgainst = 'Campo obrigatório';
+      newErrors.goalsAgainst = 'Assinale os gols contra';
     }
 
     if ([...team1.starters, ...team1.subs].length < 8) {
@@ -809,7 +809,7 @@ export default function AddMatchScreen() {
               error={errors.date}
               onBlur={() => {
                 if (!formData.date.trim()) {
-                  setErrors(prev => ({ ...prev, date: 'Data é obrigatória' }));
+                    setErrors(prev => ({ ...prev, date: 'Digite a data' }));
                 } else if (!validateDateBR(formData.date)) {
                   setErrors(prev => ({ ...prev, date: 'Data deve estar no formato dd/mm/aaaa' }));
                 }
@@ -845,7 +845,7 @@ export default function AddMatchScreen() {
                   maxLength={2}
                   onBlur={() => {
                     if (!formData.goalsFor.trim()) {
-                      setErrors(prev => ({ ...prev, goalsFor: 'Campo obrigatório' }));
+                      setErrors(prev => ({ ...prev, goalsFor: 'Assinale os gols marcados' }));
                     }
                   }}
                   style={{
@@ -882,7 +882,7 @@ export default function AddMatchScreen() {
                   maxLength={2}
                   onBlur={() => {
                     if (!formData.goalsAgainst.trim()) {
-                      setErrors(prev => ({ ...prev, goalsAgainst: 'Campo obrigatório' }));
+                      setErrors(prev => ({ ...prev, goalsAgainst: 'Assinale os gols contra' }));
                     }
                   }}
                   style={{

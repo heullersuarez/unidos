@@ -353,17 +353,17 @@ export default function EditMatchScreen() {
     const newErrors: Record<string, string> = {};
 
     if (!formData.date.trim()) {
-      newErrors.date = 'Data é obrigatória';
+        newErrors.date = 'Digite a data';
     } else if (!validateDateBR(formData.date)) {
       newErrors.date = 'Data deve estar no formato dd/mm/aaaa';
     }
 
     if (!formData.goalsFor.trim() || isNaN(Number(formData.goalsFor)) || Number(formData.goalsFor) < 0) {
-      newErrors.goalsFor = 'Campo obrigatório';
+      newErrors.goalsFor = 'Assinale os gols marcados';
     } 
 
     if (!formData.goalsAgainst.trim() || isNaN(Number(formData.goalsAgainst)) || Number(formData.goalsAgainst) < 0) {
-      newErrors.goalsAgainst = 'Campo obrigatório';
+      newErrors.goalsAgainst = 'Assinale os gols contra';
     }
 
     if ([...lineup.team1Starters, ...lineup.team1Substitutes].length < 8) {

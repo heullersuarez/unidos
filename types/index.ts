@@ -17,6 +17,8 @@ export interface Player {
   updatedAt: string;
 }
 
+export type CreatePlayerInput = Omit<Player, 'id' | 'createdAt' | 'updatedAt'>;
+
 export interface Match {
   id: string;
   date: string;

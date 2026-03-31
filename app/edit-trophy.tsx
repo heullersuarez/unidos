@@ -82,12 +82,12 @@ export default function EditTrophyScreen() {
     const newErrors = { name: '', image: '', points: '' };
 
     if (!name.trim()) {
-      newErrors.name = 'O nome da taça é obrigatório.';
+      newErrors.name = 'Digite o nome da taça';
       hasError = true;
     }
 
     if (!imageUrl.trim()) {
-      newErrors.image = 'A foto da taça é obrigatória.';
+      newErrors.image = 'Adicione a foto da taça';
       hasError = true;
     }
 

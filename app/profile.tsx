@@ -106,9 +106,9 @@ export default function ProfileScreen() {
     setPasswordErrors({ current: '', new: '', confirm: '' });
 
     if (!passwords.current || !passwords.new || !passwords.confirm) {
-      if (!passwords.current) setPasswordErrors(prev => ({ ...prev, current: 'Senha atual é obrigatória' }));
-      if (!passwords.new) setPasswordErrors(prev => ({ ...prev, new: 'Nova senha é obrigatória' }));
-      if (!passwords.confirm) setPasswordErrors(prev => ({ ...prev, confirm: 'Confirmação é obrigatória' }));
+        if (!passwords.current) setPasswordErrors(prev => ({ ...prev, current: 'Digite sua senha atual' }));
+        if (!passwords.new) setPasswordErrors(prev => ({ ...prev, new: 'Digite sua nova senha' }));
+        if (!passwords.confirm) setPasswordErrors(prev => ({ ...prev, confirm: 'Confirme sua senha' }));
       return;
     }
 

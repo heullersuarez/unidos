@@ -1,36 +1,41 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Animated, Dimensions, Easing, Text } from 'react-native';
+import { View, Animated, Easing, Image } from 'react-native';
 import Colors from '@/constants/Colors';
 
-const { width, height } = Dimensions.get('window');
+export const SPLASH_ANIMATION_MS = 1800;
 
 export default function SplashScreen() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.8)).current;
-  const slideAnim = useRef(new Animated.Value(10)).current;
+  const scaleAnim = useRef(new Animated.Value(0.94)).current;
+  const slideAnim = useRef(new Animated.Value(18)).current;
 
   useEffect(() => {
-    // Simple intro animation: fade + scale + slight translate
-    Animated.parallel([
+    const animation = Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 700,
+        duration: 900,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
       Animated.timing(scaleAnim, {
         toValue: 1,
-        duration: 700,
-        easing: Easing.out(Easing.back(1)),
+        duration: SPLASH_ANIMATION_MS,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 700,
-        easing: Easing.out(Easing.quad),
+        duration: SPLASH_ANIMATION_MS,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-    ]).start();
+    ]);
+
+    animation.start();
+
+    return () => {
+      animation.stop();
+    };
   }, [fadeAnim, scaleAnim, slideAnim]);
 
   return (
@@ -51,22 +56,14 @@ export default function SplashScreen() {
           justifyContent: 'center',
         }}
       >
-        <Text
+        <Image
+          source={require('@/assets/images/logo.png')}
           style={{
-            fontSize: 24,
-            fontWeight: 'bold',
-            color: Colors.text,
-            letterSpacing: 0.5,
+            width: 122,
+            height: 122,
           }}
-        >
-          Unidos
-        </Text>
-        <Text style={{
-          fontSize: 18,
-          color: Colors.text
-        }}>
-          FC
-        </Text>
+          resizeMode="contain"
+        />
       </Animated.View>
     </View>
   );

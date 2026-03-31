@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
+import { AuthUser, CreatePlayerInput, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
 import { ApiClient, ApiError } from '@/utils/api';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking, RankingPointsConfig } from '@/utils/ranking';
@@ -173,7 +173,7 @@ interface AppContextType {
 
   login: (cpf: string, password: string) => Promise<{ success: boolean; mustChangePassword?: boolean }>;
   logout: () => Promise<void>;
-  addPlayer: (player: Omit<Player, 'id' | 'createdAt' | 'updatedAt' | 'password'>) => Promise<void>;
+  addPlayer: (player: CreatePlayerInput) => Promise<void>;
   updatePlayer: (id: string, updates: Partial<Player>) => Promise<void>;
   deletePlayer: (id: string) => Promise<void>;
   addMatch: (match: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
@@ -329,7 +329,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setSettings(DEFAULT_SETTINGS);
   };
 
-  const addPlayer = async (playerData: Omit<Player, 'id' | 'createdAt' | 'updatedAt' | 'password'>): Promise<void> => {
+  const addPlayer = async (playerData: CreatePlayerInput): Promise<void> => {
     const res = await ApiClient.post<any>('/players', playerData);
     const newPlayer: Player = { ...res, password: '' };
     setPlayers(prev => [...prev, newPlayer]);

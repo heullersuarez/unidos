@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
+import type { CreatePlayerInput } from '@/types';
 import { AuthService } from '@/utils/auth';
 import Colors from '@/constants/Colors';
 import Button from '@/components/ui/Button';
@@ -93,7 +94,7 @@ export default function AddPlayerScreen() {
 
     const phoneDigits = unmaskDigits(formData.phoneNumber);
     if (!phoneDigits) {
-      newErrors.phoneNumber = 'Número de contato é obrigatório';
+      newErrors.phoneNumber = 'Digite o número de contato';
     } else if (phoneDigits.length !== 11) {
       newErrors.phoneNumber = 'Informe um número de celular válido (11 dígitos)';
     }
@@ -112,7 +113,7 @@ export default function AddPlayerScreen() {
         ? formData.birthDate
         : brToIsoDate(formData.birthDate);
 
-      await addPlayer({
+      const playerPayload: CreatePlayerInput = {
         cpf: formData.cpf.replace(/[^\d]/g, ''),
         fullName: formData.fullName.trim(),
         nickname: formData.nickname.trim() || undefined,
@@ -123,7 +124,9 @@ export default function AddPlayerScreen() {
         phoneNumber: formData.phoneNumber.trim() || undefined,
         password: '123456',
         isAdmin: formData.isAdmin,
-      });
+      };
+
+      await addPlayer(playerPayload);
 
       setDialog({
         visible: true,
@@ -274,7 +277,7 @@ export default function AddPlayerScreen() {
             label="CPF *"
             value={formData.cpf}
             onChangeText={formatCPF}
-            placeholder="000.000.000-00"
+            placeholder="Digite o CPF"
             keyboardType="numeric"
             maxLength={14}
             leftIcon="card-outline"
@@ -538,7 +541,7 @@ export default function AddPlayerScreen() {
             label="Número de contato *"
             value={formData.phoneNumber}
             onChangeText={formatPhone}
-            placeholder="(11) 99999-9999"
+            placeholder="Digite o número de contato"
             keyboardType="phone-pad"
             maxLength={15}
             leftIcon="call-outline"
@@ -546,7 +549,7 @@ export default function AddPlayerScreen() {
             onBlur={() => {
               const phoneDigits = unmaskDigits(formData.phoneNumber);
               if (!phoneDigits) {
-                setErrors(prev => ({ ...prev, phoneNumber: 'Número de contato é obrigatório' }));
+                setErrors(prev => ({ ...prev, phoneNumber: 'Digite o número de contato' }));
               } else if (phoneDigits.length !== 11) {
                 setErrors(prev => ({ ...prev, phoneNumber: 'Informe um número de celular válido (11 dígitos)' }));
               }

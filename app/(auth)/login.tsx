@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable, Image } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Colors from '@/constants/Colors';
@@ -22,13 +22,13 @@ export default function LoginScreen() {
     const newErrors: { cpf?: string; password?: string } = {};
 
     if (!cpf.trim()) {
-      newErrors.cpf = 'CPF é obrigatório';
+      newErrors.cpf = 'Digite seu CPF';
     } else if (!AuthService.validateCPF(cpf)) {
       newErrors.cpf = 'CPF inválido';
     }
 
     if (!password.trim()) {
-      newErrors.password = 'Senha é obrigatória';
+      newErrors.password = 'Digite sua senha';
     }
 
     setErrors(newErrors);
@@ -90,15 +90,16 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ marginBottom: 48 }}>
-            <Text style={{
-              fontSize: 32,
-              fontWeight: 'bold',
-              color: Colors.text,
-              textAlign: 'center',
-              marginBottom: 8,
-            }}>
-              Unidos FC
-            </Text>
+            <Image
+              source={require('@/assets/images/logo.png')}
+              style={{
+                width: 80,
+                height: 80,
+                alignSelf: 'center',
+                marginBottom: 12,
+              }}
+              resizeMode="contain"
+            />
             <Text style={{
               fontSize: 16,
               color: Colors.textSecondary,
@@ -113,7 +114,7 @@ export default function LoginScreen() {
               label="CPF"
               value={cpf}
               onChangeText={formatCPF}
-              placeholder="000.000.000-00"
+              placeholder="Digite seu CPF"
               keyboardType="numeric"
               maxLength={14}
               leftIcon="person-outline"
@@ -138,7 +139,7 @@ export default function LoginScreen() {
             />
 
             <Pressable onPress={() => router.push('/(auth)/recover-password')} style={{ alignSelf: 'flex-end', marginTop: 6 }}>
-              <Text style={{ color: Colors.primary, fontSize: 14 }}>Recuperar senha</Text>
+              <Text style={{ color: Colors.primary, fontSize: 14 }}>Esqueci minha senha</Text>
             </Pressable>
           </View>
 
@@ -155,8 +156,8 @@ export default function LoginScreen() {
             textAlign: 'center',
             lineHeight: 20,
           }}>
-            <Text style={{ fontWeight: '700' }}>Novo jogador?</Text>{' '}
-            Entre em contato com o administrador para criar sua conta.
+            <Text style={{ fontWeight: '700' }}>Não possui uma conta?</Text>{'\n'}
+            Entre em contato com o administrador.
           </Text>
         </ScrollView>
       </View>

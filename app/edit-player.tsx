@@ -66,11 +66,11 @@ export default function EditPlayerScreen() {
     const newErrors: Record<string, string> = {};
 
     if (!formData.fullName.trim()) {
-      newErrors.fullName = 'Nome completo é obrigatório';
+      newErrors.fullName = 'Digite seu nome completo';
     }
 
     if (!formData.birthDate.trim()) {
-      newErrors.birthDate = 'Data de nascimento é obrigatória';
+      newErrors.birthDate = 'Digite a data de nascimento';
     } else {
       const val = formData.birthDate;
       if (!validateDateBR(val)) {
@@ -79,11 +79,11 @@ export default function EditPlayerScreen() {
     }
 
     if (!formData.category.trim()) {
-      newErrors.category = 'Categoria é obrigatória';
+      newErrors.category = 'Selecione a categoria';
     }
 
     if (!formData.jerseyNumber.trim()) {
-      newErrors.jerseyNumber = 'Número da camisa é obrigatório';
+      newErrors.jerseyNumber = 'Digite o número da camisa';
     } else {
       const jerseyNum = parseInt(formData.jerseyNumber);
       if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 999) {
@@ -94,12 +94,12 @@ export default function EditPlayerScreen() {
     }
 
     if (!formData.position.trim()) {
-      newErrors.position = 'Posição é obrigatória';
+      newErrors.position = 'Selecione a posição';
     }
 
     const phoneDigits = unmaskDigits(formData.phoneNumber);
     if (!phoneDigits) {
-      newErrors.phoneNumber = 'Número de contato é obrigatório';
+      newErrors.phoneNumber = 'Digite o número de contato';
     } else if (phoneDigits.length !== 11) {
       newErrors.phoneNumber = 'Informe um número de celular válido (11 dígitos)';
     }
@@ -309,7 +309,7 @@ export default function EditPlayerScreen() {
             error={errors.fullName}
             onBlur={() => {
               if (!formData.fullName.trim()) {
-                setErrors(prev => ({ ...prev, fullName: 'Nome completo é obrigatório' }));
+                  setErrors(prev => ({ ...prev, fullName: 'Digite seu nome completo' }));
               }
             }}
           />
@@ -331,7 +331,7 @@ export default function EditPlayerScreen() {
             error={errors.birthDate}
             onBlur={() => {
               if (!formData.birthDate.trim()) {
-                setErrors(prev => ({ ...prev, birthDate: 'Data de Nascimento é obrigatória' }));
+                setErrors(prev => ({ ...prev, birthDate: 'Digite a data de nascimento' }));
               } else if (!validateDateBR(formData.birthDate)) {
                 setErrors(prev => ({ ...prev, birthDate: 'Data deve estar no formato dd/mm/aaaa' }));
               }
@@ -430,7 +430,7 @@ export default function EditPlayerScreen() {
             error={errors.jerseyNumber}
             onBlur={() => {
               if (!formData.jerseyNumber.trim()) {
-                setErrors(prev => ({ ...prev, jerseyNumber: 'Número da camisa é obrigatório' }));
+                setErrors(prev => ({ ...prev, jerseyNumber: 'Digite o número da camisa' }));
               } else {
                 const jerseyNum = parseInt(formData.jerseyNumber);
                 if (isNaN(jerseyNum) || jerseyNum < 1 || jerseyNum > 999) {
@@ -474,7 +474,7 @@ export default function EditPlayerScreen() {
                 onBlur={() => {
                   setPositionTouched(true);
                   if (!formData.position.trim()) {
-                    setErrors(prev => ({ ...prev, position: 'Posição é obrigatória' }));
+                    setErrors(prev => ({ ...prev, position: 'Selecione a posição' }));
                   }
                 }}
               >
@@ -499,7 +499,7 @@ export default function EditPlayerScreen() {
             label="Número de contato *"
             value={formData.phoneNumber}
             onChangeText={formatPhone}
-            placeholder="(11) 99999-9999"
+            placeholder="Digite o número de contato"
             keyboardType="phone-pad"
             maxLength={15}
             leftIcon="call-outline"
@@ -507,7 +507,7 @@ export default function EditPlayerScreen() {
             onBlur={() => {
               const phoneDigits = unmaskDigits(formData.phoneNumber);
               if (!phoneDigits) {
-                setErrors(prev => ({ ...prev, phoneNumber: 'Número de contato é obrigatório' }));
+                setErrors(prev => ({ ...prev, phoneNumber: 'Digite o número de contato' }));
               } else if (phoneDigits.length !== 11) {
                 setErrors(prev => ({ ...prev, phoneNumber: 'Informe um número de celular válido (11 dígitos)' }));
               }
