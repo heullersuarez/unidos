@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, Image } from 'react-native';
-import { router } from 'expo-router';
+import React, { useRef, useState } from 'react';
+import { View, Text, ScrollView, Image, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Colors from '@/constants/Colors';
 import Button from '@/components/ui/Button';
@@ -17,6 +16,8 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ cpf?: string; password?: string }>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+  const cpfInputRef = useRef<TextInput>(null);
+  const passwordInputRef = useRef<TextInput>(null);
 
   const validateForm = () => {
     const newErrors: { cpf?: string; password?: string } = {};
@@ -29,6 +30,8 @@ export default function LoginScreen() {
 
     if (!password.trim()) {
       newErrors.password = 'Digite sua senha';
+    } else if (password.trim().length < 6) {
+      newErrors.password = 'Senha incorreta';
     }
 
     setErrors(newErrors);
@@ -45,7 +48,18 @@ export default function LoginScreen() {
       const result = await login(cleanedCpf, password);
       
       if (!result.success) {
-        setErrors({ cpf: 'CPF ou senha incorretos', password: '' });
+        const backendError = (result.error || '').toLowerCase();
+
+        if (backendError.includes('cpf não encontrado') || backendError.includes('cpf nao encontrado')) {
+          setErrors({ cpf: 'CPF não encontrado', password: undefined });
+          cpfInputRef.current?.focus();
+        } else if (backendError.includes('senha incorreta')) {
+          setErrors({ cpf: undefined, password: 'Senha incorreta' });
+          passwordInputRef.current?.focus();
+        } else {
+          setErrors({ cpf: 'CPF ou senha incorretos', password: undefined });
+          cpfInputRef.current?.focus();
+        }
       }
     } catch (error) {
       setErrors({ cpf: 'Ocorreu um erro ao fazer login', password: '' });
@@ -83,82 +97,84 @@ export default function LoginScreen() {
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
-            justifyContent: 'center',
             paddingHorizontal: 24,
+            paddingVertical: 24,
           }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ marginBottom: 48 }}>
-            <Image
-              source={require('@/assets/images/logo.png')}
-              style={{
-                width: 80,
-                height: 80,
-                alignSelf: 'center',
-                marginBottom: 12,
-              }}
-              resizeMode="contain"
-            />
+          <View style={{ flex: 1, justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, justifyContent: 'center' }}>
+              <View style={{ marginBottom: 48 }}>
+                <Image
+                  source={require('@/assets/images/logo.png')}
+                  style={{
+                    width: 80,
+                    height: 80,
+                    alignSelf: 'center',
+                    marginBottom: 12,
+                  }}
+                  resizeMode="contain"
+                />
+                <Text style={{
+                  fontSize: 16,
+                  color: Colors.textSecondary,
+                  textAlign: 'center',
+                }}>
+                  Faça login para continuar
+                </Text>
+              </View>
+
+              <View style={{ marginBottom: 32 }}>
+                <Input
+                  ref={cpfInputRef}
+                  label="CPF"
+                  value={cpf}
+                  onChangeText={formatCPF}
+                  placeholder="Digite seu CPF"
+                  keyboardType="numeric"
+                  maxLength={14}
+                  leftIcon="person-outline"
+                  error={errors.cpf}
+                />
+
+                <Input
+                  ref={passwordInputRef}
+                  label="Senha"
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    if (errors.password && text.trim()) {
+                      setErrors(prev => ({ ...prev, password: undefined }));
+                    }
+                  }}
+                  placeholder="Digite sua senha"
+                  secureTextEntry={!showPassword}
+                  leftIcon="lock-closed-outline"
+                  rightIcon={showPassword ? "eye-off-outline" : "eye-outline"}
+                  onRightIconPress={() => setShowPassword(!showPassword)}
+                  error={errors.password}
+                />
+              </View>
+
+              <Button
+                title="Entrar"
+                onPress={handleLogin}
+                loading={loading}
+                style={{ marginBottom: 12 }}
+              />
+            </View>
+
             <Text style={{
-              fontSize: 16,
+              fontSize: 14,
               color: Colors.textSecondary,
               textAlign: 'center',
+              lineHeight: 20,
             }}>
-              Faça login para continuar
+              <Text style={{ fontWeight: '700' }}>Não possui uma conta ou esqueceu sua senha?</Text>{'\n'}
+              Entre em contato com o administrador.
             </Text>
           </View>
-
-          <View style={{ marginBottom: 32 }}>
-            <Input
-              label="CPF"
-              value={cpf}
-              onChangeText={formatCPF}
-              placeholder="Digite seu CPF"
-              keyboardType="numeric"
-              maxLength={14}
-              leftIcon="person-outline"
-              error={errors.cpf}
-            />
-
-            <Input
-              label="Senha"
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                if (errors.password && text.trim()) {
-                  setErrors(prev => ({ ...prev, password: undefined }));
-                }
-              }}
-              placeholder="Digite sua senha"
-              secureTextEntry={!showPassword}
-              leftIcon="lock-closed-outline"
-              rightIcon={showPassword ? "eye-off-outline" : "eye-outline"}
-              onRightIconPress={() => setShowPassword(!showPassword)}
-              error={errors.password}
-            />
-
-            <Pressable onPress={() => router.push('/(auth)/recover-password')} style={{ alignSelf: 'flex-end', marginTop: 6 }}>
-              <Text style={{ color: Colors.primary, fontSize: 14 }}>Esqueci minha senha</Text>
-            </Pressable>
-          </View>
-
-          <Button
-            title="Entrar"
-            onPress={handleLogin}
-            loading={loading}
-            style={{ marginBottom: 24 }}
-          />
-
-          <Text style={{
-            fontSize: 14,
-            color: Colors.textSecondary,
-            textAlign: 'center',
-            lineHeight: 20,
-          }}>
-            <Text style={{ fontWeight: '700' }}>Não possui uma conta?</Text>{'\n'}
-            Entre em contato com o administrador.
-          </Text>
         </ScrollView>
       </View>
     </>

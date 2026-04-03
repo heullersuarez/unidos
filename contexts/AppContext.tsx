@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { AuthUser, CreatePlayerInput, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
-import { ApiClient, ApiError } from '@/utils/api';
+import { ApiClient, ApiError, BASE_URL } from '@/utils/api';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking, RankingPointsConfig } from '@/utils/ranking';
 
@@ -171,7 +171,7 @@ interface AppContextType {
   settings: Settings;
   loading: boolean;
 
-  login: (cpf: string, password: string) => Promise<{ success: boolean; mustChangePassword?: boolean }>;
+  login: (cpf: string, password: string) => Promise<{ success: boolean; mustChangePassword?: boolean; error?: string }>;
   logout: () => Promise<void>;
   addPlayer: (player: CreatePlayerInput) => Promise<void>;
   updatePlayer: (id: string, updates: Partial<Player>) => Promise<void>;
@@ -247,7 +247,15 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         ApiClient.get<any>('/settings'),
       ]);
 
-      const mappedPlayers: Player[] = playersData.map(p => ({ ...p, password: '' }));
+      const mappedPlayers: Player[] = playersData.map(p => ({
+        ...p,
+        password: '',
+        profilePhoto: p.profilePhoto
+          ? p.profilePhoto.startsWith('http') || p.profilePhoto.startsWith('data:')
+            ? p.profilePhoto
+            : `${BASE_URL}/${p.profilePhoto}`
+          : p.profilePhoto,
+      }));
       const mappedMatches: Match[] = matchesData.map(apiMatchToMatch);
       const mappedTransactions: FinancialTransaction[] = financialData.map(apiTransactionToTransaction);
       const mappedPayments: MonthlyPayment[] = paymentsData.map(apiPaymentToPayment);
@@ -296,15 +304,15 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     init();
   }, []);
 
-  const login = async (cpf: string, password: string): Promise<{ success: boolean; mustChangePassword?: boolean }> => {
+  const login = async (cpf: string, password: string): Promise<{ success: boolean; mustChangePassword?: boolean; error?: string }> => {
     try {
-      const authUser = await AuthService.login(cpf, password);
-      if (authUser) {
-        setUser(authUser);
+      const result = await AuthService.login(cpf, password);
+      if (result.user) {
+        setUser(result.user);
         await refreshData();
-        return { success: true, mustChangePassword: authUser.mustChangePassword };
+        return { success: true, mustChangePassword: result.user.mustChangePassword };
       }
-      return { success: false };
+      return { success: false, error: result.error };
     } catch (error) {
       console.error('Login error:', error);
       return { success: false };

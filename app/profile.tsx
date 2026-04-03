@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '@/contexts/AppContext';
 import { AuthService } from '@/utils/auth';
+import { ApiError } from '@/utils/api';
 import { format, parseISO, differenceInYears } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
@@ -15,6 +16,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Dialog from '@/components/ui/Dialog';
 import { Skeleton, SkeletonCircle } from '@/components/Skeleton';
+import { unmaskDigits } from '@/utils/mask';
 
 export default function ProfileScreen() {
   const { user, players, ranking, updatePlayer, trophies, playerTrophies } = useApp();
@@ -76,31 +78,6 @@ export default function ProfileScreen() {
     }
   }, [players, ranking]);
 
-  // Password strength helpers (same policy as first-login change)
-  const pwScore = useMemo(() => {
-    const pw = passwords.new || '';
-    const lengthOK = pw.length >= 8;
-    const hasLower = /[a-z]/.test(pw);
-    const hasUpper = /[A-Z]/.test(pw);
-    const hasNumber = /\d/.test(pw);
-    const hasSymbol = /[^\da-zA-Z]/.test(pw);
-    const checks = [hasLower, hasUpper, hasNumber, hasSymbol].filter(Boolean).length;
-    const valid = lengthOK && checks >= 3;
-    let label = 'Muito fraca';
-    let color = Colors.error;
-    let width: string = '10%';
-    const count = (lengthOK ? 1 : 0) + checks; // rough scale
-    if (count >= 5) { label = 'Muito forte'; color = Colors.success; width = '100%'; }
-    else if (count === 4) { label = 'Forte'; color = Colors.success; width = '80%'; }
-    else if (count === 3) { label = 'Média'; color = Colors.warning; width = '60%'; }
-    else if (count === 2) { label = 'Fraca'; color = '#ff8844'; width = '40%'; }
-    else { label = 'Muito fraca'; color = Colors.error; width = '20%'; }
-    return { lengthOK, hasLower, hasUpper, hasNumber, hasSymbol, valid, label, color, width };
-  }, [passwords.new]);
-
-  const confirmValid = passwords.confirm.length > 0 && passwords.new === passwords.confirm;
-  const canSubmitPw = pwScore.valid && confirmValid && passwords.current.trim().length > 0 && !loading;
-
   const handleChangePassword = async () => {
     // Reset errors
     setPasswordErrors({ current: '', new: '', confirm: '' });
@@ -117,30 +94,34 @@ export default function ProfileScreen() {
       return;
     }
 
-    // Política de senha: 8+ e pelo menos 3 tipos (minúscula, maiúscula, número, símbolo)
-    if (!pwScore.valid) {
-      setPasswordErrors(prev => ({ ...prev, new: 'Senha fraca. Use 8+ caracteres e combine letras, números e símbolos' }));
+    if (passwords.new === '123456') {
+      setPasswordErrors(prev => ({ ...prev, new: 'Digite uma senha mais segura' }));
       return;
     }
 
-    if (!player || player.password !== passwords.current) {
-      setPasswordErrors(prev => ({ ...prev, current: 'Senha atual incorreta' }));
+    if (passwords.new.length < 6) {
+      setPasswordErrors(prev => ({ ...prev, new: 'A senha deve ter no mínimo 6 caracteres' }));
+      return;
+    }
+
+    if (passwords.new === passwords.current) {
+      setPasswordErrors(prev => ({ ...prev, new: 'A nova senha não pode ser igual à senha atual' }));
       return;
     }
 
     setLoading(true);
     try {
-      const success = await AuthService.changePassword(player.id, passwords.new);
-      if (success) {
-        setDialog({ visible: true, title: 'Sucesso', message: 'Senha alterada com sucesso', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-        setPasswords({ current: '', new: '', confirm: '' });
-        setPasswordErrors({ current: '', new: '', confirm: '' });
-        setShowPasswordChange(false);
-      } else {
-        setPasswordErrors(prev => ({ ...prev, current: 'Não foi possível alterar a senha' }));
-      }
+      await AuthService.changePassword(passwords.current, passwords.new);
+      setDialog({ visible: true, title: 'Sucesso', message: 'Senha alterada com sucesso', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      setPasswords({ current: '', new: '', confirm: '' });
+      setPasswordErrors({ current: '', new: '', confirm: '' });
+      setShowPasswordChange(false);
     } catch (error) {
-      setPasswordErrors(prev => ({ ...prev, current: 'Ocorreu um erro ao alterar a senha' }));
+      if (error instanceof ApiError && (error.status === 400 || error.status === 401)) {
+        setPasswordErrors(prev => ({ ...prev, current: 'Senha atual incorreta' }));
+      } else {
+        setPasswordErrors(prev => ({ ...prev, current: 'Ocorreu um erro ao alterar a senha' }));
+      }
     } finally {
       setLoading(false);
     }
@@ -176,7 +157,7 @@ export default function ProfileScreen() {
     try {
       setPhotoLoading(true);
       await updatePlayer(player.id, {
-        profilePhoto: undefined,
+        profilePhoto: '',
       });
       setDialog({ visible: true, title: 'Sucesso', message: 'Foto de perfil removida!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } catch (error) {
@@ -206,17 +187,22 @@ export default function ProfileScreen() {
             allowsEditing: true,
             aspect: [1, 1],
             quality: 0.8,
+            base64: true,
           })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             allowsEditing: true,
             aspect: [1, 1],
             quality: 0.8,
+            base64: true,
           });
 
       if (!result.canceled && player) {
+        const asset = result.assets[0];
+        const mimeType = asset.mimeType ?? 'image/jpeg';
+        const dataUrl = `data:${mimeType};base64,${asset.base64}`;
         await updatePlayer(player.id, {
-          profilePhoto: result.assets[0].uri,
+          profilePhoto: dataUrl,
         });
         setDialog({ visible: true, title: 'Sucesso', message: 'Foto de perfil atualizada!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       }
@@ -268,6 +254,22 @@ export default function ProfileScreen() {
 
   const age = differenceInYears(new Date(), parseISO(displayPlayer.birthDate));
   const formattedBirthDate = format(parseISO(displayPlayer.birthDate), 'dd/MM/yyyy');
+  const formattedPhoneNumber = useMemo(() => {
+    const rawPhone = displayPlayer.phoneNumber?.trim();
+    if (!rawPhone) return '';
+
+    const digits = unmaskDigits(rawPhone).slice(0, 11);
+
+    if (digits.length === 11) {
+      return digits.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+    }
+
+    if (digits.length === 10) {
+      return digits.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+    }
+
+    return rawPhone;
+  }, [displayPlayer.phoneNumber]);
 
   return (
     <>
@@ -782,7 +784,7 @@ export default function ProfileScreen() {
                     color: Colors.text,
                     fontWeight: '500',
                   }}>
-                    {displayPlayer.phoneNumber}
+                    {formattedPhoneNumber}
                   </Text>
                 </View>
               </View>
@@ -870,28 +872,13 @@ export default function ProfileScreen() {
                       setPasswords(prev => ({ ...prev, new: text }));
                       if (passwordErrors.new) setPasswordErrors(prev => ({ ...prev, new: '' }));
                     }}
-                    placeholder="Mínimo 8 caracteres"
+                    placeholder="Mínimo 6 caracteres"
                     secureTextEntry={!showNewPw}
                     leftIcon="key-outline"
                     rightIcon={showNewPw ? 'eye-off-outline' : 'eye-outline'}
                     onRightIconPress={() => setShowNewPw(!showNewPw)}
                     error={passwordErrors.new}
                   />
-    
-                  {/* Medidor de força */}
-                  <View style={{ marginTop: -8, marginBottom: 12 }}>
-                    <View style={{ height: 8, backgroundColor: Colors.border, borderRadius: 8, overflow: 'hidden' }}>
-                      <View style={{ height: 8, width: pwScore.width as any, backgroundColor: pwScore.color }} />
-                    </View>
-                    <Text style={{ marginTop: 6, color: Colors.textSecondary, fontSize: 12 }}>Força: {pwScore.label}</Text>
-                    <View style={{ marginTop: 8 }}>
-                      <Text style={{ color: pwScore.lengthOK ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• 8+ caracteres</Text>
-                      <Text style={{ color: pwScore.hasLower ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras minúsculas</Text>
-                      <Text style={{ color: pwScore.hasUpper ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Letras maiúsculas</Text>
-                      <Text style={{ color: pwScore.hasNumber ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Números</Text>
-                      <Text style={{ color: pwScore.hasSymbol ? Colors.success : Colors.textSecondary, fontSize: 12 }}>• Símbolos</Text>
-                    </View>
-                  </View>
     
                   <Input
                     label="Confirmar nova senha"
@@ -912,7 +899,7 @@ export default function ProfileScreen() {
                     title="Alterar Senha"
                     onPress={handleChangePassword}
                     loading={loading}
-                    disabled={!canSubmitPw}
+                    disabled={loading}
                     style={{ marginTop: 8 }}
                   />
                 </>

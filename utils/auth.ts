@@ -8,7 +8,7 @@ export const AuthService = {
   async login(
     cpf: string,
     password: string,
-  ): Promise<(AuthUser & { mustChangePassword: boolean }) | null> {
+  ): Promise<{ user?: AuthUser & { mustChangePassword: boolean }; error?: string }> {
     try {
       const data = await ApiClient.post<{
         token: string;
@@ -33,10 +33,10 @@ export const AuthService = {
       };
 
       await AsyncStorage.setItem(USER_KEY, JSON.stringify(authUser));
-      return authUser;
+      return { user: authUser };
     } catch (error) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 400)) {
-        return null;
+        return { error: error.message };
       }
       throw error;
     }

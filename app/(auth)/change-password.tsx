@@ -10,7 +10,7 @@ import Dialog from '@/components/ui/Dialog';
 import { AuthService } from '@/utils/auth';
 
 function passwordScore(pw: string) {
-  const lengthOK = pw.length >= 8;
+  const lengthOK = pw.length >= 6;
   const hasLower = /[a-z]/.test(pw);
   const hasUpper = /[A-Z]/.test(pw);
   const hasNumber = /\d/.test(pw);
@@ -29,6 +29,7 @@ export default function ChangePasswordScreen() {
   const [showPw, setShowPw] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [errors, setErrors] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
@@ -39,11 +40,32 @@ export default function ChangePasswordScreen() {
   }, [user]);
 
   const matchValid = newPassword.length > 0 && newPassword === confirmPassword;
-  const canSubmit = currentPassword.length > 0 && newPassword.length >= 8 && matchValid && !loading;
+  const canSubmit = currentPassword.length >= 6 && newPassword.length >= 6 && matchValid && currentPassword !== newPassword;
 
   const handleSubmit = async () => {
     if (!user) return;
-    if (!canSubmit) return;
+    setSubmitAttempted(true);
+
+    const nextErrors = { currentPassword: '', newPassword: '', confirmPassword: '' };
+
+    if (currentPassword.trim().length < 6) {
+      nextErrors.currentPassword = 'Senha incorreta';
+    }
+    if (newPassword.trim().length < 6) {
+      nextErrors.newPassword = 'A nova senha deve ter pelo menos 6 caracteres';
+    }
+    if (currentPassword === newPassword && newPassword.length > 0) {
+      nextErrors.newPassword = 'A nova senha não pode ser igual à senha atual';
+    }
+    if (!matchValid) {
+      nextErrors.confirmPassword = 'As senhas não coincidem';
+    }
+
+    if (nextErrors.currentPassword || nextErrors.newPassword || nextErrors.confirmPassword) {
+      setErrors(nextErrors);
+      return;
+    }
+    if (!canSubmit || loading) return;
 
     setLoading(true);
     setErrors({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -122,7 +144,7 @@ export default function ChangePasswordScreen() {
               setNewPassword(text);
               if (errors.newPassword) setErrors(prev => ({ ...prev, newPassword: '' }));
             }}
-            placeholder="Mínimo 8 caracteres"
+            placeholder="Mínimo 6 caracteres"
             secureTextEntry={!showPw}
             leftIcon="lock-closed-outline"
             rightIcon={showPw ? 'eye-off-outline' : 'eye-outline'}
@@ -143,10 +165,10 @@ export default function ChangePasswordScreen() {
             leftIcon="lock-closed-outline"
             rightIcon={showConfirm ? 'eye-off-outline' : 'eye-outline'}
             onRightIconPress={() => setShowConfirm(!showConfirm)}
-            error={errors.confirmPassword || (confirmPassword.length > 0 && newPassword !== confirmPassword ? 'As senhas não coincidem' : undefined)}
+            error={submitAttempted ? errors.confirmPassword : ''}
           />
 
-          <Button title="Salvar nova senha" onPress={handleSubmit} loading={loading} disabled={!canSubmit} />
+          <Button title="Salvar nova senha" onPress={handleSubmit} loading={loading} />
         </ScrollView>
       </View>
     </>

@@ -44,7 +44,7 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
 
     // Se não há usuário logado, redirecionar para login
     if (!user) {
-      const publicAuthScreens = new Set(['login', 'recover-password']);
+      const publicAuthScreens = new Set(['login']);
       if (!inAuthGroup || !publicAuthScreens.has(String(authScreen))) {
         router.replace('/(auth)/login');
       }
