@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS: Settings = {
     goal: 1,
     manOfTheMatch: 5,
     monthlyPayment: 5,
+    quiz: 0,
     yellowCard: -1,
     secondYellowCard: -3,
     redCard: -2,
@@ -122,6 +123,7 @@ function apiSettingsToSettings(s: any): Settings {
       goal: s.pointsGoal,
       manOfTheMatch: s.pointsManOfMatch,
       monthlyPayment: s.pointsMonthlyPayment,
+      quiz: s.pointsQuiz ?? 0,
       yellowCard: s.pointsYellowCard,
       secondYellowCard: s.pointsSecondYellow,
       redCard: s.pointsRedCard,
@@ -147,6 +149,7 @@ function settingsToApiPayload(settings: Partial<Settings>): object {
     if (rp.goal !== undefined) payload.pointsGoal = rp.goal;
     if (rp.manOfTheMatch !== undefined) payload.pointsManOfMatch = rp.manOfTheMatch;
     if (rp.monthlyPayment !== undefined) payload.pointsMonthlyPayment = rp.monthlyPayment;
+    if (rp.quiz !== undefined) payload.pointsQuiz = rp.quiz;
     if (rp.yellowCard !== undefined) payload.pointsYellowCard = rp.yellowCard;
     if (rp.secondYellowCard !== undefined) payload.pointsSecondYellow = rp.secondYellowCard;
     if (rp.redCard !== undefined) payload.pointsRedCard = rp.redCard;
@@ -235,6 +238,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         suspensionsData,
         trophiesData,
         playerTrophiesData,
+        quizzesData,
         settingsData,
       ] = await Promise.all([
         ApiClient.get<any[]>('/players'),
@@ -244,6 +248,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         ApiClient.get<any[]>('/suspensions'),
         ApiClient.get<any[]>('/trophies'),
         ApiClient.get<any[]>('/player-trophies'),
+        ApiClient.get<any[]>('/quizzes'),
         ApiClient.get<any>('/settings'),
       ]);
 
@@ -264,6 +269,18 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       const mappedPlayerTrophies: PlayerTrophy[] = playerTrophiesData;
       const mappedSettings: Settings = apiSettingsToSettings(settingsData);
 
+      const quizCorrectAnswersByPlayer: Record<string, number> = {};
+      quizzesData.forEach((quiz: any) => {
+        if (quiz.isDeleted) return;
+        const answers = Array.isArray(quiz.answers) ? quiz.answers : [];
+        answers.forEach((answer: any) => {
+          if (!answer.isCorrect || answer.isInvalidated) return;
+          const playerId = answer.playerId;
+          if (!playerId) return;
+          quizCorrectAnswersByPlayer[playerId] = (quizCorrectAnswersByPlayer[playerId] || 0) + 1;
+        });
+      });
+
       setPlayers(mappedPlayers);
       setMatches(mappedMatches);
       setFinancialTransactions(mappedTransactions);
@@ -281,6 +298,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         mappedPlayerTrophies,
         mappedTrophies,
         mappedSettings.rankingPoints,
+        quizCorrectAnswersByPlayer,
       );
       setRanking(rankingData);
     } catch (error) {

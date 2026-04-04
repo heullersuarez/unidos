@@ -20,6 +20,7 @@ export default function SettingsScreen() {
     goal: 1,
     manOfTheMatch: 5,
     monthlyPayment: 5,
+    quiz: 0,
     yellowCard: -1,
     secondYellowCard: -3,
     redCard: -2,
@@ -28,7 +29,7 @@ export default function SettingsScreen() {
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [editDialog, setEditDialog] = useState(false);
   const [editCardDialog, setEditCardDialog] = useState<'yellow' | 'secondYellow' | 'red' | null>(null);
-  const [editRankingDialog, setEditRankingDialog] = useState<'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal' | null>(null);
+  const [editRankingDialog, setEditRankingDialog] = useState<'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal' | null>(null);
   const [tempValue, setTempValue] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -142,7 +143,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleEditRankingPoint = (pointType: 'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal') => {
+  const handleEditRankingPoint = (pointType: 'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal') => {
     setTempValue(rankingPoints[pointType].toString());
     setEditRankingDialog(pointType);
   };
@@ -190,7 +191,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const getRankingPointLabel = (pointType: 'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal' | null) => {
+  const getRankingPointLabel = (pointType: 'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal' | null) => {
     switch (pointType) {
       case 'presence': return 'Presença em partida';
       case 'victory': return 'Vitória';
@@ -198,6 +199,7 @@ export default function SettingsScreen() {
       case 'goal': return 'Gol marcado';
       case 'manOfTheMatch': return 'Craque do jogo';
       case 'monthlyPayment': return 'Mensalidade paga';
+      case 'quiz': return 'Acerto no quiz';
       case 'yellowCard': return 'Cartão amarelo';
       case 'secondYellowCard': return 'Expulsão por 2 amarelos';
       case 'redCard': return 'Cartão vermelho direto';
@@ -692,6 +694,40 @@ export default function SettingsScreen() {
                   color: Colors.success,
                 }}>
                   +{rankingPoints.monthlyPayment} {rankingPoints.monthlyPayment === 1 ? 'ponto' : 'pontos'} por mês
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={20}
+                color={Colors.textMuted}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 12,
+                paddingLeft: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: Colors.border,
+              }}
+              onPress={() => handleEditRankingPoint('quiz')}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '500',
+                  color: Colors.text,
+                  marginBottom: 4,
+                }}>
+                  Acerto no quiz
+                </Text>
+                <Text style={{
+                  fontSize: 14,
+                  color: Colors.success,
+                }}>
+                  +{rankingPoints.quiz} {rankingPoints.quiz === 1 ? 'ponto' : 'pontos'} por acerto
                 </Text>
               </View>
               <Ionicons

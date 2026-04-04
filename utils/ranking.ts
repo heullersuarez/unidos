@@ -8,6 +8,7 @@ export interface RankingPointsConfig {
   goal: number;
   manOfTheMatch: number;
   monthlyPayment: number;
+  quiz: number;
   yellowCard: number;
   secondYellowCard: number;
   redCard: number;
@@ -22,6 +23,7 @@ const DEFAULT_RANKING_POINTS: RankingPointsConfig = {
   goal: 1,
   manOfTheMatch: 5,
   monthlyPayment: 5,
+  quiz: 0,
   yellowCard: -1,
   secondYellowCard: -3,
   redCard: -2,
@@ -35,6 +37,7 @@ export const calculatePlayerRanking = async (
   playerTrophies: PlayerTrophy[] = [],
   trophies: Trophy[] = [],
   rankingPointsConfig: RankingPointsConfig = DEFAULT_RANKING_POINTS,
+  quizCorrectAnswersByPlayer: Record<string, number> = {},
 ): Promise<RankingEntry[]> => {
   const currentYear = getYear(new Date());
   
@@ -62,6 +65,7 @@ export const calculatePlayerRanking = async (
     let secondYellowCardsPoints = 0;
     let redCardsPoints = 0;
     let manOfTheMatchPoints = 0;
+    let quizPoints = 0;
     let trophyPoints = 0;
 
     matches.forEach(match => {
@@ -161,6 +165,10 @@ export const calculatePlayerRanking = async (
     const monthlyPaymentPoints = paidMonthlyPayments.length * rankingPointsConfig.monthlyPayment;
     points += monthlyPaymentPoints;
 
+    const correctQuizAnswers = quizCorrectAnswersByPlayer[player.id] ?? 0;
+    quizPoints = correctQuizAnswers * rankingPointsConfig.quiz;
+    points += quizPoints;
+
     // Taças: pontos conforme configurado em cada taça, multiplicado pela quantidade
     const playerTrophiesData = playerTrophies.filter(pt => pt.playerId === player.id);
     
@@ -200,6 +208,7 @@ export const calculatePlayerRanking = async (
         secondYellowCards: secondYellowCardsPoints,
         redCards: redCardsPoints,
         monthlyPayment: monthlyPaymentPoints,
+        quiz: quizPoints,
         manOfTheMatch: manOfTheMatchPoints,
         trophies: trophyPoints,
       },

@@ -130,6 +130,7 @@ export interface PointsBreakdown {
   secondYellowCards: number;
   redCards: number;
   monthlyPayment: number;
+  quiz: number;
   manOfTheMatch: number;
   trophies: number;
 }
@@ -174,6 +175,14 @@ export interface Quiz {
   options: string[];
   correctAnswer: string;
   isActive: boolean;
+  hasBeenActivated: boolean;
+  isDeleted: boolean;
+  deletedAt?: string;
+  totalInteractions?: number;
+  correctInteractions?: number;
+  wrongInteractions?: number;
+  correctPlayers?: { id: string; name: string }[];
+  wrongPlayers?: { id: string; name: string }[];
   createdAt: string;
   updatedAt: string;
 }
