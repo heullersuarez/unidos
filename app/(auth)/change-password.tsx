@@ -168,7 +168,7 @@ export default function ChangePasswordScreen() {
             error={submitAttempted ? errors.confirmPassword : ''}
           />
 
-          <Button title="Salvar nova senha" onPress={handleSubmit} loading={loading} />
+          <Button style={{ marginTop: 24 }} title="Salvar nova senha" onPress={handleSubmit} loading={loading} />
         </ScrollView>
       </View>
     </>
