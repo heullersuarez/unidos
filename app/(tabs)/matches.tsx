@@ -18,6 +18,8 @@ export default function MatchesScreen() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [recentFilter, setRecentFilter] = useState<'all' | 'novos' | 'veteranos'>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [overviewOpen, setOverviewOpen] = useState(true);
 
   React.useEffect(() => {
@@ -52,14 +54,6 @@ export default function MatchesScreen() {
   const handleViewMatch = (matchId: string) => {
     router.push({
       pathname: '/match-details',
-      params: { id: matchId }
-    });
-  };
-
-  const handleEditMatch = (e: any, matchId: string) => {
-    e.stopPropagation?.();
-    router.push({
-      pathname: '/edit-match',
       params: { id: matchId }
     });
   };
@@ -301,7 +295,7 @@ export default function MatchesScreen() {
                   return (
                     <TouchableOpacity
                       key={key}
-                      onPress={() => setRecentFilter(key)}
+                      onPress={() => { setRecentFilter(key); setCurrentPage(1); }}
                       style={{
                         paddingVertical: 8,
                         paddingHorizontal: 12,
@@ -323,17 +317,21 @@ export default function MatchesScreen() {
                 })}
               </View>
 
-              {matches
-                .filter((m) => (recentFilter === 'all' ? true : m.category === recentFilter))
-                .sort((a, b) => {
-                  const dateComparison = new Date(b.date).getTime() - new Date(a.date).getTime();
-                  if (dateComparison !== 0) return dateComparison;
-                  // Se as datas são iguais, veteranos vem antes de novos
-                  if (a.category === 'veteranos' && b.category === 'novos') return -1;
-                  if (a.category === 'novos' && b.category === 'veteranos') return 1;
-                  return 0;
-                })
-                .map((match) => (
+              {(() => {
+                const filteredMatches = matches
+                  .filter((m) => (recentFilter === 'all' ? true : m.category === recentFilter))
+                  .sort((a, b) => {
+                    const dateComparison = new Date(b.date).getTime() - new Date(a.date).getTime();
+                    if (dateComparison !== 0) return dateComparison;
+                    if (a.category === 'veteranos' && b.category === 'novos') return -1;
+                    if (a.category === 'novos' && b.category === 'veteranos') return 1;
+                    return 0;
+                  });
+                const totalPages = Math.ceil(filteredMatches.length / PAGE_SIZE);
+                const pageMatches = filteredMatches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+                return (
+                  <>
+                  {pageMatches.map((match) => (
                   <TouchableOpacity 
                     key={match.id}
                     onPress={() => handleViewMatch(match.id)}
@@ -378,42 +376,7 @@ export default function MatchesScreen() {
                           </View>
                         </View>
 
-                        {user?.isAdmin && (
-                          <View style={{ flexDirection: 'row' }}>
-                            <TouchableOpacity
-                              onPress={(e: any) => handleEditMatch(e, match.id)}
-                              style={{
-                                backgroundColor: Colors.surface,
-                                borderRadius: 16,
-                                width: 32,
-                                height: 32,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                marginRight: 8,
-                              }}
-                            >
-                              <Ionicons name="pencil" size={16} color={Colors.warning} />
-                            </TouchableOpacity>
 
-                            <TouchableOpacity
-                              onPress={(e: any) => {
-                                e.stopPropagation?.();
-                                handleDeleteMatch(match.id, match.opponents);
-                              }}
-                              style={{
-                                backgroundColor: Colors.surface,
-                                borderRadius: 16,
-                                width: 32,
-                                height: 32,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                              disabled={loading}
-                            >
-                              <Ionicons name="trash" size={16} color={Colors.error} />
-                            </TouchableOpacity>
-                          </View>
-                        )}
                       </View>
 
                       <View style={{
@@ -480,6 +443,38 @@ export default function MatchesScreen() {
                     </Card>
                   </TouchableOpacity>
                 ))}
+                  {totalPages > 1 && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: 8, marginBottom: 8 }}>
+                      <TouchableOpacity
+                        onPress={() => setCurrentPage(p => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        style={{
+                          width: 36, height: 36, borderRadius: 18,
+                          backgroundColor: currentPage === 1 ? Colors.surface : Colors.primary,
+                          alignItems: 'center', justifyContent: 'center',
+                        }}
+                      >
+                        <Ionicons name="chevron-back" size={18} color={currentPage === 1 ? Colors.textSecondary : Colors.background} />
+                      </TouchableOpacity>
+                      <Text style={{ color: Colors.text, fontSize: 13, fontWeight: '600' }}>
+                        {currentPage} / {totalPages}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                        disabled={currentPage === totalPages}
+                        style={{
+                          width: 36, height: 36, borderRadius: 18,
+                          backgroundColor: currentPage === totalPages ? Colors.surface : Colors.primary,
+                          alignItems: 'center', justifyContent: 'center',
+                        }}
+                      >
+                        <Ionicons name="chevron-forward" size={18} color={currentPage === totalPages ? Colors.textSecondary : Colors.background} />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  </>
+                );
+              })()}
             </>
           ) : (
             <Card>

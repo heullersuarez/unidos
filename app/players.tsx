@@ -395,22 +395,7 @@ export default function PlayersScreen() {
                     <Ionicons name="pencil" size={18} color={Colors.warning} />
                   </TouchableOpacity>
 
-                  {!player.isAdmin && (
-                    <TouchableOpacity
-                      onPress={() => handleDeletePlayer(player.id, displayName(player))}
-                      style={{
-                        backgroundColor: Colors.surface,
-                        borderRadius: 20,
-                        width: 36,
-                        height: 36,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                      disabled={loading}
-                    >
-                      <Ionicons name="trash" size={18} color={Colors.error} />
-                    </TouchableOpacity>
-                  )}
+
                 </View>
               </View>
               ))

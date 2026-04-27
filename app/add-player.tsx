@@ -612,21 +612,6 @@ export default function AddPlayerScreen() {
             </View>
           </View>
 
-          <View style={{
-            backgroundColor: Colors.surface,
-            paddingHorizontal: 16,
-            borderRadius: 12,
-            marginTop: 16,
-          }}>
-            <Text style={{
-              fontSize: 14,
-              color: Colors.textSecondary,
-              textAlign: 'center',
-              lineHeight: 20,
-            }}>
-            </Text>
-          </View>
-
           <Button
             title="Cadastrar jogador"
             onPress={handleSubmit}

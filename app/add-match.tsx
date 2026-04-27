@@ -23,6 +23,17 @@ const sortPlayersByPosition = (players: any[]) => {
   });
 };
 
+// Sort team player ID list keeping own-category players first, foreign last (stable by insertion order)
+const sortTeamIds = (ids: string[], allPlayers: any[], matchCategory: string) => {
+  return [...ids].sort((a, b) => {
+    const pa = allPlayers.find(p => p.id === a);
+    const pb = allPlayers.find(p => p.id === b);
+    const aForeign = pa && pa.category !== matchCategory ? 1 : 0;
+    const bForeign = pb && pb.category !== matchCategory ? 1 : 0;
+    return aForeign - bForeign;
+  });
+};
+
 // map color names to actual values
 const colorMap: Record<string,string> = {
   green: Colors.success,
@@ -33,6 +44,20 @@ const colorMap: Record<string,string> = {
   white: '#FFFFFF',
   black: '#000000',
   pink: '#FFC0CB',
+};
+
+const ERROR_SCROLL_ORDER = ['date', 'goalsFor', 'goalsAgainst', 'team1', 'team2'] as const;
+const ERROR_SCROLL_OFFSETS: Record<string, number> = {
+  date: 84,
+  goalsFor: 52,
+  goalsAgainst: 52,
+  team1: 0,
+  team2: 0,
+};
+
+type PendingErrorScroll = {
+  key: string;
+  attempt: number;
 };
 
 export default function AddMatchScreen() {
@@ -154,19 +179,52 @@ export default function AddMatchScreen() {
   // Scroll management to first red error
   const scrollRef = useRef<ScrollView>(null);
   const errorAnchors = useRef<Record<string, number>>({});
+  const [pendingErrorScroll, setPendingErrorScroll] = useState<PendingErrorScroll | null>(null);
   const setAnchor = (key: string) => (e: any) => {
     errorAnchors.current[key] = e.nativeEvent.layout.y;
   };
-  const scrollToFirstError = (errs: Record<string, string>) => {
-    const order = ['date', 'goalsFor', 'goalsAgainst', 'team1', 'team2'];
-    const key = order.find(k => !!errs[k]);
-    if (key) {
-      const y = errorAnchors.current[key];
-      if (typeof y === 'number' && scrollRef.current?.scrollTo) {
-        scrollRef.current.scrollTo({ y: Math.max(0, y - 80), animated: true });
-      }
-    }
+  const getFirstErrorKey = (errs: Record<string, string>) => {
+    return ERROR_SCROLL_ORDER.find(key => !!errs[key]) ?? null;
   };
+  const getScrollTargetY = (key: string) => {
+    const errorY = errorAnchors.current[`${key}Error`];
+    const fieldY = errorAnchors.current[key];
+    return typeof errorY === 'number'
+      ? errorY
+      : typeof fieldY === 'number'
+        ? fieldY + (ERROR_SCROLL_OFFSETS[key] ?? 0)
+        : undefined;
+  };
+
+  const scrollToErrorKey = (key: string) => {
+    const y = getScrollTargetY(key);
+
+    if (typeof y === 'number' && scrollRef.current?.scrollTo) {
+      scrollRef.current.scrollTo({ y: Math.max(0, y - 80), animated: true });
+      return true;
+    }
+
+    return false;
+  };
+
+  useEffect(() => {
+    if (!pendingErrorScroll) return;
+
+    const frame = requestAnimationFrame(() => {
+      const didScroll = scrollToErrorKey(pendingErrorScroll.key);
+      if (didScroll || pendingErrorScroll.attempt >= 4) {
+        setPendingErrorScroll(null);
+        return;
+      }
+
+      setPendingErrorScroll({
+        key: pendingErrorScroll.key,
+        attempt: pendingErrorScroll.attempt + 1,
+      });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [errors, pendingErrorScroll, team1Open, team2Open]);
 
   const allAssigned = new Set([...team1.starters, ...team1.subs, ...team2.starters, ...team2.subs]);
   const suspendedIds = new Set(suspensions.map(s => s.playerId));
@@ -330,7 +388,12 @@ export default function AddMatchScreen() {
     const currentErrors = validateForm();
     const hasErrors = Object.keys(currentErrors).length > 0;
     if (hasErrors) {
-      scrollToFirstError(currentErrors);
+      const firstErrorKey = getFirstErrorKey(currentErrors);
+      if (firstErrorKey === 'team1') setTeam1Open(true);
+      if (firstErrorKey === 'team2') setTeam2Open(true);
+      if (firstErrorKey) {
+        setPendingErrorScroll({ key: firstErrorKey, attempt: 0 });
+      }
       return;
     }
 
@@ -905,7 +968,13 @@ export default function AddMatchScreen() {
 
             {/* Mensagens de erro dos campos do placar */}
             {(errors.goalsFor || errors.goalsAgainst) && (
-              <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 6 }}>
+              <View
+                onLayout={(e) => {
+                  setAnchor('goalsForError')(e);
+                  setAnchor('goalsAgainstError')(e);
+                }}
+                style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 6 }}
+              >
                 <Text style={{ fontSize: 12, color: Colors.error }}>
                   {errors.goalsFor || errors.goalsAgainst}
                 </Text>
@@ -1006,10 +1075,9 @@ export default function AddMatchScreen() {
           )}
 
           {/* Time 1 - Jogadores (Accordion) */}
-          <Card style={{ marginBottom: 16 }}>
+          <Card onLayout={setAnchor('team1')} style={{ marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => setTeam1Open(prev => !prev)}
-              onLayout={setAnchor('team1')}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
               <View>
@@ -1031,7 +1099,7 @@ export default function AddMatchScreen() {
                 {([...team1.starters, ...team1.subs]).length === 0 ? (
                   <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhum jogador</Text>
                 ) : (
-                  ([...team1.starters, ...team1.subs]).map(id => {
+                  sortTeamIds([...team1.starters, ...team1.subs], players, category).map(id => {
                     const p = players.find(pl => pl.id === id);
                     if (!p) return null;
                     const hasYellow = lineup.yellowCards.includes(id);
@@ -1130,10 +1198,9 @@ export default function AddMatchScreen() {
           </Card>
 
           {/* Time 2 - Jogadores (Accordion) */}
-          <Card style={{ marginBottom: 16 }}>
+          <Card onLayout={setAnchor('team2')} style={{ marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => setTeam2Open(prev => !prev)}
-              onLayout={setAnchor('team2')}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}
             >
               <View>
@@ -1155,7 +1222,7 @@ export default function AddMatchScreen() {
                 {([ ...team2.starters, ...team2.subs ]).length === 0 ? (
                   <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhum jogador</Text>
                 ) : (
-                  ([...team2.starters, ...team2.subs]).map(id => {
+                  sortTeamIds([...team2.starters, ...team2.subs], players, category).map(id => {
                     const p = players.find(pl => pl.id === id);
                     if (!p) return null;
                     const hasYellow = lineup.yellowCards.includes(id);

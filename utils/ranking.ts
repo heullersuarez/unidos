@@ -1,5 +1,5 @@
 import { Player, Match, MonthlyPayment, RankingEntry, PlayerTrophy, Trophy } from '@/types';
-import { format, getYear } from 'date-fns';
+import { getYear, parseISO } from 'date-fns';
 
 export interface RankingPointsConfig {
   presence: number;
@@ -40,8 +40,12 @@ export const calculatePlayerRanking = async (
   quizCorrectAnswersByPlayer: Record<string, number> = {},
 ): Promise<RankingEntry[]> => {
   const currentYear = getYear(new Date());
-  
-  
+
+  // Ranking é zerado a cada virada de ano — apenas dados do ano corrente pontuam
+  const yearMatches = matches.filter(m => getYear(parseISO(m.date)) === currentYear);
+  const yearPayments = monthlyPayments.filter(mp => mp.year === currentYear);
+  const yearPlayerTrophies = playerTrophies.filter(pt => getYear(parseISO(pt.createdAt)) === currentYear);
+
   // Valores padrão (usados para partidas anteriores à effectiveDate)
   const defaultPoints = DEFAULT_RANKING_POINTS;
 
@@ -68,7 +72,7 @@ export const calculatePlayerRanking = async (
     let quizPoints = 0;
     let trophyPoints = 0;
 
-    matches.forEach(match => {
+    yearMatches.forEach(match => {
       // Consider both legacy fields (starters/substitutes) and new team1/team2 fields
       const starters = match.lineup.starters || [];
       const substitutes = match.lineup.substitutes || [];
@@ -83,6 +87,11 @@ export const calculatePlayerRanking = async (
         || team2Substitutes.includes(player.id);
 
       if (isInLineup) {
+        // Jogadores de outra categoria que jogaram como convidados não pontuam nessa partida
+        if (match.category && player.category !== match.category) {
+          return;
+        }
+
         // Determinar qual configuração de pontos usar
         // Se há effectiveDate e a partida é anterior, usar valores padrão
         // Caso contrário, usar valores configurados
@@ -160,8 +169,8 @@ export const calculatePlayerRanking = async (
       }
     });
 
-    // Mensalidades pagas: sempre usa configuração atual (não tem data específica)
-    const paidMonthlyPayments = monthlyPayments.filter(mp => mp.playerId === player.id && mp.paid);
+    // Mensalidades pagas: apenas do ano corrente
+    const paidMonthlyPayments = yearPayments.filter(mp => mp.playerId === player.id && mp.paid);
     const monthlyPaymentPoints = paidMonthlyPayments.length * rankingPointsConfig.monthlyPayment;
     points += monthlyPaymentPoints;
 
@@ -169,8 +178,8 @@ export const calculatePlayerRanking = async (
     quizPoints = correctQuizAnswers * rankingPointsConfig.quiz;
     points += quizPoints;
 
-    // Taças: pontos conforme configurado em cada taça, multiplicado pela quantidade
-    const playerTrophiesData = playerTrophies.filter(pt => pt.playerId === player.id);
+    // Taças: apenas as atribuídas no ano corrente
+    const playerTrophiesData = yearPlayerTrophies.filter(pt => pt.playerId === player.id);
     
     let totalTrophiesCount = 0;
     playerTrophiesData.forEach(playerTrophy => {

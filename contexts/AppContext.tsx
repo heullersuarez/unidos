@@ -3,6 +3,7 @@ import { AuthUser, CreatePlayerInput, Player, Match, FinancialTransaction, Month
 import { ApiClient, ApiError, BASE_URL } from '@/utils/api';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking, RankingPointsConfig } from '@/utils/ranking';
+import { getYear, parseISO } from 'date-fns';
 
 export interface Settings {
   monthlyFeeAmount: number;
@@ -269,6 +270,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       const mappedPlayerTrophies: PlayerTrophy[] = playerTrophiesData;
       const mappedSettings: Settings = apiSettingsToSettings(settingsData);
 
+      const currentYear = getYear(new Date());
       const quizCorrectAnswersByPlayer: Record<string, number> = {};
       quizzesData.forEach((quiz: any) => {
         if (quiz.isDeleted) return;
@@ -277,6 +279,9 @@ export const AppProvider = ({ children }: AppProviderProps) => {
           if (!answer.isCorrect || answer.isInvalidated) return;
           const playerId = answer.playerId;
           if (!playerId) return;
+          // Apenas respostas do ano corrente pontuam
+          const answerYear = answer.createdAt ? getYear(parseISO(answer.createdAt)) : currentYear;
+          if (answerYear !== currentYear) return;
           quizCorrectAnswersByPlayer[playerId] = (quizCorrectAnswersByPlayer[playerId] || 0) + 1;
         });
       });

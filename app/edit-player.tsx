@@ -48,6 +48,18 @@ export default function EditPlayerScreen() {
     );
   };
 
+  const applyPhoneMask = (digits: string): string => {
+    const cleaned = digits.replace(/[^\d]/g, '');
+    if (cleaned.length >= 11) {
+      return cleaned.replace(/(\d{2})(\d{5})(\d{4}).*/, '($1) $2-$3');
+    } else if (cleaned.length >= 7) {
+      return cleaned.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3');
+    } else if (cleaned.length >= 3) {
+      return cleaned.replace(/(\d{2})(\d{0,5})/, '($1) $2');
+    }
+    return cleaned;
+  };
+
   useEffect(() => {
     if (player) {
       setFormData({
@@ -56,7 +68,7 @@ export default function EditPlayerScreen() {
         category: player.category || '',
         jerseyNumber: player.jerseyNumber?.toString() || '',
         position: player.position || '',
-        phoneNumber: player.phoneNumber || '',
+        phoneNumber: applyPhoneMask(player.phoneNumber || ''),
         isAdmin: player.isAdmin || false,
       });
     }

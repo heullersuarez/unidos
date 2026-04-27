@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
+import { ApiClient } from '@/utils/api';
 import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
@@ -28,8 +29,11 @@ import { maskDateBR, validateDateBR, brToIsoDate, unmaskDigits, isoToBrDate } fr
 // Ordem das posições conforme o select
 const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral direito', 'Volante', 'Meio-campo', 'Atacante'];
 
-const sortPlayersByPosition = (players: any[]) => {
+const sortPlayersByPosition = (players: any[], matchCategory?: string) => {
   return [...players].sort((a, b) => {
+    const aForeign = matchCategory ? a.category !== matchCategory : false;
+    const bForeign = matchCategory ? b.category !== matchCategory : false;
+    if (aForeign !== bForeign) return aForeign ? 1 : -1;
     return displayName(a).localeCompare(displayName(b));
   });
 };
@@ -40,6 +44,8 @@ export default function EditMatchScreen() {
   const [loading, setLoading] = useState(false);
   
   const match = matches.find(m => m.id === id);
+
+  const [lineupLoaded, setLineupLoaded] = React.useState(false);
 
   const [formData, setFormData] = useState({
     date: match ? isoToBrDate(match.date) : format(new Date(), 'dd/MM/yyyy'),
@@ -105,11 +111,40 @@ export default function EditMatchScreen() {
   const [team2ColorHex, setTeam2ColorHex] = useState<string>(initialTeam2Hex);
 
   // Toggle states for sections
+  // external player search to add players from the other category
+  const [showExternalSearch, setShowExternalSearch] = useState(false);
+  const [externalQuery, setExternalQuery] = useState('');
+  const [searchedQuery, setSearchedQuery] = useState('');
+
   const [relatedOpen, setRelatedOpen] = useState(true);
   const [team1Open, setTeam1Open] = useState(true);
   const [team2Open, setTeam2Open] = useState(true);
   const [observationsOpen, setObservationsOpen] = useState(true);
   const [faltasOpen, setFaltasOpen] = useState(true);
+
+  // Fetch full match with matchPlayers from API
+  React.useEffect(() => {
+    if (!id || lineupLoaded) return;
+    ApiClient.get<any>(`/matches/${id}`)
+      .then(data => {
+        const mp: any[] = data.matchPlayers || [];
+        setLineup({
+          starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map((p: any) => p.playerId),
+          substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map((p: any) => p.playerId),
+          goalScorers: mp.filter(p => Number(p.goals) > 0).map((p: any) => ({ playerId: p.playerId, goals: Number(p.goals) })),
+          yellowCards: mp.filter(p => p.yellowCard).map((p: any) => p.playerId),
+          secondYellowCards: mp.filter(p => p.secondYellowCard).map((p: any) => p.playerId),
+          ownGoals: mp.filter(p => Number(p.ownGoals) > 0).map((p: any) => ({ playerId: p.playerId, goals: Number(p.ownGoals) })),
+          redCards: mp.filter(p => p.redCard).map((p: any) => p.playerId),
+          team1Starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map((p: any) => p.playerId),
+          team1Substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map((p: any) => p.playerId),
+          team2Starters: mp.filter(p => p.team === 'team2' && p.role === 'starter').map((p: any) => p.playerId),
+          team2Substitutes: mp.filter(p => p.team === 'team2' && p.role === 'substitute').map((p: any) => p.playerId),
+        });
+        setLineupLoaded(true);
+      })
+      .catch(() => {});
+  }, [id]);
 
   const scrollRef = useRef<ScrollView>(null);
   const errorAnchors = useRef<Record<string, number>>({});
@@ -155,12 +190,19 @@ export default function EditMatchScreen() {
 
   const allAssigned = new Set([...lineup.team1Starters, ...lineup.team1Substitutes, ...lineup.team2Starters, ...lineup.team2Substitutes]);
   const suspendedIds = new Set(suspensions.map(s => s.playerId));
+
+  const externalCandidates = searchedQuery.trim() === '' ? [] : players.filter(p =>
+    match?.category && p.category !== match.category &&
+    !allAssigned.has(p.id) &&
+    !suspendedIds.has(p.id) &&
+    (displayName(p).toLowerCase().includes(searchedQuery.toLowerCase()) || p.fullName.toLowerCase().includes(searchedQuery.toLowerCase()))
+  );
   const relatedPlayers = players.filter(p => {
     const categoryOk = match?.category ? p.category === match.category : true;
     return categoryOk && !allAssigned.has(p.id) && !suspendedIds.has(p.id);
   });
-  const team1Players = sortPlayersByPosition(players.filter(p => lineup.team1Starters.includes(p.id) || lineup.team1Substitutes.includes(p.id)));
-  const team2Players = sortPlayersByPosition(players.filter(p => lineup.team2Starters.includes(p.id) || lineup.team2Substitutes.includes(p.id)));
+  const team1Players = sortPlayersByPosition(players.filter(p => lineup.team1Starters.includes(p.id) || lineup.team1Substitutes.includes(p.id)), match.category);
+  const team2Players = sortPlayersByPosition(players.filter(p => lineup.team2Starters.includes(p.id) || lineup.team2Substitutes.includes(p.id)), match.category);
 
   const handleDialogConfirm = () => {
     if (dialog.title === 'Gols marcados') {
@@ -232,6 +274,18 @@ export default function EditMatchScreen() {
       cancelText: 'Cancelar',
       onCancel: () => setDialog({ visible: false, title: '' }),
     });
+  };
+
+  const assignExternalTo = (team: 'team1' | 'team2', playerId: string) => {
+    removeFromLineup(playerId);
+    const fieldName = team === 'team1' ? 'team1Starters' : 'team2Starters';
+    setLineup(prev => ({
+      ...prev,
+      [fieldName]: [...(prev[fieldName] as string[]), playerId],
+    }));
+    setShowExternalSearch(false);
+    setExternalQuery('');
+    setSearchedQuery('');
   };
 
   const assignTo = (team: 'team1' | 'team2', role: 'starters' | 'substitutes', playerId: string) => {
@@ -729,18 +783,8 @@ export default function EditMatchScreen() {
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
                       </View>
                       <View style={{ flexDirection: 'row' }}>
-                        <TouchableOpacity
-                          onPress={() => assignTo('team1', 'starters', player.id)}
-                          style={{ backgroundColor: Colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, marginHorizontal: 4 }}
-                        >
-                          <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>Time 1</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => assignTo('team2', 'starters', player.id)}
-                          style={{ backgroundColor: '#ffffff', borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, marginHorizontal: 4 }}
-                        >
-                          <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>Time 2</Text>
-                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => assignTo('team1', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: team1ColorHex, borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                        <TouchableOpacity onPress={() => assignTo('team2', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: team2ColorHex, borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
                       </View>
                     </View>
                   ))}
@@ -748,6 +792,53 @@ export default function EditMatchScreen() {
               )
             )}
           </Card>
+
+          {/* Card para adicionar jogador da categoria oposta */}
+          {match?.category && (
+            <Card style={{ marginBottom: 16 }}>
+              <TouchableOpacity onPress={() => setShowExternalSearch(prev => !prev)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>{match.category === 'veteranos' ? 'Adicionar +novo' : 'Adicionar veterano'}</Text>
+                <Ionicons name={showExternalSearch ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
+              </TouchableOpacity>
+
+              {showExternalSearch && (
+                <View style={{ marginTop: 20 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput
+                      value={externalQuery}
+                      onChangeText={setExternalQuery}
+                      placeholder="Buscar jogador por nome"
+                      style={{ flex: 1, height: 40, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 8, backgroundColor: Colors.surface, color: Colors.textSecondary }}
+                      placeholderTextColor={Colors.textSecondary}
+                    />
+                    <TouchableOpacity onPress={() => setSearchedQuery(externalQuery.trim())} style={{ backgroundColor: Colors.primary, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name="search" size={18} color={Colors.background} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={{ marginTop: 8 }}>
+                    {searchedQuery.trim() === '' ? null : externalCandidates.length === 0 ? (
+                      <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Nenhum jogador encontrado</Text>
+                    ) : (
+                      externalCandidates.map(p => (
+                        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+                          <View>
+                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(p)}</Text>
+                            <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
+                            <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{p.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
+                          </View>
+                          <View style={{ flexDirection: 'row' }}>
+                            <TouchableOpacity onPress={() => assignExternalTo('team1', p.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: team1ColorHex, borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                            <TouchableOpacity onPress={() => assignExternalTo('team2', p.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: team2ColorHex, borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                          </View>
+                        </View>
+                      ))
+                    )}
+                  </View>
+                </View>
+              )}
+            </Card>
+          )}
 
           {/* Time 1 */}
           <Card style={{ marginBottom: 16 }}>
@@ -793,7 +884,14 @@ export default function EditMatchScreen() {
                             {isManOfTheMatch && (
                               <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                             )}
-                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
+                            <View style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                              {match?.category && player.category !== match.category && (
+                                <View style={{ backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginBottom: 4 }}>
+                                  <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{player.category === 'novos' ? '+Novos' : 'Veterano'}</Text>
+                                </View>
+                              )}
+                              <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
+                            </View>
                           </View>
                         </TouchableOpacity>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
@@ -908,7 +1006,14 @@ export default function EditMatchScreen() {
                             {isManOfTheMatch && (
                               <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                             )}
-                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
+                            <View style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                              {match?.category && player.category !== match.category && (
+                                <View style={{ backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginBottom: 4 }}>
+                                  <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{player.category === 'novos' ? '+Novos' : 'Veterano'}</Text>
+                                </View>
+                              )}
+                              <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
+                            </View>
                           </View>
                         </TouchableOpacity>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
