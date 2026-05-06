@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -25,7 +25,18 @@ export default function AddFinancialTransactionScreen() {
     return `${day}/${month}/${year}`;
   };
   const [date, setDate] = useState(formatDateBR(new Date()));
-  const [successVisible, setSuccessVisible] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successOpacity = useRef(new Animated.Value(0)).current;
+
+  const showSuccess = (message: string, onDone?: () => void) => {
+    setSuccessMessage(message);
+    successOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(1500),
+      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+  };
+
   const [errors, setErrors] = useState({
     description: '',
     amount: '',
@@ -85,7 +96,13 @@ export default function AddFinancialTransactionScreen() {
       };
 
       await addFinancialTransaction(newTransaction);
-      setSuccessVisible(true);
+      router.replace({
+        pathname: '/financial-transactions',
+        params: {
+          type,
+          success: `${isIncome ? 'Entrada' : 'Saída'} adicionada com sucesso!`,
+        },
+      });
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível salvar a transação');
       console.error('Error saving transaction:', error);
@@ -386,17 +403,28 @@ export default function AddFinancialTransactionScreen() {
         </ScrollView>
       </View>
 
-      {/* Success Dialog */}
-      <Dialog
-        visible={successVisible}
-        title="Sucesso"
-        message={`${isIncome ? 'Entrada' : 'Saída'} adicionada com sucesso!`}
-        variant="success"
-        singleButton
-        confirmText="OK"
-        onConfirm={() => { setSuccessVisible(false); router.back(); }}
-        onCancel={() => { setSuccessVisible(false); router.back(); }}
-      />
+      {/* Success Toast */}
+      {successMessage && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: 16,
+            right: 16,
+            backgroundColor: '#22c55e',
+            borderRadius: 12,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: successOpacity,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
+        </Animated.View>
+      )}
     </>
   );
 }

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, TextInput, Image, Alert } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { ScrollView, View, Text, TouchableOpacity, TextInput, Image, Alert, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -18,7 +18,18 @@ export default function AddTrophyScreen() {
   const [hasPoints, setHasPoints] = useState(false);
   const [points, setPoints] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successOpacity = useRef(new Animated.Value(0)).current;
+
+  const showSuccess = (message: string, onDone?: () => void) => {
+    setSuccessMessage(message);
+    successOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(1500),
+      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+  };
+
   const [errors, setErrors] = useState({
     name: '',
     image: '',
@@ -98,7 +109,7 @@ export default function AddTrophyScreen() {
         points: hasPoints ? Number(points) : 0,
       });
       
-      setShowSuccessDialog(true);
+      router.replace({ pathname: '/trophies', params: { success: 'Taça adicionada com sucesso!' } });
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível adicionar a taça.');
     } finally {
@@ -107,7 +118,6 @@ export default function AddTrophyScreen() {
   };
 
   const handleSuccess = () => {
-    setShowSuccessDialog(false);
     router.back();
   };
 
@@ -277,18 +287,31 @@ export default function AddTrophyScreen() {
             loading={loading}
             disabled={loading}
           />
-
-          <Dialog
-            visible={showSuccessDialog}
-            title="Sucesso!"
-            message="Taça adicionada com sucesso."
-            variant="success"
-            singleButton
-            confirmText="OK"
-            onConfirm={handleSuccess}
-          />
         </ScrollView>
       </View>
+
+      {/* Success Toast */}
+      {successMessage && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: 16,
+            right: 16,
+            backgroundColor: '#22c55e',
+            borderRadius: 12,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: successOpacity,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
+        </Animated.View>
+      )}
     </>
   );
 }

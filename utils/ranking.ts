@@ -1,5 +1,6 @@
 import { Player, Match, MonthlyPayment, RankingEntry, PlayerTrophy, Trophy } from '@/types';
 import { getYear, parseISO } from 'date-fns';
+import { Suspension } from '@/types';
 
 export interface RankingPointsConfig {
   presence: number;
@@ -38,8 +39,11 @@ export const calculatePlayerRanking = async (
   trophies: Trophy[] = [],
   rankingPointsConfig: RankingPointsConfig = DEFAULT_RANKING_POINTS,
   quizCorrectAnswersByPlayer: Record<string, number> = {},
+  suspensions: Suspension[] = [],
 ): Promise<RankingEntry[]> => {
   const currentYear = getYear(new Date());
+  const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
+  const activePlayers = players.filter(player => !suspendedPlayerIds.has(player.id));
 
   // Ranking é zerado a cada virada de ano — apenas dados do ano corrente pontuam
   const yearMatches = matches.filter(m => getYear(parseISO(m.date)) === currentYear);
@@ -49,7 +53,7 @@ export const calculatePlayerRanking = async (
   // Valores padrão (usados para partidas anteriores à effectiveDate)
   const defaultPoints = DEFAULT_RANKING_POINTS;
 
-  const rankingEntries: RankingEntry[] = players.map(player => {
+  const rankingEntries: RankingEntry[] = activePlayers.map(player => {
     let points = 0;
     let matchesPlayed = 0;
     let wins = 0;

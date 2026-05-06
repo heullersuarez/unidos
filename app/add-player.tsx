@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -32,6 +32,17 @@ export default function AddPlayerScreen() {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successOpacity = useRef(new Animated.Value(0)).current;
+
+  const showSuccess = (message: string, onDone?: () => void) => {
+    setSuccessMessage(message);
+    successOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(1600),
+      Animated.timing(successOpacity, { toValue: 0, duration: 300, useNativeDriver: true }),
+    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+  };
 
   const checkJerseyNumberExists = (jerseyNum: number, category: string): boolean => {
     return players.some(
@@ -128,17 +139,7 @@ export default function AddPlayerScreen() {
 
       await addPlayer(playerPayload);
 
-      setDialog({
-        visible: true,
-        title: 'Sucesso',
-        message: 'Jogador cadastrado com sucesso!\n\nCredenciais:\nLogin: ' + formData.cpf + '\nSenha: 123456',
-        variant: 'success',
-        single: true,
-        onConfirm: () => {
-          setDialog({ visible: false, title: '' });
-          router.back();
-        },
-      });
+      router.replace({ pathname: '/players', params: { success: 'Jogador cadastrado com sucesso!' } });
     } catch (error: any) {
       const msg = error?.message === 'CPF_EXISTS'
         ? 'Já existe um jogador com este CPF'
@@ -619,6 +620,29 @@ export default function AddPlayerScreen() {
           />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Success Toast */}
+      {successMessage && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: 16,
+            right: 16,
+            backgroundColor: '#22c55e',
+            borderRadius: 12,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: successOpacity,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
+        </Animated.View>
+      )}
     </>
   );
 }

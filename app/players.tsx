@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { ScrollView, View, Text, TouchableOpacity, Image, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
@@ -14,11 +14,29 @@ import { SkeletonPlayerCard } from '@/components/Skeleton';
 
 export default function PlayersScreen() {
   const { players, user, deletePlayer } = useApp();
+  const params = useLocalSearchParams<{ success?: string }>();
   const [loading, setLoading] = useState(false);
   const [isLoading, setIsLoading] = React.useState(true);
   const [activeTab, setActiveTab] = useState<'novos' | 'veteranos'>('novos');
   const [searchQuery, setSearchQuery] = useState('');
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successOpacity = useRef(new Animated.Value(0)).current;
+
+  const showSuccess = (message: string) => {
+    setSuccessMessage(message);
+    successOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(1500),
+      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start(() => setSuccessMessage(null));
+  };
+
+  useEffect(() => {
+    if (params.success) {
+      showSuccess(params.success);
+    }
+  }, [params.success]);
 
   React.useEffect(() => {
     if (players.length >= 0) {
@@ -429,6 +447,29 @@ export default function PlayersScreen() {
           </TouchableOpacity>
         )}
       </View>
+
+      {/* Success Toast */}
+      {successMessage && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: 16,
+            right: 16,
+            backgroundColor: '#22c55e',
+            borderRadius: 12,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: successOpacity,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
+        </Animated.View>
+      )}
     </>
   );
 }

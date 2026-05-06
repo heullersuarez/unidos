@@ -1,7 +1,7 @@
-import React, { useMemo, useState, useEffect } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { ScrollView, View, Text, TouchableOpacity, Image, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
@@ -14,10 +14,22 @@ import { Skeleton, SkeletonListItem } from '@/components/Skeleton';
 
 export default function SuspensionsScreen() {
   const { suspensions, players, user, deleteSuspension } = useApp();
+  const params = useLocalSearchParams<{ success?: string }>();
   const [loading, setLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [activeTab, setActiveTab] = useState<'novos' | 'veteranos'>('novos');
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successOpacity = useRef(new Animated.Value(0)).current;
+
+  const showSuccess = (message: string) => {
+    setSuccessMessage(message);
+    successOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(1500),
+      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start(() => setSuccessMessage(null));
+  };
 
   useEffect(() => {
     if (suspensions.length >= 0 && players.length >= 0) {
@@ -25,35 +37,20 @@ export default function SuspensionsScreen() {
     }
   }, [suspensions, players]);
 
+  useEffect(() => {
+    if (params.success) {
+      showSuccess(params.success);
+    }
+  }, [params.success]);
+
   const getReasonLabel = (reason: string) => {
     const labels: Record<string, string> = {
       'permanente': 'Permanente',
-      'saida_sem_debitos': 'Saída sem débitos',
+      'saida_sem_debitos': 'Outro',
       'saida_com_debitos': 'Saída com débitos',
       'machucado': 'Machucado',
     };
     return labels[reason] || reason;
-  };
-
-  const handleDeleteSuspension = (suspensionId: string, playerName: string) => {
-    setDialog({
-      visible: true,
-      title: 'Remover Desligamento',
-      message: `Tem certeza que deseja remover o desligamento de ${playerName}?`,
-      variant: 'destructive',
-      onConfirm: async () => {
-        setDialog({ visible: false, title: '' });
-        setLoading(true);
-        try {
-          await deleteSuspension(suspensionId);
-          setDialog({ visible: true, title: 'Sucesso', message: 'Desligamento removido com sucesso', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-        } catch (error) {
-          setDialog({ visible: true, title: 'Erro', message: 'Não foi possível remover o desligamento', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
-        } finally {
-          setLoading(false);
-        }
-      },
-    });
   };
 
   if (!user?.isAdmin) {
@@ -187,7 +184,7 @@ export default function SuspensionsScreen() {
             title={dialog.title}
             message={dialog.message}
             variant={dialog.variant}
-            confirmText={dialog.single ? 'OK' : 'Remover'}
+            confirmText={dialog.single ? 'OK' : 'Confirmar'}
             cancelText="Cancelar"
             singleButton={dialog.single}
             onConfirm={dialog.onConfirm ?? (() => setDialog({ visible: false, title: '' }))}
@@ -248,7 +245,6 @@ export default function SuspensionsScreen() {
 
                 const onReinstate = () => {
                   let message = '';
-                  let confirmText = 'Reativar';
                   const nameToShow = displayName(player);
                   if (suspension.reason === 'machucado') {
                     message = `Confirmar retorno de ${nameToShow} após recuperação?`;
@@ -270,7 +266,7 @@ export default function SuspensionsScreen() {
                       setLoading(true);
                       try {
                         await deleteSuspension(suspension.id);
-                        setDialog({ visible: true, title: 'Sucesso', message: `${displayName(player)} foi reativado.`, variant: 'success', single: true });
+                        showSuccess(`${displayName(player)} foi reativado.`);
                       } catch (error) {
                         setDialog({ visible: true, title: 'Erro', message: 'Não foi possível reativar o jogador', variant: 'destructive', single: true });
                       } finally {
@@ -326,28 +322,12 @@ export default function SuspensionsScreen() {
                             height: 36,
                             alignItems: 'center',
                             justifyContent: 'center',
-                            marginRight: 8,
                           }}
                           disabled={loading}
                         >
                           <Ionicons name="refresh" size={18} color={Colors.primary} />
                         </TouchableOpacity>
                       )}
-
-                      <TouchableOpacity
-                        onPress={() => handleDeleteSuspension(suspension.id, displayName(player))}
-                        style={{
-                          backgroundColor: Colors.surface,
-                          borderRadius: 20,
-                          width: 36,
-                          height: 36,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                        disabled={loading}
-                      >
-                        <Ionicons name="trash" size={18} color={Colors.error} />
-                      </TouchableOpacity>
                     </View>
                   </View>
                 );
@@ -381,6 +361,28 @@ export default function SuspensionsScreen() {
           </TouchableOpacity>
         )}
       </View>
+
+      {successMessage && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: 16,
+            right: 16,
+            backgroundColor: '#22c55e',
+            borderRadius: 12,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: successOpacity,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
+        </Animated.View>
+      )}
     </>
   );
 }

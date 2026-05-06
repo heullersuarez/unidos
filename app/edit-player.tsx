@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,6 +35,17 @@ export default function EditPlayerScreen() {
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [lockToast, setLockToast] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successOpacity = useRef(new Animated.Value(0)).current;
+
+  const showSuccess = (message: string, onDone?: () => void) => {
+    setSuccessMessage(message);
+    successOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(1500),
+      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+  };
 
   const showLockToast = () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -138,17 +149,7 @@ export default function EditPlayerScreen() {
         isAdmin: formData.isAdmin,
       });
 
-      setDialog({
-        visible: true,
-        title: 'Sucesso',
-        message: 'Dados do jogador atualizados com sucesso!',
-        variant: 'success',
-        single: true,
-        onConfirm: () => {
-          setDialog({ visible: false, title: '' });
-          router.back();
-        },
-      });
+      router.replace({ pathname: '/player-details', params: { id, success: 'Dados do jogador atualizados com sucesso!' } });
     } catch (error: any) {
       const msg = error?.message === 'CPF_EXISTS'
         ? 'Já existe um jogador com este CPF'
@@ -609,6 +610,29 @@ export default function EditPlayerScreen() {
           />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Success Toast */}
+      {successMessage && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: 16,
+            right: 16,
+            backgroundColor: '#22c55e',
+            borderRadius: 12,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: successOpacity,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
+        </Animated.View>
+      )}
     </>
   );
 }

@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
+import React, { useEffect, useState, useRef } from 'react';
+import { ScrollView, View, Text, TouchableOpacity, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
@@ -22,6 +22,20 @@ export default function QuizScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [tab, setTab] = useState<QuizTab>('created');
   const [errorDialog, setErrorDialog] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
+  const params = useLocalSearchParams<{ success?: string }>();
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successOpacity = useRef(new Animated.Value(0)).current;
+
+  const showSuccess = (message: string) => {
+    setSuccessMessage(message);
+    successOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(1500),
+      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start(() => setSuccessMessage(null));
+  };
+
+  useEffect(() => { if (params.success) showSuccess(params.success); }, [params.success]);
 
   useEffect(() => {
     loadQuizzes();
@@ -498,6 +512,28 @@ export default function QuizScreen() {
           onConfirm={() => setErrorDialog({ visible: false, message: '' })}
         />
       </View>
+
+      {successMessage && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: 16,
+            right: 16,
+            backgroundColor: '#22c55e',
+            borderRadius: 12,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: successOpacity,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
+        </Animated.View>
+      )}
     </>
   );
 }

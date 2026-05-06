@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, FlatList } from 'react-native';
+import React, { useState, useMemo, useRef } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, FlatList, Animated } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
@@ -32,12 +32,23 @@ interface PaymentWithPlayer {
 }
 
 export default function MonthlyFeesScreen() {
-  const { players, monthlyPayments, updateMonthlyPayment, refreshData } = useApp();
+  const { players, monthlyPayments, suspensions, updateMonthlyPayment, refreshData } = useApp();
   const [selectedCategory, setSelectedCategory] = useState<Category>('novos');
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
   const [dialogVisible, setDialogVisible] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<PaymentWithPlayer | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successOpacity = useRef(new Animated.Value(0)).current;
+
+  const showSuccess = (message: string) => {
+    setSuccessMessage(message);
+    successOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(1500),
+      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start(() => setSuccessMessage(null));
+  };
 
   React.useEffect(() => {
     if (players.length >= 0) {
@@ -47,7 +58,10 @@ export default function MonthlyFeesScreen() {
 
   // Processar dados de mensalidades por categoria
   const monthlyData = useMemo(() => {
-    const activePlayers = players.filter(p => p.category === selectedCategory);
+    const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
+    const activePlayers = players.filter(
+      p => p.category === selectedCategory && !suspendedPlayerIds.has(p.id)
+    );
     
     // Agrupar pagamentos por mês/ano
     const paymentsByMonth = new Map<string, PaymentWithPlayer[]>();
@@ -104,7 +118,7 @@ export default function MonthlyFeesScreen() {
       if (a.year !== b.year) return b.year - a.year;
       return parseInt(b.month) - parseInt(a.month);
     });
-  }, [players, monthlyPayments, selectedCategory]);
+  }, [players, monthlyPayments, selectedCategory, suspensions]);
 
   const handlePaymentPress = (payment: PaymentWithPlayer) => {
     if (payment.paid) return; // Não abrir dialog se já está pago
@@ -123,7 +137,9 @@ export default function MonthlyFeesScreen() {
       await updateMonthlyPayment(selectedPayment.id, updateData);
       await refreshData();
       setDialogVisible(false);
+      const name = selectedPayment.playerName;
       setSelectedPayment(null);
+      showSuccess(`Pagamento de ${name} confirmado!`);
     } catch (error) {
       console.error('Error confirming payment:', error);
       alert('Erro ao confirmar pagamento. Tente novamente.');
@@ -399,6 +415,31 @@ export default function MonthlyFeesScreen() {
             setSelectedPayment(null);
           }}
         />
+      )}
+
+      {/* Success Toast */}
+      {successMessage && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 32,
+            left: 16,
+            right: 16,
+            backgroundColor: Colors.success,
+            borderRadius: 12,
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: successOpacity,
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>
+            {successMessage}
+          </Text>
+        </Animated.View>
       )}
     </>
   );
