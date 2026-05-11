@@ -105,24 +105,19 @@ export default function LoginScreen() {
         >
           <View style={{ flex: 1, justifyContent: 'space-between' }}>
             <View style={{ flex: 1, justifyContent: 'center' }}>
-              <View style={{ marginBottom: 48 }}>
+              <View style={{ marginBottom: 20 }}>
                 <Image
                   source={require('@/assets/images/logo.png')}
                   style={{
                     width: 80,
                     height: 80,
                     alignSelf: 'center',
-                    marginBottom: 12,
+                    marginTop: -36,
+                    marginBottom: 36,
                   }}
                   resizeMode="contain"
                 />
-                <Text style={{
-                  fontSize: 16,
-                  color: Colors.textSecondary,
-                  textAlign: 'center',
-                }}>
-                  Faça login para continuar
-                </Text>
+                
               </View>
 
               <View style={{ marginBottom: 32 }}>

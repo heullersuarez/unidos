@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Animated } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -26,21 +26,15 @@ export default function AddFinancialTransactionScreen() {
   };
   const [date, setDate] = useState(formatDateBR(new Date()));
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+    onDone?.();
   };
 
   const [errors, setErrors] = useState({
     description: '',
-    amount: '',
-  });
+    amount: '' });
 
   // Tipo (select) do lançamento
   const [transactionKind, setTransactionKind] = useState<'sponsorship' | 'raffle' | 'simple' | 'other'>('simple');
@@ -55,8 +49,7 @@ export default function AddFinancialTransactionScreen() {
     // Reset errors
     setErrors({
       description: '',
-      amount: '',
-    });
+      amount: '' });
 
     // Validate fields
     let hasError = false;
@@ -92,17 +85,14 @@ export default function AddFinancialTransactionScreen() {
         description: description.trim(),
         status: transactionStatus,
         // Data/hora sempre atuais com horário salvo no banco
-        date: new Date().toISOString(),
-      };
+        date: new Date().toISOString() };
 
       await addFinancialTransaction(newTransaction);
       router.replace({
         pathname: '/financial-transactions',
         params: {
           type,
-          success: `${isIncome ? 'Entrada' : 'Saída'} adicionada com sucesso!`,
-        },
-      });
+          success: `${isIncome ? 'Entrada' : 'Saída'} adicionada com sucesso!` } });
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível salvar a transação');
       console.error('Error saving transaction:', error);
@@ -135,8 +125,7 @@ export default function AddFinancialTransactionScreen() {
           backgroundColor: Colors.background,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 16,
-        }}>
+          gap: 16 }}>
           <TouchableOpacity onPress={() => router.back()}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
@@ -145,8 +134,7 @@ export default function AddFinancialTransactionScreen() {
             fontSize: 24,
             fontWeight: 'bold',
             color: Colors.text,
-            flex: 1,
-          }}>
+            flex: 1 }}>
             {isIncome ? 'Nova entrada' : 'Nova saída'}
           </Text>
         </View>
@@ -161,16 +149,14 @@ export default function AddFinancialTransactionScreen() {
             backgroundColor: Colors.surface,
             borderRadius: 16,
             padding: 16,
-            gap: 20,
-          }}>
+            gap: 20 }}>
             {/* Descrição */}
             <View>
               <Text style={{
                 fontSize: 14,
                 fontWeight: '600',
                 color: Colors.text,
-                marginBottom: 8,
-              }}>
+                marginBottom: 8 }}>
                 {isIncome ? 'Entrada' : 'Saída'}
               </Text>
               <TextInput
@@ -191,15 +177,13 @@ export default function AddFinancialTransactionScreen() {
                   fontSize: 16,
                   color: Colors.text,
                   borderWidth: 1,
-                  borderColor: errors.description ? '#EF4444' : Colors.border,
-                }}
+                  borderColor: errors.description ? '#EF4444' : Colors.border }}
               />
               {errors.description ? (
                 <Text style={{
                   fontSize: 12,
                   color: '#EF4444',
-                  marginTop: 4,
-                }}>
+                  marginTop: 4 }}>
                   {errors.description}
                 </Text>
               ) : null}
@@ -213,8 +197,7 @@ export default function AddFinancialTransactionScreen() {
                     fontSize: 14,
                     fontWeight: '600',
                     color: Colors.text,
-                    marginBottom: 8,
-                  }}>
+                    marginBottom: 8 }}>
                     Tipo
                   </Text>
                   <TouchableOpacity
@@ -224,8 +207,7 @@ export default function AddFinancialTransactionScreen() {
                       borderRadius: 12,
                       padding: 16,
                       borderWidth: 1,
-                      borderColor: Colors.border,
-                    }}
+                      borderColor: Colors.border }}
                   >
                     <Text style={{ color: Colors.text, fontSize: 16 }}>{
                       transactionKind === 'simple' ? 'Simples' 
@@ -242,8 +224,7 @@ export default function AddFinancialTransactionScreen() {
                       borderRadius: 12,
                       borderWidth: 1,
                       borderColor: Colors.border,
-                      overflow: 'hidden',
-                    }}>
+                      overflow: 'hidden' }}>
                       {[
                         { label: 'Simples', value: 'simple' },
                         { label: 'Patrocínio', value: 'sponsorship' },
@@ -270,8 +251,7 @@ export default function AddFinancialTransactionScreen() {
                 fontSize: 14,
                 fontWeight: '600',
                 color: Colors.text,
-                marginBottom: 8,
-              }}>
+                marginBottom: 8 }}>
                 Status
               </Text>
               <TouchableOpacity
@@ -281,8 +261,7 @@ export default function AddFinancialTransactionScreen() {
                   borderRadius: 12,
                   padding: 16,
                   borderWidth: 1,
-                  borderColor: Colors.border,
-                }}
+                  borderColor: Colors.border }}
               >
                 <Text style={{ color: Colors.text, fontSize: 16 }}>{
                   transactionStatus === 'finished' ? 'Finalizada' : 'Pendente'
@@ -296,8 +275,7 @@ export default function AddFinancialTransactionScreen() {
                   borderRadius: 12,
                   borderWidth: 1,
                   borderColor: Colors.border,
-                  overflow: 'hidden',
-                }}>
+                  overflow: 'hidden' }}>
                   {[
                     { label: 'Finalizada', value: 'finished' },
                     { label: 'Pendente', value: 'pending' },
@@ -320,8 +298,7 @@ export default function AddFinancialTransactionScreen() {
                 fontSize: 14,
                 fontWeight: '600',
                 color: Colors.text,
-                marginBottom: 8,
-              }}>
+                marginBottom: 8 }}>
                 Valor
               </Text>
               <TextInput
@@ -337,15 +314,13 @@ export default function AddFinancialTransactionScreen() {
                   fontSize: 16,
                   color: Colors.text,
                   borderWidth: 1,
-                  borderColor: errors.amount ? '#EF4444' : Colors.border,
-                }}
+                  borderColor: errors.amount ? '#EF4444' : Colors.border }}
               />
               {errors.amount ? (
                 <Text style={{
                   fontSize: 12,
                   color: '#EF4444',
-                  marginTop: 4,
-                }}>
+                  marginTop: 4 }}>
                   {errors.amount}
                 </Text>
               ) : null}
@@ -358,8 +333,7 @@ export default function AddFinancialTransactionScreen() {
                 fontSize: 14,
                 fontWeight: '600',
                 color: Colors.text,
-                marginBottom: 8,
-              }}>
+                marginBottom: 8 }}>
                 Data
               </Text>
               <TextInput
@@ -375,8 +349,7 @@ export default function AddFinancialTransactionScreen() {
                   fontSize: 16,
                   color: Colors.text,
                   borderWidth: 1,
-                  borderColor: Colors.border,
-                }}
+                  borderColor: Colors.border }}
               />
             </View>
           </View>
@@ -389,14 +362,12 @@ export default function AddFinancialTransactionScreen() {
               borderRadius: 12,
               padding: 16,
               alignItems: 'center',
-              marginTop: 24,
-            }}
+              marginTop: 24 }}
           >
             <Text style={{
               fontSize: 16,
               fontWeight: 'bold',
-              color: Colors.background,
-            }}>
+              color: Colors.background }}>
               Salvar
             </Text>
           </TouchableOpacity>
@@ -404,27 +375,15 @@ export default function AddFinancialTransactionScreen() {
       </View>
 
       {/* Success Toast */}
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: '#22c55e',
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

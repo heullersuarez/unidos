@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, Animated } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,21 +27,15 @@ export default function AddPlayerScreen() {
     jerseyNumber: '',
     position: '',
     phoneNumber: '',
-    isAdmin: false,
-  });
+    isAdmin: false });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1600),
-      Animated.timing(successOpacity, { toValue: 0, duration: 300, useNativeDriver: true }),
-    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+    onDone?.();
   };
 
   const checkJerseyNumberExists = (jerseyNum: number, category: string): boolean => {
@@ -134,8 +128,7 @@ export default function AddPlayerScreen() {
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
         password: '123456',
-        isAdmin: formData.isAdmin,
-      };
+        isAdmin: formData.isAdmin };
 
       await addPlayer(playerPayload);
 
@@ -205,16 +198,14 @@ export default function AddPlayerScreen() {
             paddingBottom: 16,
             backgroundColor: Colors.surface,
             flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+            alignItems: 'center' }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
             </TouchableOpacity>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Acesso Negado
             </Text>
           </View>
@@ -236,16 +227,14 @@ export default function AddPlayerScreen() {
           paddingBottom: 16,
           backgroundColor: Colors.surface,
           flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+          alignItems: 'center' }}>
           <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
           <Text style={{
             fontSize: 20,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Cadastrar jogador
           </Text>
         </View>
@@ -360,8 +349,7 @@ export default function AddPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Categoria *
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
@@ -388,14 +376,12 @@ export default function AddPlayerScreen() {
                   borderWidth: 2,
                   borderColor: formData.category === 'novos' ? Colors.primary : Colors.border,
                   backgroundColor: formData.category === 'novos' ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.category === 'novos' ? Colors.primary : Colors.text,
-                }}>
+                  color: formData.category === 'novos' ? Colors.primary : Colors.text }}>
                   +Novos
                 </Text>
               </TouchableOpacity>
@@ -423,14 +409,12 @@ export default function AddPlayerScreen() {
                   borderWidth: 2,
                   borderColor: formData.category === 'veteranos' ? Colors.primary : Colors.border,
                   backgroundColor: formData.category === 'veteranos' ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.category === 'veteranos' ? Colors.primary : Colors.text,
-                }}>
+                  color: formData.category === 'veteranos' ? Colors.primary : Colors.text }}>
                   Veteranos
                 </Text>
               </TouchableOpacity>
@@ -493,8 +477,7 @@ export default function AddPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Posição *
             </Text>
             <View style={{
@@ -502,8 +485,7 @@ export default function AddPlayerScreen() {
               borderRadius: 12,
               borderWidth: 1,
               borderColor: errors.position ? Colors.error : Colors.border,
-              overflow: 'hidden',
-            }}>
+              overflow: 'hidden' }}>
               <Picker
                 selectedValue={formData.position}
                 onValueChange={(itemValue: string) => {
@@ -562,8 +544,7 @@ export default function AddPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Tipo de usuário
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
@@ -577,14 +558,12 @@ export default function AddPlayerScreen() {
                   borderWidth: 2,
                   borderColor: !formData.isAdmin ? Colors.primary : Colors.border,
                   backgroundColor: !formData.isAdmin ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: !formData.isAdmin ? Colors.primary : Colors.text,
-                }}>
+                  color: !formData.isAdmin ? Colors.primary : Colors.text }}>
                   Jogador
                 </Text>
               </TouchableOpacity>
@@ -599,14 +578,12 @@ export default function AddPlayerScreen() {
                   borderWidth: 2,
                   borderColor: formData.isAdmin ? Colors.warning : Colors.border,
                   backgroundColor: formData.isAdmin ? `${Colors.warning}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.isAdmin ? Colors.warning : Colors.text,
-                }}>
+                  color: formData.isAdmin ? Colors.warning : Colors.text }}>
                   Administrador
                 </Text>
               </TouchableOpacity>
@@ -622,27 +599,15 @@ export default function AddPlayerScreen() {
       </KeyboardAvoidingView>
 
       {/* Success Toast */}
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: '#22c55e',
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

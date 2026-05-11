@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing, Image } from 'react-native';
-import Colors from '@/constants/Colors';
 
 export const SPLASH_ANIMATION_MS = 1800;
 
@@ -13,7 +12,7 @@ export default function SplashScreen() {
     const animation = Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 900,
+        duration: 1500,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
@@ -41,7 +40,7 @@ export default function SplashScreen() {
   return (
     <View style={{
       flex: 1,
-      backgroundColor: Colors.background,
+      backgroundColor: '#0F0F0F',
       alignItems: 'center',
       justifyContent: 'center',
     }}>
@@ -59,8 +58,8 @@ export default function SplashScreen() {
         <Image
           source={require('@/assets/images/logo.png')}
           style={{
-            width: 122,
-            height: 122,
+            width: 84,
+            height: 84,
           }}
           resizeMode="contain"
         />

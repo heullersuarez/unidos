@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Dimensions, Alert, Animated, Modal } from 'react-native';
+import React, { useState, useMemo, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Dimensions, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons, Octicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
@@ -55,8 +55,7 @@ export default function FinancialScreen() {
     updateFinancialTransaction,
     updateMonthlyPayment,
     addMonthlyPayment,
-    refreshData,
-  } = useApp();
+    refreshData } = useApp();
   const [period, setPeriod] = useState<Period>('monthly');
   const [showPendingDialog, setShowPendingDialog] = useState(false);
   const monthlyFeeAmount = settings.monthlyFeeAmount;
@@ -64,20 +63,14 @@ export default function FinancialScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [processingKey, setProcessingKey] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>({
     visible: false,
     title: '',
-    message: '',
-  });
+    message: '' });
 
-  const showSuccess = (message: string) => {
+  const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => setSuccessMessage(null));
+    onDone?.();
   };
 
   const closeConfirmDialog = () => {
@@ -127,8 +120,7 @@ export default function FinancialScreen() {
         month: payment.month,
         year: payment.year,
         amount: payment.amount,
-        paid: true,
-      });
+        paid: true });
       await refreshData();
       showSuccess('Pendencia confirmada com sucesso!');
     } catch (error) {
@@ -207,6 +199,7 @@ export default function FinancialScreen() {
     // Calcular valor pendente: mensalidades não pagas + entradas pendentes - saídas pendentes
     const currentMonth = now.getMonth() + 1;
     const currentYear = now.getFullYear();
+    const currentMonthStart = new Date(currentYear, now.getMonth(), 1);
     
     // Filtrar jogadores ativos (não suspensos)
     const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
@@ -227,6 +220,9 @@ export default function FinancialScreen() {
       const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
 
       for (let m = startMonth; m <= currentMonth; m++) {
+        const monthDate = new Date(currentYear, m - 1, 1);
+        if (player.isAdmin && monthDate >= currentMonthStart) continue;
+
         const monthStr = String(m).padStart(2, '0');
         const yearKey = `${player.id}-${currentYear}-${monthStr}`;
         const yearPayment = paymentsMap.get(yearKey);
@@ -285,8 +281,7 @@ export default function FinancialScreen() {
       balance,
       chartData: accumulatedData,
       transactions,
-      pending,
-    };
+      pending };
   }, [financialTransactions, period, monthlyPayments, suspensions, players, monthlyFeeAmount, cardValues]);
 
   // Preparar dados de pendências para o dialog
@@ -351,6 +346,9 @@ export default function FinancialScreen() {
       const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
 
       for (let m = startMonth; m <= currentMonth; m++) {
+        const monthDate = new Date(currentYear, m - 1, 1);
+        if (player.isAdmin && monthDate >= currentMonthStart) continue;
+
         const month = String(m).padStart(2, '0');
         const key = `${player.id}-${currentYear}-${month}`;
         const existingPayment = paymentsMap.get(key);
@@ -365,8 +363,7 @@ export default function FinancialScreen() {
             amount: existingPayment?.amount || monthlyFeeAmount,
             paid: false,
             paidAt: undefined,
-            isOverdue: m < currentMonth,
-          });
+            isOverdue: m < currentMonth });
         }
       }
     });
@@ -386,15 +383,13 @@ export default function FinancialScreen() {
       overdueIncomeTransactions,
       pendingExpenseTransactions,
       overdueExpenseTransactions,
-      pendingMonthlyPayments,
-    };
+      pendingMonthlyPayments };
   }, [financialTransactions, monthlyPayments, players, suspensions, monthlyFeeAmount]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
-      currency: 'BRL',
-    }).format(amount);
+      currency: 'BRL' }).format(amount);
   };
 
   const generateChartPath = () => {
@@ -515,8 +510,7 @@ export default function FinancialScreen() {
               borderRadius: 16,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 6,
-            }}
+              gap: 6 }}
           >
             <Text style={{ fontSize: 12, color: Colors.text, fontWeight: '600' }}>
               {period === 'monthly' ? 'Mensal' : 'Anual'}
@@ -528,8 +522,7 @@ export default function FinancialScreen() {
         <Text style={{
           fontSize: 40,
           fontWeight: 'bold',
-          color: financialData.balance >= 0 ? Colors.success : Colors.error,
-        }}>
+          color: financialData.balance >= 0 ? Colors.success : Colors.error }}>
           {formatCurrency(financialData.balance)}
         </Text>
 
@@ -541,8 +534,7 @@ export default function FinancialScreen() {
         flexDirection: 'row', 
         paddingHorizontal: 16, 
         gap: 12,
-        marginBottom: 24,
-      }}>
+        marginBottom: 24 }}>
         <TouchableOpacity
           onPress={() => router.push({ pathname: '/financial-transactions', params: { type: 'income' } })}
           style={{ flex: 1 }}
@@ -550,16 +542,14 @@ export default function FinancialScreen() {
           <View style={{
             backgroundColor: Colors.surface,
             borderRadius: 16,
-            padding: 16,
-          }}>
+            padding: 16 }}>
             <View style={{
               backgroundColor: 'rgba(76, 175, 80, 0.2)',
               paddingHorizontal: 8,
               paddingVertical: 4,
               borderRadius: 8,
               alignSelf: 'flex-start',
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               <Text style={{ fontSize: 12, color: Colors.success, fontWeight: '600' }}>
                 Entradas
               </Text>
@@ -567,8 +557,7 @@ export default function FinancialScreen() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               {formatCurrency(financialData.income)}
             </Text>
           </View>
@@ -581,16 +570,14 @@ export default function FinancialScreen() {
           <View style={{
             backgroundColor: Colors.surface,
             borderRadius: 16,
-            padding: 16,
-          }}>
+            padding: 16 }}>
             <View style={{
               backgroundColor: 'rgba(244, 67, 54, 0.2)',
               paddingHorizontal: 8,
               paddingVertical: 4,
               borderRadius: 8,
               alignSelf: 'flex-start',
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               <Text style={{ fontSize: 12, color: Colors.error, fontWeight: '600' }}>
                 Saídas
               </Text>
@@ -598,8 +585,7 @@ export default function FinancialScreen() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               {formatCurrency(financialData.expenses)}
             </Text>
           </View>
@@ -616,8 +602,7 @@ export default function FinancialScreen() {
               paddingVertical: 4,
               borderRadius: 8,
               alignSelf: 'flex-start',
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               <Text style={{ fontSize: 12, color: Colors.warning, fontWeight: '600' }}>
                 Pendente
               </Text>
@@ -625,8 +610,7 @@ export default function FinancialScreen() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               {formatCurrency(financialData.pending)}
             </Text>
           </View>
@@ -646,13 +630,11 @@ export default function FinancialScreen() {
           paddingTop: 60,
           paddingHorizontal: 16,
           paddingBottom: 16,
-          backgroundColor: Colors.background,
-        }}>
+          backgroundColor: Colors.background }}>
           <Text style={{
             fontSize: 28,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Financeiro
           </Text>
         </View>
@@ -696,8 +678,7 @@ export default function FinancialScreen() {
                               padding: 12,
                               borderRadius: 8,
                               borderWidth: 1,
-                              borderColor: Colors.border,
-                            }}
+                              borderColor: Colors.border }}
                           >
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                               <View style={{ flex: 1 }}>
@@ -724,8 +705,7 @@ export default function FinancialScreen() {
                                     backgroundColor: processingKey === `tx-${t.id}` ? `${Colors.primary}99` : Colors.primary,
                                     paddingHorizontal: 10,
                                     paddingVertical: 6,
-                                    borderRadius: 8,
-                                  }}
+                                    borderRadius: 8 }}
                                 >
                                   <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
                                     Confirmar
@@ -764,8 +744,7 @@ export default function FinancialScreen() {
                               padding: 12,
                               borderRadius: 8,
                               borderWidth: 1,
-                              borderColor: Colors.border,
-                            }}
+                              borderColor: Colors.border }}
                           >
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                               <View style={{ flex: 1 }}>
@@ -792,8 +771,7 @@ export default function FinancialScreen() {
                                     backgroundColor: processingKey === `tx-${t.id}` ? `${Colors.primary}99` : Colors.primary,
                                     paddingHorizontal: 10,
                                     paddingVertical: 6,
-                                    borderRadius: 8,
-                                  }}
+                                    borderRadius: 8 }}
                                 >
                                   <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
                                     Confirmar
@@ -833,8 +811,7 @@ export default function FinancialScreen() {
                               padding: 12,
                               borderRadius: 8,
                               borderWidth: 1,
-                              borderColor: Colors.border,
-                            }}
+                              borderColor: Colors.border }}
                           >
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                               <View style={{ flex: 1 }}>
@@ -861,8 +838,7 @@ export default function FinancialScreen() {
                                     backgroundColor: processingKey === `tx-${t.id}` ? `${Colors.primary}99` : Colors.primary,
                                     paddingHorizontal: 10,
                                     paddingVertical: 6,
-                                    borderRadius: 8,
-                                  }}
+                                    borderRadius: 8 }}
                                 >
                                   <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
                                     Confirmar
@@ -901,8 +877,7 @@ export default function FinancialScreen() {
                               padding: 12,
                               borderRadius: 8,
                               borderWidth: 1,
-                              borderColor: Colors.border,
-                            }}
+                              borderColor: Colors.border }}
                           >
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                               <View style={{ flex: 1 }}>
@@ -929,8 +904,7 @@ export default function FinancialScreen() {
                                     backgroundColor: processingKey === `tx-${t.id}` ? `${Colors.primary}99` : Colors.primary,
                                     paddingHorizontal: 10,
                                     paddingVertical: 6,
-                                    borderRadius: 8,
-                                  }}
+                                    borderRadius: 8 }}
                                 >
                                   <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
                                     Confirmar
@@ -969,8 +943,7 @@ export default function FinancialScreen() {
                             padding: 12,
                             borderRadius: 8,
                             borderWidth: 1,
-                            borderColor: Colors.border,
-                          }}
+                            borderColor: Colors.border }}
                         >
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                             <View style={{ flex: 1 }}>
@@ -992,8 +965,7 @@ export default function FinancialScreen() {
                                   backgroundColor: processingKey === `mp-${mp.id || `${mp.playerId}-${mp.year}-${mp.month}`}` ? `${Colors.primary}99` : Colors.primary,
                                   paddingHorizontal: 10,
                                   paddingVertical: 6,
-                                  borderRadius: 8,
-                                }}
+                                  borderRadius: 8 }}
                               >
                                 <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
                                   Confirmar
@@ -1058,35 +1030,15 @@ export default function FinancialScreen() {
           onCancel={closeConfirmDialog}
         />
 
-        {successMessage && (
-          <Modal transparent visible statusBarTranslucent animationType="none">
-            <View pointerEvents="none" style={{ flex: 1 }}>
-              <Animated.View
-                style={{
-                  position: 'absolute',
-                  top: 70,
-                  left: 16,
-                  right: 16,
-                  opacity: successOpacity,
-                  backgroundColor: Colors.success,
-                  borderRadius: 12,
-                  paddingVertical: 12,
-                  paddingHorizontal: 14,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  shadowColor: '#000',
-                  shadowOpacity: 0.2,
-                  shadowRadius: 8,
-                  shadowOffset: { width: 0, height: 4 },
-                  elevation: 10,
-                }}
-              >
-                <Ionicons name="checkmark-circle" size={18} color="#fff" style={{ marginRight: 8 }} />
-                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-              </Animated.View>
-            </View>
-          </Modal>
-        )}
+        <Dialog
+          visible={!!successMessage}
+          title="Sucesso"
+          message={successMessage ?? ''}
+          variant="success"
+          singleButton
+          onConfirm={() => setSuccessMessage(null)}
+          onCancel={() => setSuccessMessage(null)}
+        />
       </View>
     </>
   );

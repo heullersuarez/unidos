@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, FlatList, Animated } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, FlatList } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
 import MonthlyPaymentDialog from '@/components/MonthlyPaymentDialog';
+import Dialog from '@/components/ui/Dialog';
 import { SkeletonListItem, Skeleton } from '@/components/Skeleton';
 
 type Category = 'novos' | 'veteranos';
@@ -39,15 +40,10 @@ export default function MonthlyFeesScreen() {
   const [selectedPayment, setSelectedPayment] = useState<PaymentWithPlayer | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
-  const showSuccess = (message: string) => {
+  const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => setSuccessMessage(null));
+    onDone?.();
   };
 
   React.useEffect(() => {
@@ -59,6 +55,8 @@ export default function MonthlyFeesScreen() {
   // Processar dados de mensalidades por categoria
   const monthlyData = useMemo(() => {
     const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
+    const now = new Date();
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const activePlayers = players.filter(
       p => p.category === selectedCategory && !suspendedPlayerIds.has(p.id)
     );
@@ -69,12 +67,16 @@ export default function MonthlyFeesScreen() {
     monthlyPayments.forEach(payment => {
       const player = activePlayers.find(p => p.id === payment.playerId);
       if (!player) return;
+
+      const paymentMonthDate = new Date(payment.year, parseInt(payment.month) - 1, 1);
+      const isAdminPendingFromCurrentMonth =
+        player.isAdmin && !payment.paid && paymentMonthDate >= currentMonthStart;
+      if (isAdminPendingFromCurrentMonth) return;
       
       const key = `${payment.year}-${payment.month}`;
       const paymentWithPlayer: PaymentWithPlayer = {
         ...payment,
-        playerName: displayName(player),
-      };
+        playerName: displayName(player) };
       
       if (!paymentsByMonth.has(key)) {
         paymentsByMonth.set(key, []);
@@ -109,8 +111,7 @@ export default function MonthlyFeesScreen() {
         paid: paidPayments.length,
         pending: pendingPayments.length,
         overdue: overduePayments.length,
-        payments: [...overduePayments, ...pendingPayments, ...paidPayments],
-      });
+        payments: [...overduePayments, ...pendingPayments, ...paidPayments] });
     });
 
     // Ordenar por data (mais recente primeiro)
@@ -132,8 +133,7 @@ export default function MonthlyFeesScreen() {
     try {
       const updateData: any = {
         paid: true,
-        paidAt: new Date().toISOString(),
-      };
+        paidAt: new Date().toISOString() };
       await updateMonthlyPayment(selectedPayment.id, updateData);
       await refreshData();
       setDialogVisible(false);
@@ -162,14 +162,12 @@ export default function MonthlyFeesScreen() {
     '09': 'Setembro',
     '10': 'Outubro',
     '11': 'Novembro',
-    '12': 'Dezembro',
-  };
+    '12': 'Dezembro' };
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
-      currency: 'BRL',
-    }).format(value);
+      currency: 'BRL' }).format(value);
   };
 
   const renderMonthAccordion = ({ item: monthStat }: { item: MonthStats }) => {
@@ -186,8 +184,7 @@ export default function MonthlyFeesScreen() {
           style={{
             backgroundColor: Colors.surface,
             borderRadius: 12,
-            padding: 16,
-          }}
+            padding: 16 }}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
@@ -248,8 +245,7 @@ export default function MonthlyFeesScreen() {
                     justifyContent: 'space-between',
                     borderLeftWidth: 4,
                     borderLeftColor: statusColor,
-                    opacity: payment.paid ? 0.7 : 1,
-                  }}
+                    opacity: payment.paid ? 0.7 : 1 }}
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 16, fontWeight: '600', color: Colors.text }}>
@@ -269,8 +265,7 @@ export default function MonthlyFeesScreen() {
                       backgroundColor: statusColor + '20',
                       paddingHorizontal: 8,
                       paddingVertical: 4,
-                      borderRadius: 6,
-                    }}>
+                      borderRadius: 6 }}>
                       <Text style={{ fontSize: 12, color: statusColor, fontWeight: '600' }}>
                         {statusText}
                       </Text>
@@ -300,8 +295,7 @@ export default function MonthlyFeesScreen() {
           paddingTop: 60,
           paddingHorizontal: 16,
           paddingBottom: 16,
-          backgroundColor: Colors.background,
-        }}>
+          backgroundColor: Colors.background }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => router.back()}
@@ -312,8 +306,7 @@ export default function MonthlyFeesScreen() {
             <Text style={{
               fontSize: 28,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Mensalidades
             </Text>
           </View>
@@ -323,8 +316,7 @@ export default function MonthlyFeesScreen() {
             flexDirection: 'row',
             backgroundColor: Colors.surface,
             borderRadius: 12,
-            padding: 4,
-          }}>
+            padding: 4 }}>
             <TouchableOpacity
               onPress={() => setSelectedCategory('novos')}
               style={{
@@ -332,14 +324,12 @@ export default function MonthlyFeesScreen() {
                 paddingVertical: 12,
                 borderRadius: 8,
                 backgroundColor: selectedCategory === 'novos' ? Colors.primary : 'transparent',
-                alignItems: 'center',
-              }}
+                alignItems: 'center' }}
             >
               <Text style={{
                 fontSize: 16,
                 fontWeight: '600',
-                color: selectedCategory === 'novos' ? '#FFFFFF' : Colors.textSecondary,
-              }}>
+                color: selectedCategory === 'novos' ? '#FFFFFF' : Colors.textSecondary }}>
                 +Novos
               </Text>
             </TouchableOpacity>
@@ -351,14 +341,12 @@ export default function MonthlyFeesScreen() {
                 paddingVertical: 12,
                 borderRadius: 8,
                 backgroundColor: selectedCategory === 'veteranos' ? Colors.primary : 'transparent',
-                alignItems: 'center',
-              }}
+                alignItems: 'center' }}
             >
               <Text style={{
                 fontSize: 16,
                 fontWeight: '600',
-                color: selectedCategory === 'veteranos' ? '#FFFFFF' : Colors.textSecondary,
-              }}>
+                color: selectedCategory === 'veteranos' ? '#FFFFFF' : Colors.textSecondary }}>
                 Veteranos
               </Text>
             </TouchableOpacity>
@@ -418,29 +406,15 @@ export default function MonthlyFeesScreen() {
       )}
 
       {/* Success Toast */}
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: Colors.success,
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>
-            {successMessage}
-          </Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

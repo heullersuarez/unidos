@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, Modal, Share, Animated } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image, Modal, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -25,13 +25,11 @@ export default function ProfileScreen() {
   const [passwords, setPasswords] = useState({
     current: '',
     new: '',
-    confirm: '',
-  });
+    confirm: '' });
   const [passwordErrors, setPasswordErrors] = useState({
     current: '',
     new: '',
-    confirm: '',
-  });
+    confirm: '' });
   const [showNewPw, setShowNewPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -39,15 +37,10 @@ export default function ProfileScreen() {
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean; actions?: Array<{ label: string; onPress: () => void; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info' }> }>({ visible: false, title: '' });
   const [showCardModal, setShowCardModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
-  const showSuccess = (message: string) => {
+  const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => setSuccessMessage(null));
+    onDone?.();
   };
 
   const player = players.find(p => p.id === user?.id);
@@ -68,8 +61,7 @@ export default function ProfileScreen() {
     mustChangePassword: false,
     isAdmin: user?.isAdmin ?? false,
     createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
+    updatedAt: new Date().toISOString() };
   
   // Taças do jogador
   const playerTrophiesData = useMemo(() => {
@@ -158,8 +150,7 @@ export default function ProfileScreen() {
       title: 'Foto de Perfil',
       message: 'Escolha uma opção',
       actions,
-      onConfirm: () => setDialog({ visible: false, title: '' }),
-    });
+      onConfirm: () => setDialog({ visible: false, title: '' }) });
   };
 
   const handleRemovePhoto = async () => {
@@ -168,8 +159,7 @@ export default function ProfileScreen() {
     try {
       setPhotoLoading(true);
       await updatePlayer(player.id, {
-        profilePhoto: '',
-      });
+        profilePhoto: '' });
       setDialog({ visible: true, title: 'Sucesso', message: 'Foto de perfil removida!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } catch (error) {
       setDialog({ visible: true, title: 'Erro', message: 'Não foi possível remover a foto de perfil', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
@@ -198,23 +188,20 @@ export default function ProfileScreen() {
             allowsEditing: true,
             aspect: [1, 1],
             quality: 0.8,
-            base64: true,
-          })
+            base64: true })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             allowsEditing: true,
             aspect: [1, 1],
             quality: 0.8,
-            base64: true,
-          });
+            base64: true });
 
       if (!result.canceled && player) {
         const asset = result.assets[0];
         const mimeType = asset.mimeType ?? 'image/jpeg';
         const dataUrl = `data:${mimeType};base64,${asset.base64}`;
         await updatePlayer(player.id, {
-          profilePhoto: dataUrl,
-        });
+          profilePhoto: dataUrl });
         setDialog({ visible: true, title: 'Sucesso', message: 'Foto de perfil atualizada!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
       }
     } catch (error) {
@@ -227,8 +214,7 @@ export default function ProfileScreen() {
   const handleShareCard = async () => {
     try {
       await Share.share({
-        message: `⚽ ${displayName(player)}\n🏆 Posição: ${playerRanking?.position}°\n💰 Valor: €${playerRanking?.points.toFixed(2)} mi.\n⚡ Gols: ${playerRanking?.goals}\n\nUnidos FC`,
-      });
+        message: `⚽ ${displayName(player)}\n🏆 Posição: ${playerRanking?.position}°\n💰 Valor: €${playerRanking?.points.toFixed(2)} mi.\n⚡ Gols: ${playerRanking?.goals}\n\nUnidos FC` });
     } catch (error) {
       // Erro ao compartilhar
     }
@@ -245,16 +231,14 @@ export default function ProfileScreen() {
             paddingBottom: 16,
             backgroundColor: Colors.surface,
             flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+            alignItems: 'center' }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
             </TouchableOpacity>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Perfil não encontrado
             </Text>
           </View>
@@ -292,16 +276,14 @@ export default function ProfileScreen() {
           paddingBottom: 16,
           backgroundColor: Colors.surface,
           flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+          alignItems: 'center' }}>
           <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
           <Text style={{
             fontSize: 20,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Meu perfil
           </Text>
         </View>
@@ -443,28 +425,24 @@ export default function ProfileScreen() {
                 paddingHorizontal: 12,
                 paddingBottom: 16,
                 position: 'relative',
-                zIndex: 1,
-              }}>
+                zIndex: 1 }}>
                 <View style={{ 
                   flexDirection: 'row', 
                   flexWrap: 'wrap', 
                   gap: 8,
-                  justifyContent: 'flex-start',
-                }}>
+                  justifyContent: 'flex-start' }}>
                   {playerTrophiesData.slice(0, 8).map((trophy, index) => (
                     <View key={index} style={{
                       width: 40,
                       height: 32,
                       position: 'relative',
                       alignItems: 'flex-start',
-                      justifyContent: 'center',
-                    }}>
+                      justifyContent: 'center' }}>
                       <View style={{
                         width: 32,
                         height: 32,
                         borderRadius: 16,
-                        overflow: 'hidden',
-                      }}>
+                        overflow: 'hidden' }}>
                         <Image
                           source={{ uri: trophy.imageUrl }}
                           style={{ width: '100%', height: '100%' }}
@@ -484,13 +462,11 @@ export default function ProfileScreen() {
                           alignItems: 'center',
                           justifyContent: 'center',
                           borderWidth: 2,
-                          borderColor: '#fff',
-                        }}>
+                          borderColor: '#fff' }}>
                           <Text style={{
                             fontSize: 9,
                             fontWeight: 'bold',
-                            color: '#fff',
-                          }}>
+                            color: '#fff' }}>
                             {trophy.quantity}
                           </Text>
                         </View>
@@ -506,13 +482,11 @@ export default function ProfileScreen() {
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderWidth: 2,
-                      borderColor: Colors.primary,
-                    }}>
+                      borderColor: Colors.primary }}>
                       <Text style={{
                         fontSize: 12,
                         fontWeight: 'bold',
-                        color: Colors.background,
-                      }}>
+                        color: Colors.background }}>
                         +{playerTrophiesData.length - 8}
                       </Text>
                     </View>
@@ -607,22 +581,19 @@ export default function ProfileScreen() {
                         paddingHorizontal: 12,
                         paddingBottom: 16,
                         position: 'relative',
-                        zIndex: 1,
-                      }}>
+                        zIndex: 1 }}>
                         <View style={{ 
                           flexDirection: 'row', 
                           flexWrap: 'wrap', 
                           gap: 8,
-                          justifyContent: 'flex-start',
-                        }}>
+                          justifyContent: 'flex-start' }}>
                           {playerTrophiesData.slice(0, 8).map((trophy, index) => (
                             <View key={index} style={{
                               width: 40,
                               height: 32,
                               position: 'relative',
                               alignItems: 'flex-start',
-                              justifyContent: 'center',
-                            }}>
+                              justifyContent: 'center' }}>
                               <View style={{
                                 width: 32,
                                 height: 32,
@@ -630,8 +601,7 @@ export default function ProfileScreen() {
                                 overflow: 'hidden',
                                 borderWidth: 2,
                                 borderColor: Colors.primary,
-                                backgroundColor: Colors.background,
-                              }}>
+                                backgroundColor: Colors.background }}>
                                 <Image
                                   source={{ uri: trophy.imageUrl }}
                                   style={{ width: '100%', height: '100%' }}
@@ -651,13 +621,11 @@ export default function ProfileScreen() {
                                   alignItems: 'center',
                                   justifyContent: 'center',
                                   borderWidth: 2,
-                                  borderColor: '#fff',
-                                }}>
+                                  borderColor: '#fff' }}>
                                   <Text style={{
                                     fontSize: 9,
                                     fontWeight: 'bold',
-                                    color: '#fff',
-                                  }}>
+                                    color: '#fff' }}>
                                     {trophy.quantity}
                                   </Text>
                                 </View>
@@ -673,13 +641,11 @@ export default function ProfileScreen() {
                               alignItems: 'center',
                               justifyContent: 'center',
                               borderWidth: 2,
-                              borderColor: Colors.primary,
-                            }}>
+                              borderColor: Colors.primary }}>
                               <Text style={{
                                 fontSize: 12,
                                 fontWeight: 'bold',
-                                color: Colors.background,
-                              }}>
+                                color: Colors.background }}>
                                 +{playerTrophiesData.length - 8}
                               </Text>
                             </View>
@@ -716,8 +682,7 @@ export default function ProfileScreen() {
               fontSize: 18,
               fontWeight: 'bold',
               color: Colors.text,
-              marginBottom: 16,
-            }}>
+              marginBottom: 16 }}>
               Informações pessoais
             </Text>
 
@@ -726,22 +691,19 @@ export default function ProfileScreen() {
               alignItems: 'center',
               paddingVertical: 12,
               borderBottomWidth: 1,
-              borderBottomColor: Colors.border,
-            }}>
+              borderBottomColor: Colors.border }}>
               <Ionicons name="card-outline" size={20} color={Colors.primary} style={{ marginRight: 12, width: 24 }} />
               <View style={{ flex: 1 }}>
                 <Text style={{
                   fontSize: 14,
                   color: Colors.textSecondary,
-                  marginBottom: 2,
-                }}>
+                  marginBottom: 2 }}>
                   CPF
                 </Text>
                 <Text style={{
                   fontSize: 16,
                   color: Colors.text,
-                  fontWeight: '500',
-                }}>
+                  fontWeight: '500' }}>
                   {displayPlayer.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}
                 </Text>
               </View>
@@ -752,22 +714,19 @@ export default function ProfileScreen() {
               alignItems: 'center',
               paddingVertical: 12,
               borderBottomWidth: 1,
-              borderBottomColor: Colors.border,
-            }}>
+              borderBottomColor: Colors.border }}>
               <Ionicons name="calendar-outline" size={20} color={Colors.primary} style={{ marginRight: 12, width: 24 }} />
               <View style={{ flex: 1 }}>
                 <Text style={{
                   fontSize: 14,
                   color: Colors.textSecondary,
-                  marginBottom: 2,
-                }}>
+                  marginBottom: 2 }}>
                   Data de nascimento
                 </Text>
                 <Text style={{
                   fontSize: 16,
                   color: Colors.text,
-                  fontWeight: '500',
-                }}>
+                  fontWeight: '500' }}>
                   {formattedBirthDate} ({age} anos)
                 </Text>
               </View>
@@ -779,22 +738,19 @@ export default function ProfileScreen() {
                 alignItems: 'center',
                 paddingVertical: 12,
                 borderBottomWidth: 1,
-                borderBottomColor: Colors.border,
-              }}>
+                borderBottomColor: Colors.border }}>
                 <Ionicons name="call-outline" size={20} color={Colors.primary} style={{ marginRight: 12, width: 24 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={{
                     fontSize: 14,
                     color: Colors.textSecondary,
-                    marginBottom: 2,
-                  }}>
+                    marginBottom: 2 }}>
                     Telefone
                   </Text>
                   <Text style={{
                     fontSize: 16,
                     color: Colors.text,
-                    fontWeight: '500',
-                  }}>
+                    fontWeight: '500' }}>
                     {formattedPhoneNumber}
                   </Text>
                 </View>
@@ -804,22 +760,19 @@ export default function ProfileScreen() {
             <View style={{
               flexDirection: 'row',
               alignItems: 'center',
-              paddingVertical: 12,
-            }}>
+              paddingVertical: 12 }}>
               <Ionicons name="time-outline" size={20} color={Colors.primary} style={{ marginRight: 12, width: 24 }} />
               <View style={{ flex: 1 }}>
                 <Text style={{
                   fontSize: 14,
                   color: Colors.textSecondary,
-                  marginBottom: 2,
-                }}>
+                  marginBottom: 2 }}>
                   Membro desde
                 </Text>
                 <Text style={{
                   fontSize: 16,
                   color: Colors.text,
-                  fontWeight: '500',
-                }}>
+                  fontWeight: '500' }}>
                   {format(parseISO(displayPlayer.createdAt), 'dd/MM/yyyy')}
                 </Text>
               </View>
@@ -832,13 +785,11 @@ export default function ProfileScreen() {
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: 16,
-              }}>
+                marginBottom: 16 }}>
                 <Text style={{
                   fontSize: 18,
                   fontWeight: 'bold',
-                  color: Colors.text,
-                }}>
+                  color: Colors.text }}>
                   Alterar senha
                 </Text>
                 
@@ -850,8 +801,7 @@ export default function ProfileScreen() {
                     width: 32,
                     height: 32,
                     alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+                    justifyContent: 'center' }}
                 >
                   <Ionicons 
                     name={showPasswordChange ? "chevron-up" : "chevron-down"} 
@@ -923,27 +873,15 @@ export default function ProfileScreen() {
       </View>
 
       {/* Success Toast */}
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: '#22c55e',
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

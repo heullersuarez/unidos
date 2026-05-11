@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, TextInput, Animated } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -16,15 +16,10 @@ export default function AddQuizScreen() {
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message: string; variant: 'success' | 'warning' }>({ visible: false, title: '', message: '', variant: 'success' });
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+    onDone?.();
   };
 
   const updateOption = (index: number, value: string) => {
@@ -40,8 +35,7 @@ export default function AddQuizScreen() {
         visible: true,
         title: 'Erro',
         message: 'Por favor, insira a pergunta.',
-        variant: 'warning',
-      });
+        variant: 'warning' });
       return;
     }
 
@@ -50,8 +44,7 @@ export default function AddQuizScreen() {
         visible: true,
         title: 'Erro',
         message: 'Por favor, preencha todas as 4 opções.',
-        variant: 'warning',
-      });
+        variant: 'warning' });
       return;
     }
 
@@ -60,8 +53,7 @@ export default function AddQuizScreen() {
         visible: true,
         title: 'Erro',
         message: 'Por favor, selecione a resposta correta.',
-        variant: 'warning',
-      });
+        variant: 'warning' });
       return;
     }
 
@@ -72,8 +64,7 @@ export default function AddQuizScreen() {
         question: question.trim(),
         options: options.map(opt => opt.trim()),
         correctAnswer: options[correctAnswerIndex!].trim(),
-        isActive: false,
-      });
+        isActive: false });
 
       router.replace({ pathname: '/quiz', params: { success: 'Quiz adicionado com sucesso!' } });
 
@@ -86,8 +77,7 @@ export default function AddQuizScreen() {
         visible: true,
         title: 'Erro',
         message: 'Não foi possível adicionar o quiz.',
-        variant: 'warning',
-      });
+        variant: 'warning' });
     } finally {
       setLoading(false);
     }
@@ -104,16 +94,14 @@ export default function AddQuizScreen() {
           backgroundColor: Colors.surface,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+          justifyContent: 'space-between' }}>
           <TouchableOpacity onPress={() => router.back()}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
           <Text style={{
             fontSize: 20,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Adicionar quiz
           </Text>
           <View style={{ width: 24 }} />
@@ -128,8 +116,7 @@ export default function AddQuizScreen() {
               fontSize: 16,
               fontWeight: '600',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Pergunta
             </Text>
             <TextInput
@@ -148,8 +135,7 @@ export default function AddQuizScreen() {
                 color: Colors.text,
                 fontSize: 15,
                 minHeight: 80,
-                textAlignVertical: 'top',
-              }}
+                textAlignVertical: 'top' }}
             />
           </Card>
 
@@ -158,8 +144,7 @@ export default function AddQuizScreen() {
               fontSize: 16,
               fontWeight: '600',
               color: Colors.text,
-              marginBottom: 12,
-            }}>
+              marginBottom: 12 }}>
               Opções de resposta
             </Text>
             {options.map((option, index) => (
@@ -168,16 +153,14 @@ export default function AddQuizScreen() {
                   <Text style={{
                     fontSize: 14,
                     color: Colors.textSecondary,
-                    marginRight: 8,
-                  }}>
+                    marginRight: 8 }}>
                     Opção {index + 1}
                   </Text>
                   <TouchableOpacity
                     onPress={() => setCorrectAnswerIndex(index)}
                     style={{
                       flexDirection: 'row',
-                      alignItems: 'center',
-                    }}
+                      alignItems: 'center' }}
                   >
                     <Ionicons
                       name={correctAnswerIndex === index ? 'radio-button-on' : 'radio-button-off'}
@@ -187,8 +170,7 @@ export default function AddQuizScreen() {
                     <Text style={{
                       fontSize: 12,
                       color: correctAnswerIndex === index ? Colors.success : Colors.textMuted,
-                      marginLeft: 4,
-                    }}>
+                      marginLeft: 4 }}>
                       Resposta correta
                     </Text>
                   </TouchableOpacity>
@@ -205,8 +187,7 @@ export default function AddQuizScreen() {
                     borderRadius: 8,
                     padding: 12,
                     color: Colors.text,
-                    fontSize: 15,
-                  }}
+                    fontSize: 15 }}
                 />
               </View>
             ))}
@@ -220,8 +201,7 @@ export default function AddQuizScreen() {
               borderRadius: 12,
               paddingVertical: 14,
               alignItems: 'center',
-              opacity: loading ? 0.5 : 1,
-            }}
+              opacity: loading ? 0.5 : 1 }}
           >
             <Text style={{ color: Colors.background, fontSize: 16, fontWeight: '700' }}>
               {loading ? 'Salvando...' : 'Adicionar quiz'}
@@ -242,27 +222,15 @@ export default function AddQuizScreen() {
         />
 
         {/* Success Toast */}
-        {successMessage && (
-          <Animated.View
-            style={{
-              position: 'absolute',
-              bottom: 32,
-              left: 16,
-              right: 16,
-              backgroundColor: '#22c55e',
-              borderRadius: 12,
-              paddingVertical: 14,
-              paddingHorizontal: 20,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
-              opacity: successOpacity,
-            }}
-          >
-            <Ionicons name="checkmark-circle" size={22} color="#fff" />
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-          </Animated.View>
-        )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
       </View>
     </>
   );

@@ -66,6 +66,10 @@ export const AuthService = {
     await ApiClient.post('/auth/change-password', { currentPassword, newPassword });
   },
 
+  async changePlayerPasswordAsAdmin(playerId: string, newPassword: string): Promise<void> {
+    await ApiClient.post('/auth/admin/change-password', { playerId, newPassword });
+  },
+
   async recoverPasswordVerifyIdentity(cpf: string, phoneNumber: string): Promise<void> {
     await ApiClient.post('/auth/recover-password/verify-identity', { cpf, phoneNumber });
   },

@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, Animated } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,15 +20,10 @@ export default function SuspensionsScreen() {
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [activeTab, setActiveTab] = useState<'novos' | 'veteranos'>('novos');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
-  const showSuccess = (message: string) => {
+  const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => setSuccessMessage(null));
+    onDone?.();
   };
 
   useEffect(() => {
@@ -48,8 +43,7 @@ export default function SuspensionsScreen() {
       'permanente': 'Permanente',
       'saida_sem_debitos': 'Outro',
       'saida_com_debitos': 'Saída com débitos',
-      'machucado': 'Machucado',
-    };
+      'machucado': 'Machucado' };
     return labels[reason] || reason;
   };
 
@@ -64,16 +58,14 @@ export default function SuspensionsScreen() {
             paddingBottom: 16,
             backgroundColor: Colors.surface,
             flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+            alignItems: 'center' }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
             </TouchableOpacity>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Acesso Negado
             </Text>
           </View>
@@ -108,8 +100,7 @@ export default function SuspensionsScreen() {
           backgroundColor: Colors.surface,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+          justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
@@ -117,8 +108,7 @@ export default function SuspensionsScreen() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Desligamentos
             </Text>
           </View>
@@ -132,8 +122,7 @@ export default function SuspensionsScreen() {
           backgroundColor: Colors.surface,
           paddingHorizontal: 16,
           paddingBottom: 8,
-          gap: 8,
-        }}>
+          gap: 8 }}>
           <TouchableOpacity
             onPress={() => setActiveTab('novos')}
             style={{
@@ -142,14 +131,12 @@ export default function SuspensionsScreen() {
               paddingHorizontal: 16,
               borderRadius: 8,
               backgroundColor: activeTab === 'novos' ? Colors.primary : Colors.background,
-              alignItems: 'center',
-            }}
+              alignItems: 'center' }}
           >
             <Text style={{
               fontSize: 14,
               fontWeight: '600',
-              color: activeTab === 'novos' ? Colors.background : Colors.text,
-            }}>
+              color: activeTab === 'novos' ? Colors.background : Colors.text }}>
               +Novos
             </Text>
           </TouchableOpacity>
@@ -162,14 +149,12 @@ export default function SuspensionsScreen() {
               paddingHorizontal: 16,
               borderRadius: 8,
               backgroundColor: activeTab === 'veteranos' ? Colors.primary : Colors.background,
-              alignItems: 'center',
-            }}
+              alignItems: 'center' }}
           >
             <Text style={{
               fontSize: 14,
               fontWeight: '600',
-              color: activeTab === 'veteranos' ? Colors.background : Colors.text,
-            }}>
+              color: activeTab === 'veteranos' ? Colors.background : Colors.text }}>
               Veteranos
             </Text>
           </TouchableOpacity>
@@ -209,16 +194,14 @@ export default function SuspensionsScreen() {
                   fontWeight: '600',
                   color: Colors.text,
                   marginBottom: 8,
-                  textAlign: 'center',
-                }}>
+                  textAlign: 'center' }}>
                   Nenhum desligamento cadastrado
                 </Text>
                 <Text style={{
                   fontSize: 14,
                   color: Colors.textSecondary,
                   textAlign: 'center',
-                  marginBottom: 24,
-                }}>
+                  marginBottom: 24 }}>
                   {activeTab === 'novos' ? '+Novos' : 'Veteranos'}
                 </Text>
                 {user?.isAdmin && (
@@ -234,8 +217,7 @@ export default function SuspensionsScreen() {
               <Text style={{
                 fontSize: 16,
                 color: Colors.textSecondary,
-                marginBottom: 16,
-              }}>
+                marginBottom: 16 }}>
                 {activeTab === 'novos' ? '+Novos' : 'Veteranos'}: {sortedSuspensions.length} {sortedSuspensions.length === 1 ? 'desligamento' : 'desligamentos'}
               </Text>
 
@@ -272,8 +254,7 @@ export default function SuspensionsScreen() {
                       } finally {
                         setLoading(false);
                       }
-                    },
-                  });
+                    } });
                 };
 
                 return (
@@ -284,30 +265,26 @@ export default function SuspensionsScreen() {
                       alignItems: 'center',
                       paddingVertical: 12,
                       borderBottomWidth: index < sortedSuspensions.length - 1 ? 1 : 0,
-                      borderBottomColor: Colors.border,
-                    }}
+                      borderBottomColor: Colors.border }}
                   >
                     <View style={{ flex: 1 }}>
                       <Text style={{
                         fontSize: 16,
                         fontWeight: '600',
                         color: Colors.text,
-                        marginBottom: 4,
-                      }}>
+                        marginBottom: 4 }}>
                         {displayName(player)}
                       </Text>
                       <Text style={{
                         fontSize: 14,
                         color: Colors.textSecondary,
-                        marginBottom: 2,
-                      }}>
+                        marginBottom: 2 }}>
                         {getReasonLabel(suspension.reason)}
                       </Text>
                       {/* Valor de débito removido do cadastro; não exibir */}
                       <Text style={{
                         fontSize: 12,
-                        color: Colors.textMuted,
-                      }}>
+                        color: Colors.textMuted }}>
                         {format(parseISO(suspension.createdAt), 'dd/MM/yyyy')}
                       </Text>
                     </View>
@@ -321,8 +298,7 @@ export default function SuspensionsScreen() {
                             width: 36,
                             height: 36,
                             alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
+                            justifyContent: 'center' }}
                           disabled={loading}
                         >
                           <Ionicons name="refresh" size={18} color={Colors.primary} />
@@ -353,36 +329,22 @@ export default function SuspensionsScreen() {
               shadowOpacity: 0.2,
               shadowRadius: 6,
               shadowOffset: { width: 0, height: 3 },
-              elevation: 6,
-            }}
+              elevation: 6 }}
             activeOpacity={0.8}
           >
             <Ionicons name="add" size={28} color={Colors.background} />
           </TouchableOpacity>
         )}
       </View>
-
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: '#22c55e',
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

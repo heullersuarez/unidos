@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Animated } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -24,15 +24,10 @@ export default function QuizScreen() {
   const [errorDialog, setErrorDialog] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
   const params = useLocalSearchParams<{ success?: string }>();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
-  const showSuccess = (message: string) => {
+  const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => setSuccessMessage(null));
+    onDone?.();
   };
 
   useEffect(() => { if (params.success) showSuccess(params.success); }, [params.success]);
@@ -66,8 +61,7 @@ export default function QuizScreen() {
     } catch {
       setErrorDialog({
         visible: true,
-        message: 'Não foi possível excluir o quiz. Tente novamente.',
-      });
+        message: 'Não foi possível excluir o quiz. Tente novamente.' });
     } finally {
       setLoading(false);
     }
@@ -82,13 +76,11 @@ export default function QuizScreen() {
       if (err instanceof ApiError && err.status === 409) {
         setErrorDialog({
           visible: true,
-          message: 'Este quiz já foi ativado anteriormente e não pode ser reativado.',
-        });
+          message: 'Este quiz já foi ativado anteriormente e não pode ser reativado.' });
       } else {
         setErrorDialog({
           visible: true,
-          message: 'Não foi possível ativar o quiz. Tente novamente.',
-        });
+          message: 'Não foi possível ativar o quiz. Tente novamente.' });
       }
     } finally {
       setLoading(false);
@@ -104,8 +96,7 @@ export default function QuizScreen() {
     } catch (_err) {
       setErrorDialog({
         visible: true,
-        message: 'Não foi possível finalizar o quiz. Tente novamente.',
-      });
+        message: 'Não foi possível finalizar o quiz. Tente novamente.' });
     } finally {
       setLoading(false);
     }
@@ -154,16 +145,14 @@ export default function QuizScreen() {
           backgroundColor: Colors.surface,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+          justifyContent: 'space-between' }}>
           <TouchableOpacity onPress={() => router.back()}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
           <Text style={{
             fontSize: 20,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Quiz
           </Text>
           <View style={{ width: 24 }} />
@@ -180,8 +169,7 @@ export default function QuizScreen() {
             borderWidth: 1,
             borderColor: Colors.border,
             marginBottom: 16,
-            padding: 4,
-          }}>
+            padding: 4 }}>
             <TouchableOpacity
               onPress={() => setTab('created')}
               style={{
@@ -189,14 +177,12 @@ export default function QuizScreen() {
                 paddingVertical: 10,
                 borderRadius: 8,
                 backgroundColor: tab === 'created' ? Colors.primary : 'transparent',
-                alignItems: 'center',
-              }}
+                alignItems: 'center' }}
             >
               <Text style={{
                 fontSize: 14,
                 fontWeight: '700',
-                color: tab === 'created' ? Colors.background : Colors.textSecondary,
-              }}>
+                color: tab === 'created' ? Colors.background : Colors.textSecondary }}>
                 Abertos
               </Text>
             </TouchableOpacity>
@@ -207,14 +193,12 @@ export default function QuizScreen() {
                 paddingVertical: 10,
                 borderRadius: 8,
                 backgroundColor: tab === 'finalized' ? Colors.primary : 'transparent',
-                alignItems: 'center',
-              }}
+                alignItems: 'center' }}
             >
               <Text style={{
                 fontSize: 14,
                 fontWeight: '700',
-                color: tab === 'finalized' ? Colors.background : Colors.textSecondary,
-              }}>
+                color: tab === 'finalized' ? Colors.background : Colors.textSecondary }}>
                 Finalizados
               </Text>
             </TouchableOpacity>
@@ -225,14 +209,12 @@ export default function QuizScreen() {
                 paddingVertical: 10,
                 borderRadius: 8,
                 backgroundColor: tab === 'deleted' ? Colors.primary : 'transparent',
-                alignItems: 'center',
-              }}
+                alignItems: 'center' }}
             >
               <Text style={{
                 fontSize: 14,
                 fontWeight: '700',
-                color: tab === 'deleted' ? Colors.background : Colors.textSecondary,
-              }}>
+                color: tab === 'deleted' ? Colors.background : Colors.textSecondary }}>
                 Excluídos
               </Text>
             </TouchableOpacity>
@@ -275,8 +257,7 @@ export default function QuizScreen() {
                         fontSize: 16,
                         fontWeight: '600',
                         color: Colors.text,
-                        marginBottom: 4,
-                      }}>
+                        marginBottom: 4 }}>
                         {quiz.question}
                       </Text>
                       {quiz.isActive && (
@@ -286,8 +267,7 @@ export default function QuizScreen() {
                           paddingVertical: 4,
                           borderRadius: 6,
                           alignSelf: 'flex-start',
-                          marginTop: 4,
-                        }}>
+                          marginTop: 4 }}>
                           <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '600' }}>
                             ATIVO
                           </Text>
@@ -310,8 +290,7 @@ export default function QuizScreen() {
                       fontSize: 14,
                       fontWeight: '600',
                       color: Colors.text,
-                      marginBottom: 8,
-                    }}>
+                      marginBottom: 8 }}>
                       Opções:
                     </Text>
                     {quiz.options.map((option, idx) => (
@@ -321,13 +300,11 @@ export default function QuizScreen() {
                         marginBottom: 6,
                         backgroundColor: option === quiz.correctAnswer ? Colors.success + '20' : Colors.surface,
                         padding: 8,
-                        borderRadius: 8,
-                      }}>
+                        borderRadius: 8 }}>
                         <Text style={{
                           fontSize: 14,
                           color: Colors.text,
-                          flex: 1,
-                        }}>
+                          flex: 1 }}>
                           {option}
                         </Text>
                         {option === quiz.correctAnswer && (
@@ -346,8 +323,7 @@ export default function QuizScreen() {
                             backgroundColor: Colors.textSecondary,
                             borderRadius: 8,
                             paddingVertical: 10,
-                            alignItems: 'center',
-                          }}
+                            alignItems: 'center' }}
                         >
                           <Text style={{ color: Colors.background, fontWeight: '600' }}>
                             Finalizar
@@ -363,8 +339,7 @@ export default function QuizScreen() {
                             backgroundColor: Colors.primary,
                             borderRadius: 8,
                             paddingVertical: 10,
-                            alignItems: 'center',
-                          }}
+                            alignItems: 'center' }}
                         >
                           <Text style={{ color: Colors.background, fontWeight: '600' }}>
                             Ativar
@@ -379,8 +354,7 @@ export default function QuizScreen() {
                           backgroundColor: Colors.error,
                           borderRadius: 8,
                           paddingVertical: 10,
-                          alignItems: 'center',
-                        }}
+                          alignItems: 'center' }}
                       >
                         <Text style={{ color: Colors.background, fontWeight: '600' }}>
                           Excluir
@@ -400,8 +374,7 @@ export default function QuizScreen() {
                       fontSize: 16,
                       fontWeight: '600',
                       color: Colors.text,
-                      marginBottom: 8,
-                    }}>
+                      marginBottom: 8 }}>
                       {quiz.question}
                     </Text>
                     <View style={{
@@ -409,8 +382,7 @@ export default function QuizScreen() {
                       paddingHorizontal: 8,
                       paddingVertical: 4,
                       borderRadius: 6,
-                      alignSelf: 'flex-start',
-                    }}>
+                      alignSelf: 'flex-start' }}>
                       <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>
                         FINALIZADO
                       </Text>
@@ -428,8 +400,7 @@ export default function QuizScreen() {
                       fontSize: 16,
                       fontWeight: '600',
                       color: Colors.text,
-                      marginBottom: 8,
-                    }}>
+                      marginBottom: 8 }}>
                       {quiz.question}
                     </Text>
                     <View style={{
@@ -437,8 +408,7 @@ export default function QuizScreen() {
                       paddingHorizontal: 8,
                       paddingVertical: 4,
                       borderRadius: 6,
-                      alignSelf: 'flex-start',
-                    }}>
+                      alignSelf: 'flex-start' }}>
                       <Text style={{ color: Colors.background, fontSize: 12, fontWeight: '700' }}>
                         EXCLUÍDO
                       </Text>
@@ -469,8 +439,7 @@ export default function QuizScreen() {
               shadowColor: '#000',
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.3,
-              shadowRadius: 8,
-            }}
+              shadowRadius: 8 }}
           >
             <Ionicons name="add" size={28} color={Colors.background} />
           </TouchableOpacity>
@@ -512,28 +481,15 @@ export default function QuizScreen() {
           onConfirm={() => setErrorDialog({ visible: false, message: '' })}
         />
       </View>
-
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: '#22c55e',
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

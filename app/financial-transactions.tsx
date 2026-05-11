@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, FlatList, Alert, Animated } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, FlatList, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
@@ -63,15 +63,10 @@ export default function FinancialTransactionsScreen() {
   const [pendingTxDialogVisible, setPendingTxDialogVisible] = useState(false);
   const [isLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
-  const showSuccess = (message: string) => {
+  const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => setSuccessMessage(null));
+    onDone?.();
   };
 
   useEffect(() => { if (params.success) showSuccess(params.success as string); }, [params.success]);
@@ -92,8 +87,7 @@ export default function FinancialTransactionsScreen() {
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
-      currency: 'BRL',
-    }).format(amount);
+      currency: 'BRL' }).format(amount);
   };
 
   const toggleMonth = (monthKey: string) => {
@@ -116,8 +110,7 @@ export default function FinancialTransactionsScreen() {
         alignItems: 'center',
         paddingVertical: 12,
         borderBottomWidth: 1,
-        borderBottomColor: Colors.border,
-      }}
+        borderBottomColor: Colors.border }}
     >
       <View style={{
         width: 48,
@@ -129,16 +122,14 @@ export default function FinancialTransactionsScreen() {
           'rgba(255, 152, 0, 0.2)',
         alignItems: 'center',
         justifyContent: 'center',
-        marginRight: 12,
-      }}>
+        marginRight: 12 }}>
         <Text style={{
           fontSize: 18,
           fontWeight: 'bold',
           color: 
             payment.status === 'paid' ? Colors.success :
             payment.status === 'overdue' ? Colors.error :
-            '#FF9800',
-        }}>
+            '#FF9800' }}>
           {payment.playerName.charAt(0).toUpperCase()}
         </Text>
       </View>
@@ -147,14 +138,12 @@ export default function FinancialTransactionsScreen() {
         <Text style={{
           fontSize: 14,
           fontWeight: '600',
-          color: Colors.text,
-        }}>
+          color: Colors.text }}>
           {payment.playerName}
         </Text>
         <Text style={{
           fontSize: 12,
-          color: Colors.textSecondary,
-        }}>
+          color: Colors.textSecondary }}>
           {formatCurrency(payment.amount)} • Venc: {format(new Date(payment.dueDate), 'dd/MM/yyyy')}
           {showMonth && ` • ${format(new Date(payment.year, parseInt(payment.month) - 1), 'MMM/yy', { locale: ptBR })}`}
         </Text>
@@ -167,13 +156,11 @@ export default function FinancialTransactionsScreen() {
           '#FF9800',
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: 12,
-      }}>
+        borderRadius: 12 }}>
         <Text style={{
           fontSize: 11,
           fontWeight: '700',
-          color: Colors.background,
-        }}>
+          color: Colors.background }}>
           {payment.status === 'paid' ? 'PAGO' :
            payment.status === 'overdue' ? 'ATRASADO' :
            'PENDENTE'}
@@ -187,8 +174,7 @@ export default function FinancialTransactionsScreen() {
       backgroundColor: Colors.surface,
       borderRadius: 16,
       padding: 16,
-      marginBottom: 16,
-    }}>
+      marginBottom: 16 }}>
       {transactions.map((transaction) => {
         const isMonthlyFee = isIncome && transaction.category === 'monthly_fee';
         const relatedPayment = isMonthlyFee
@@ -233,8 +219,7 @@ export default function FinancialTransactionsScreen() {
               alignItems: 'center',
               paddingVertical: 12,
               borderBottomWidth: 1,
-              borderBottomColor: Colors.border,
-            }}
+              borderBottomColor: Colors.border }}
           >
               <View style={{
               width: 40,
@@ -243,8 +228,7 @@ export default function FinancialTransactionsScreen() {
               backgroundColor: iconBg,
               alignItems: 'center',
               justifyContent: 'center',
-              marginRight: 12,
-            }}>
+              marginRight: 12 }}>
               <Ionicons
                 name={isIncome ? 'arrow-down' : 'arrow-up'}
                 size={20}
@@ -282,8 +266,7 @@ export default function FinancialTransactionsScreen() {
             <Text style={{
               fontSize: 16,
               fontWeight: 'bold',
-              color: amountColor,
-            }}>
+              color: amountColor }}>
               {formatCurrency(transaction.amount)}
             </Text>
           </TouchableOpacity>
@@ -295,8 +278,7 @@ export default function FinancialTransactionsScreen() {
           fontSize: 14,
           color: Colors.textSecondary,
           textAlign: 'center',
-          paddingVertical: 20,
-        }}>
+          paddingVertical: 20 }}>
           Nenhuma {isIncome ? 'entrada' : 'saída'} registrada
         </Text>
       )}
@@ -335,6 +317,7 @@ export default function FinancialTransactionsScreen() {
 
     // Derivar range de meses diretamente dos registros existentes no banco
     const now = new Date();
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const monthsSet = new Set<string>();
     monthlyPayments.forEach(p => monthsSet.add(`${p.year}-${String(p.month).padStart(2, '0')}`));
     // Sempre incluir o mês atual mesmo sem registros
@@ -358,6 +341,26 @@ export default function FinancialTransactionsScreen() {
       const payments: PaymentWithPlayer[] = activePlayers.map(player => {
         const key = `${player.id}-${year}-${month}`;
         const existingPayment = paymentsMap.get(key);
+        const monthDate = new Date(year, parseInt(month) - 1, 1);
+        const isAdminPendingFromCurrentMonth = player.isAdmin && monthDate >= currentMonthStart;
+
+        if (isAdminPendingFromCurrentMonth) {
+          // Keep historical paid records, but stop charging admins from the current month onward.
+          if (existingPayment?.paid) {
+            return {
+              id: existingPayment.id,
+              playerId: player.id,
+              playerName: displayName(player),
+              month,
+              year,
+              amount: existingPayment.amount,
+              paid: true,
+              paidAt: existingPayment.paidAt,
+            };
+          }
+
+          return null;
+        }
         
         if (existingPayment) {
           return {
@@ -368,8 +371,7 @@ export default function FinancialTransactionsScreen() {
             year,
             amount: existingPayment.amount,
             paid: existingPayment.paid,
-            paidAt: existingPayment.paidAt,
-          };
+            paidAt: existingPayment.paidAt };
         } else {
           // Criar entrada fictícia para jogador sem registro
           return {
@@ -380,10 +382,9 @@ export default function FinancialTransactionsScreen() {
             year,
             amount: monthlyFeeAmount,
             paid: false,
-            paidAt: undefined,
-          };
+            paidAt: undefined };
         }
-      });
+          }).filter((payment): payment is PaymentWithPlayer => Boolean(payment));
 
       // Separar e ordenar por status
       const paidPayments = payments
@@ -408,8 +409,7 @@ export default function FinancialTransactionsScreen() {
         paid: paidPayments.length,
         pending: pendingPayments.length,
         overdue: overduePayments.length,
-        payments: [...overduePayments, ...pendingPayments, ...paidPayments],
-      };
+        payments: [...overduePayments, ...pendingPayments, ...paidPayments] };
     });
 
     // Filtrar apenas meses que têm jogadores ativos na categoria selecionada
@@ -435,14 +435,12 @@ export default function FinancialTransactionsScreen() {
           year: selectedPayment.year,
           amount: selectedPayment.amount,
           paid: true,
-          paidAt: new Date().toISOString(),
-        });
+          paidAt: new Date().toISOString() });
       } else {
         // Atualizar registro existente
         await updateMonthlyPayment(selectedPayment.id, {
           paid: true,
-          paidAt: new Date().toISOString(),
-        });
+          paidAt: new Date().toISOString() });
       }
       await refreshData();
       setDialogVisible(false);
@@ -588,8 +586,7 @@ export default function FinancialTransactionsScreen() {
           backgroundColor: Colors.background,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 16,
-        }}>
+          gap: 16 }}>
           <TouchableOpacity onPress={() => router.back()}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
@@ -598,8 +595,7 @@ export default function FinancialTransactionsScreen() {
             fontSize: 24,
             fontWeight: 'bold',
             color: Colors.text,
-            flex: 1,
-          }}>
+            flex: 1 }}>
             {isIncome ? 'Entradas' : 'Saídas'}
           </Text>
         </View>
@@ -608,14 +604,12 @@ export default function FinancialTransactionsScreen() {
         {isIncome && (
           <View style={{
             paddingHorizontal: 16,
-            marginBottom: 16,
-          }}>
+            marginBottom: 16 }}>
             <View style={{
               flexDirection: 'row',
               backgroundColor: Colors.surface,
               borderRadius: 12,
-              padding: 4,
-            }}>
+              padding: 4 }}>
               <TouchableOpacity
                 onPress={() => setSelectedTab('all')}
                 style={{
@@ -623,14 +617,12 @@ export default function FinancialTransactionsScreen() {
                   paddingVertical: 10,
                   backgroundColor: selectedTab === 'all' ? Colors.primary : 'transparent',
                   borderRadius: 8,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 14,
                   fontWeight: '600',
-                  color: selectedTab === 'all' ? Colors.background : Colors.textSecondary,
-                }}>
+                  color: selectedTab === 'all' ? Colors.background : Colors.textSecondary }}>
                   Todas
                 </Text>
               </TouchableOpacity>
@@ -642,14 +634,12 @@ export default function FinancialTransactionsScreen() {
                   paddingVertical: 10,
                   backgroundColor: selectedTab === 'monthly' ? Colors.primary : 'transparent',
                   borderRadius: 8,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 14,
                   fontWeight: '600',
-                  color: selectedTab === 'monthly' ? Colors.background : Colors.textSecondary,
-                }}>
+                  color: selectedTab === 'monthly' ? Colors.background : Colors.textSecondary }}>
                   Mensalidades
                 </Text>
               </TouchableOpacity>
@@ -701,8 +691,7 @@ export default function FinancialTransactionsScreen() {
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.3,
               shadowRadius: 8,
-              elevation: 8,
-            }}
+              elevation: 8 }}
           >
             <Ionicons name="add" size={28} color={Colors.background} />
           </TouchableOpacity>
@@ -761,8 +750,7 @@ export default function FinancialTransactionsScreen() {
                     setSelectedPendingTransaction(null);
                   }
                 },
-                variant: 'success',
-              },
+                variant: 'success' },
               {
                 label: 'Remover',
                 onPress: async () => {
@@ -783,36 +771,21 @@ export default function FinancialTransactionsScreen() {
                     setSelectedPendingTransaction(null);
                   }
                 },
-                variant: 'destructive',
-              }
+                variant: 'destructive' }
             ]}
           />
         )}
 
         {/* Success Toast */}
-        {successMessage && (
-          <Animated.View
-            style={{
-              position: 'absolute',
-              bottom: 32,
-              left: 16,
-              right: 16,
-              backgroundColor: Colors.success,
-              borderRadius: 12,
-              paddingVertical: 14,
-              paddingHorizontal: 20,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
-              opacity: successOpacity,
-            }}
-          >
-            <Ionicons name="checkmark-circle" size={22} color="#fff" />
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>
-              {successMessage}
-            </Text>
-          </Animated.View>
-        )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
       </View>
     </>
   );

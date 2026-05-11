@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, Animated } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,30 +27,24 @@ export default function EditPlayerScreen() {
     jerseyNumber: '',
     position: '',
     phoneNumber: '',
-    isAdmin: false,
-  });
+    isAdmin: false });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [positionTouched, setPositionTouched] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
-  const [lockToast, setLockToast] = useState(false);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [lockWarning, setLockWarning] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+    onDone?.();
   };
 
-  const showLockToast = () => {
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    setLockToast(true);
-    toastTimer.current = setTimeout(() => setLockToast(false), 2400);
+  const showLockWarning = () => {
+    const message = player?.id === user?.id
+      ? 'Você não pode alterar seu próprio tipo de usuário.'
+      : 'Não é possível definir uma nova categoria.';
+    setLockWarning({ visible: true, message });
   };
 
   const checkJerseyNumberExists = (jerseyNum: number, category: string): boolean => {
@@ -80,8 +74,7 @@ export default function EditPlayerScreen() {
         jerseyNumber: player.jerseyNumber?.toString() || '',
         position: player.position || '',
         phoneNumber: applyPhoneMask(player.phoneNumber || ''),
-        isAdmin: player.isAdmin || false,
-      });
+        isAdmin: player.isAdmin || false });
     }
   }, [player]);
 
@@ -146,8 +139,7 @@ export default function EditPlayerScreen() {
         jerseyNumber: parseInt(formData.jerseyNumber),
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
-        isAdmin: formData.isAdmin,
-      });
+        isAdmin: formData.isAdmin });
 
       router.replace({ pathname: '/player-details', params: { id, success: 'Dados do jogador atualizados com sucesso!' } });
     } catch (error: any) {
@@ -186,16 +178,14 @@ export default function EditPlayerScreen() {
             paddingBottom: 16,
             backgroundColor: Colors.surface,
             flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+            alignItems: 'center' }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
             </TouchableOpacity>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Acesso Negado
             </Text>
           </View>
@@ -215,16 +205,14 @@ export default function EditPlayerScreen() {
             paddingBottom: 16,
             backgroundColor: Colors.surface,
             flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+            alignItems: 'center' }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
             </TouchableOpacity>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Jogador não encontrado
             </Text>
           </View>
@@ -246,50 +234,28 @@ export default function EditPlayerScreen() {
           paddingBottom: 16,
           backgroundColor: Colors.surface,
           flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+          alignItems: 'center' }}>
           <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
           <Text style={{
             fontSize: 20,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Editar jogador
           </Text>
         </View>
 
-        {/* Floating warning toast when trying to change category */}
-        {lockToast && (
-          <View
-            style={{
-              position: 'absolute',
-              top: 60 + 12,
-              left: 16,
-              right: 16,
-              backgroundColor: Colors.warning,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: Colors.warning,
-              paddingVertical: 14,
-              paddingHorizontal: 16,
-              zIndex: 50,
-              shadowColor: '#000',
-              shadowOpacity: 0.2,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 3 },
-              elevation: 3,
-            }}
-          >
-            <Text style={{ color: Colors.background, fontWeight: '700', marginBottom: 4 }}>Aviso</Text>
-            <Text style={{ color: Colors.background }}>
-              {player?.id === user?.id 
-                ? 'Você não pode alterar seu próprio tipo de usuário.'
-                : 'Não é possível definir uma nova categoria.'}
-            </Text>
-          </View>
-        )}
+        <Dialog
+          visible={lockWarning.visible}
+          title="Aviso"
+          message={lockWarning.message}
+          variant="warning"
+          confirmText="OK"
+          singleButton
+          onConfirm={() => setLockWarning({ visible: false, message: '' })}
+          onCancel={() => setLockWarning({ visible: false, message: '' })}
+        />
 
         <ScrollView
           style={{ flex: 1 }}
@@ -356,13 +322,12 @@ export default function EditPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Categoria *
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
               <TouchableOpacity
-                onPress={showLockToast}
+                onPress={showLockWarning}
                 style={{
                   flex: 1,
                   paddingVertical: 16,
@@ -371,20 +336,18 @@ export default function EditPlayerScreen() {
                   borderWidth: 2,
                   borderColor: formData.category === 'novos' ? Colors.primary : Colors.border,
                   backgroundColor: formData.category === 'novos' ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.category === 'novos' ? Colors.primary : Colors.text,
-                }}>
+                  color: formData.category === 'novos' ? Colors.primary : Colors.text }}>
                   +Novos
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={showLockToast}
+                onPress={showLockWarning}
                 style={{
                   flex: 1,
                   paddingVertical: 16,
@@ -393,14 +356,12 @@ export default function EditPlayerScreen() {
                   borderWidth: 2,
                   borderColor: formData.category === 'veteranos' ? Colors.primary : Colors.border,
                   backgroundColor: formData.category === 'veteranos' ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.category === 'veteranos' ? Colors.primary : Colors.text,
-                }}>
+                  color: formData.category === 'veteranos' ? Colors.primary : Colors.text }}>
                   Veteranos
                 </Text>
               </TouchableOpacity>
@@ -463,8 +424,7 @@ export default function EditPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Posição *
             </Text>
             <View style={{
@@ -472,8 +432,7 @@ export default function EditPlayerScreen() {
               borderRadius: 12,
               borderWidth: 1,
               borderColor: errors.position ? Colors.error : Colors.border,
-              overflow: 'hidden',
-            }}>
+              overflow: 'hidden' }}>
               <Picker
                 selectedValue={formData.position}
                 onValueChange={(itemValue: string) => {
@@ -532,15 +491,14 @@ export default function EditPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Tipo de usuário
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
               <TouchableOpacity
                 onPress={() => {
                   if (player.id === user?.id) {
-                    showLockToast();
+                    showLockWarning();
                   } else {
                     setFormData(prev => ({ ...prev, isAdmin: false }));
                   }
@@ -554,14 +512,12 @@ export default function EditPlayerScreen() {
                   borderColor: !formData.isAdmin ? Colors.primary : Colors.border,
                   backgroundColor: !formData.isAdmin ? `${Colors.primary}15` : Colors.surface,
                   alignItems: 'center',
-                  opacity: player.id === user?.id ? 0.6 : 1,
-                }}
+                  opacity: player.id === user?.id ? 0.6 : 1 }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: !formData.isAdmin ? Colors.primary : Colors.text,
-                }}>
+                  color: !formData.isAdmin ? Colors.primary : Colors.text }}>
                   Jogador
                 </Text>
               </TouchableOpacity>
@@ -569,7 +525,7 @@ export default function EditPlayerScreen() {
               <TouchableOpacity
                 onPress={() => {
                   if (player.id === user?.id) {
-                    showLockToast();
+                    showLockWarning();
                   } else {
                     setFormData(prev => ({ ...prev, isAdmin: true }));
                   }
@@ -583,14 +539,12 @@ export default function EditPlayerScreen() {
                   borderColor: formData.isAdmin ? Colors.warning : Colors.border,
                   backgroundColor: formData.isAdmin ? `${Colors.warning}15` : Colors.surface,
                   alignItems: 'center',
-                  opacity: player.id === user?.id ? 0.6 : 1,
-                }}
+                  opacity: player.id === user?.id ? 0.6 : 1 }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.isAdmin ? Colors.warning : Colors.text,
-                }}>
+                  color: formData.isAdmin ? Colors.warning : Colors.text }}>
                   Administrador
                 </Text>
               </TouchableOpacity>
@@ -612,27 +566,15 @@ export default function EditPlayerScreen() {
       </KeyboardAvoidingView>
 
       {/* Success Toast */}
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: '#22c55e',
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

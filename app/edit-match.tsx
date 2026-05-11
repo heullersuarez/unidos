@@ -86,7 +86,7 @@ export default function EditMatchScreen() {
           setDialog({
             visible: true,
             title: 'Craque do jogo',
-            message: `Craque do jogo transferido de ${players.find(p => p.id === ManOfTheMatchId)?.fullName} para ${ManOfTheMatchDialog.playerName}`,
+            message: `Craque do jogo transferido de ${displayName(players.find(p => p.id === ManOfTheMatchId)) || 'Jogador'} para ${ManOfTheMatchDialog.playerName}`,
             variant: 'info',
             single: true,
             onConfirm: () => setDialog({ visible: false, title: '' })
@@ -593,7 +593,7 @@ export default function EditMatchScreen() {
             visible={ManOfTheMatchDialog.visible}
             title={ManOfTheMatchId && ManOfTheMatchId !== ManOfTheMatchDialog.playerId ? 'Transferir craque do jogo' : 'Craque do jogo'}
             message={ManOfTheMatchId && ManOfTheMatchId !== ManOfTheMatchDialog.playerId
-                ? `Deseja transferir o craque do jogo de ${players.find(p => p.id === ManOfTheMatchId)?.fullName} para ${ManOfTheMatchDialog.playerName}?`
+              ? `Deseja transferir o craque do jogo de ${displayName(players.find(p => p.id === ManOfTheMatchId)) || 'Jogador'} para ${ManOfTheMatchDialog.playerName}?`
                 : `Deseja definir ${ManOfTheMatchDialog.playerName} como craque do jogo?`}
             variant="info"
             confirmText="Confirmar"

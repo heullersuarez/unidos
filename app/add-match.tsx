@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, TextInput, Animated } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,8 +43,7 @@ const colorMap: Record<string,string> = {
   red: Colors.error,
   white: '#FFFFFF',
   black: '#000000',
-  pink: '#FFC0CB',
-};
+  pink: '#FFC0CB' };
 
 const ERROR_SCROLL_ORDER = ['date', 'goalsFor', 'goalsAgainst', 'team1', 'team2'] as const;
 const ERROR_SCROLL_OFFSETS: Record<string, number> = {
@@ -52,8 +51,7 @@ const ERROR_SCROLL_OFFSETS: Record<string, number> = {
   goalsFor: 52,
   goalsAgainst: 52,
   team1: 0,
-  team2: 0,
-};
+  team2: 0 };
 
 type PendingErrorScroll = {
   key: string;
@@ -74,7 +72,7 @@ export default function AddMatchScreen() {
       setDialog({
         visible: true,
   title: 'Craque do jogo',
-  message: `Craque do jogo transferido de ${players.find(p => p.id === ManOfTheMatchId)?.fullName} para ${ManOfTheMatchDialog.playerName}`,
+  message: `Craque do jogo transferido de ${displayName(players.find(p => p.id === ManOfTheMatchId)) || 'Jogador'} para ${ManOfTheMatchDialog.playerName}`,
         variant: 'info',
         single: true,
         onConfirm: () => setDialog({ visible: false, title: '' })
@@ -95,8 +93,7 @@ export default function AddMatchScreen() {
     result: 'win' as 'win' | 'draw' | 'loss',
     goalsFor: '',
     goalsAgainst: '',
-    observations: '',
-  });
+    observations: '' });
 
   const [lineup, setLineup] = useState({
     starters: [] as string[],
@@ -105,8 +102,7 @@ export default function AddMatchScreen() {
     yellowCards: [] as string[],
     secondYellowCards: [] as string[],
     ownGoals: [] as { playerId: string; goals: number }[],
-    redCards: [] as string[],
-  });
+    redCards: [] as string[] });
 
   // team color selection
   const COLOR_OPTIONS = ['green','orange','blue','red','white','black','pink'] as const;
@@ -120,15 +116,10 @@ export default function AddMatchScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; content?: React.ReactNode; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; onCancel?: () => void; single?: boolean; confirmText?: string; cancelText?: string }>({ visible: false, title: '' });
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => { setSuccessMessage(null); onDone?.(); });
+    onDone?.();
   };
 
   // external player search to add players from the other category
@@ -230,8 +221,7 @@ export default function AddMatchScreen() {
 
       setPendingErrorScroll({
         key: pendingErrorScroll.key,
-        attempt: pendingErrorScroll.attempt + 1,
-      });
+        attempt: pendingErrorScroll.attempt + 1 });
     });
 
     return () => cancelAnimationFrame(frame);
@@ -255,12 +245,10 @@ export default function AddMatchScreen() {
   const removeFromTeams = (playerId: string) => {
     setTeam1(prev => ({
       starters: prev.starters.filter(id => id !== playerId),
-      subs: prev.subs.filter(id => id !== playerId),
-    }));
+      subs: prev.subs.filter(id => id !== playerId) }));
     setTeam2(prev => ({
       starters: prev.starters.filter(id => id !== playerId),
-      subs: prev.subs.filter(id => id !== playerId),
-    }));
+      subs: prev.subs.filter(id => id !== playerId) }));
   };
 
   // assign player to team ignoring category (used for external additions)
@@ -270,13 +258,11 @@ export default function AddMatchScreen() {
     if (team === 'team1') {
       setTeam1(prev => ({
         starters: role === 'starters' ? [...prev.starters, playerId] : prev.starters,
-        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs,
-      }));
+        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs }));
     } else {
       setTeam2(prev => ({
         starters: role === 'starters' ? [...prev.starters, playerId] : prev.starters,
-        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs,
-      }));
+        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs }));
     }
     // hide search after adding
     setShowExternalSearch(false);
@@ -294,8 +280,7 @@ export default function AddMatchScreen() {
         removeFromTeams(playerId);
         setDialog({ visible: false, title: '' });
       },
-      onCancel: () => setDialog({ visible: false, title: '' }),
-    });
+      onCancel: () => setDialog({ visible: false, title: '' }) });
   };
 
   const openGoalPrompt = (playerId: string, currentGoals: number) => {
@@ -308,8 +293,7 @@ export default function AddMatchScreen() {
       confirmText: 'Salvar',
       cancelText: 'Cancelar',
       // onConfirm omitted intentionally; handled by wrapper to read latest goalPrompt
-      onCancel: () => setDialog({ visible: false, title: '' }),
-    });
+      onCancel: () => setDialog({ visible: false, title: '' }) });
   };
 
   const openOwnGoalPrompt = (playerId: string, currentGoals: number) => {
@@ -321,8 +305,7 @@ export default function AddMatchScreen() {
       variant: 'info',
       confirmText: 'Salvar',
       cancelText: 'Cancelar',
-      onCancel: () => setDialog({ visible: false, title: '' }),
-    });
+      onCancel: () => setDialog({ visible: false, title: '' }) });
   };
 
   const assignTo = (team: 'team1' | 'team2', role: 'starters' | 'subs', playerId: string) => {
@@ -345,13 +328,11 @@ export default function AddMatchScreen() {
     if (team === 'team1') {
       setTeam1(prev => ({
         starters: role === 'starters' ? [...prev.starters, playerId] : prev.starters,
-        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs,
-      }));
+        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs }));
     } else {
       setTeam2(prev => ({
         starters: role === 'starters' ? [...prev.starters, playerId] : prev.starters,
-        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs,
-      }));
+        subs: role === 'subs' ? [...prev.subs, playerId] : prev.subs }));
     }
   };
 
@@ -459,9 +440,7 @@ export default function AddMatchScreen() {
           team1Starters: team1.starters,
           team1Substitutes: team1.subs,
           team2Starters: team2.starters,
-          team2Substitutes: team2.subs,
-        },
-      });
+          team2Substitutes: team2.subs } });
 
       router.replace({ pathname: '/(tabs)/matches', params: { success: 'Súmula registrada com sucesso!' } });
     } catch (error) {
@@ -480,14 +459,12 @@ export default function AddMatchScreen() {
       if (currentList.includes(playerId)) {
         return {
           ...prev,
-          [type]: currentList.filter(id => id !== playerId),
-        };
+          [type]: currentList.filter(id => id !== playerId) };
       } else {
         return {
           ...prev,
           [type]: [...currentList, playerId],
-          [otherType]: otherList.filter(id => id !== playerId),
-        };
+          [otherType]: otherList.filter(id => id !== playerId) };
       }
     });
   };
@@ -549,8 +526,7 @@ export default function AddMatchScreen() {
       if (goals === 0) {
         return {
           ...prev,
-          goalScorers: prev.goalScorers.filter(gs => gs.playerId !== playerId),
-        };
+          goalScorers: prev.goalScorers.filter(gs => gs.playerId !== playerId) };
       }
 
       if (existingIndex >= 0) {
@@ -558,13 +534,11 @@ export default function AddMatchScreen() {
         updated[existingIndex] = { playerId, goals };
         return {
           ...prev,
-          goalScorers: updated,
-        };
+          goalScorers: updated };
       } else {
         return {
           ...prev,
-          goalScorers: [...prev.goalScorers, { playerId, goals }],
-        };
+          goalScorers: [...prev.goalScorers, { playerId, goals }] };
       }
     });
   };
@@ -576,8 +550,7 @@ export default function AddMatchScreen() {
       if (goals === 0) {
         return {
           ...prev,
-          ownGoals: prev.ownGoals.filter(gs => gs.playerId !== playerId),
-        };
+          ownGoals: prev.ownGoals.filter(gs => gs.playerId !== playerId) };
       }
 
       if (existingIndex >= 0) {
@@ -585,13 +558,11 @@ export default function AddMatchScreen() {
         updated[existingIndex] = { playerId, goals };
         return {
           ...prev,
-          ownGoals: updated,
-        };
+          ownGoals: updated };
       } else {
         return {
           ...prev,
-          ownGoals: [...prev.ownGoals, { playerId, goals }],
-        };
+          ownGoals: [...prev.ownGoals, { playerId, goals }] };
       }
     });
   };
@@ -615,16 +586,14 @@ export default function AddMatchScreen() {
             paddingBottom: 16,
             backgroundColor: Colors.surface,
             flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+            alignItems: 'center' }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
             </TouchableOpacity>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Acesso Negado
             </Text>
           </View>
@@ -654,16 +623,14 @@ export default function AddMatchScreen() {
           paddingBottom: 16,
           backgroundColor: Colors.surface,
           flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+          alignItems: 'center' }}>
           <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
           <Text style={{
             fontSize: 20,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Registrar súmula
           </Text>
         </View>
@@ -680,8 +647,7 @@ export default function AddMatchScreen() {
               fontSize: 18,
               fontWeight: 'bold',
               color: Colors.text,
-              marginBottom: 12,
-            }}>
+              marginBottom: 12 }}>
               Categoria
             </Text>
             <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 8 }}>
@@ -702,8 +668,7 @@ export default function AddMatchScreen() {
                     yellowCards: [],
                     secondYellowCards: [],
                     ownGoals: [],
-                    redCards: [],
-                  });
+                    redCards: [] });
                 }}
                 style={{
                   flex: 1,
@@ -713,14 +678,12 @@ export default function AddMatchScreen() {
                   borderWidth: 2,
                   borderColor: category === 'novos' ? Colors.primary : Colors.border,
                   backgroundColor: category === 'novos' ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: category === 'novos' ? Colors.primary : Colors.text,
-                }}>
+                  color: category === 'novos' ? Colors.primary : Colors.text }}>
                   +Novos
                 </Text>
               </TouchableOpacity>
@@ -738,8 +701,7 @@ export default function AddMatchScreen() {
                     yellowCards: [],
                     secondYellowCards: [],
                     ownGoals: [],
-                    redCards: [],
-                  });
+                    redCards: [] });
                 }}
                 style={{
                   flex: 1,
@@ -749,14 +711,12 @@ export default function AddMatchScreen() {
                   borderWidth: 2,
                   borderColor: category === 'veteranos' ? Colors.primary : Colors.border,
                   backgroundColor: category === 'veteranos' ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: category === 'veteranos' ? Colors.primary : Colors.text,
-                }}>
+                  color: category === 'veteranos' ? Colors.primary : Colors.text }}>
                   Veteranos
                 </Text>
               </TouchableOpacity>
@@ -803,7 +763,7 @@ export default function AddMatchScreen() {
             visible={ManOfTheMatchDialog.visible}
             title={ManOfTheMatchId && ManOfTheMatchId !== ManOfTheMatchDialog.playerId ? 'Transferir craque do jogo' : 'Craque do jogo'}
             message={ManOfTheMatchId && ManOfTheMatchId !== ManOfTheMatchDialog.playerId
-              ? `Deseja transferir o craque do jogo de ${players.find(p => p.id === ManOfTheMatchId)?.fullName} para ${ManOfTheMatchDialog.playerName}?`
+              ? `Deseja transferir o craque do jogo de ${displayName(players.find(p => p.id === ManOfTheMatchId)) || 'Jogador'} para ${ManOfTheMatchDialog.playerName}?`
               : `Deseja definir ${ManOfTheMatchDialog.playerName} como craque do jogo?`}
             variant="info"
             confirmText="Confirmar"
@@ -817,8 +777,7 @@ export default function AddMatchScreen() {
               fontSize: 18,
               fontWeight: 'bold',
               color: Colors.text,
-              marginBottom: 16,
-            }}>
+              marginBottom: 16 }}>
               Cores dos times
             </Text>
             <View style={{ flexDirection: 'row', gap: 24, alignItems: 'center' }}>
@@ -856,8 +815,7 @@ export default function AddMatchScreen() {
               fontSize: 18,
               fontWeight: 'bold',
               color: Colors.text,
-              marginBottom: 16,
-            }}>
+              marginBottom: 16 }}>
               Informações do jogo
             </Text>
 
@@ -887,8 +845,7 @@ export default function AddMatchScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Placar final *
             </Text>
 
@@ -923,8 +880,7 @@ export default function AddMatchScreen() {
                     fontSize: 20,
                     fontWeight: '700',
                     color: Colors.text,
-                    paddingVertical: 6,
-                  }}
+                    paddingVertical: 6 }}
                   placeholderTextColor={Colors.textMuted}
                 />
               </View>
@@ -960,8 +916,7 @@ export default function AddMatchScreen() {
                     fontSize: 20,
                     fontWeight: '700',
                     color: Colors.text,
-                    paddingVertical: 6,
-                  }}
+                    paddingVertical: 6 }}
                   placeholderTextColor={Colors.textMuted}
                 />
               </View>
@@ -1009,8 +964,7 @@ export default function AddMatchScreen() {
                       justifyContent: 'space-between',
                       paddingVertical: 8,
                       borderBottomWidth: 1,
-                      borderBottomColor: Colors.border,
-                    }}>
+                      borderBottomColor: Colors.border }}>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
@@ -1379,8 +1333,7 @@ export default function AddMatchScreen() {
                       justifyContent: 'space-between',
                       paddingVertical: 8,
                       borderBottomWidth: 1,
-                      borderBottomColor: Colors.border,
-                    }}>
+                      borderBottomColor: Colors.border }}>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
@@ -1404,27 +1357,15 @@ export default function AddMatchScreen() {
       </KeyboardAvoidingView>
 
       {/* Success Toast */}
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: '#22c55e',
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

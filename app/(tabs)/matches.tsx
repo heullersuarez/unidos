@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Animated } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -23,15 +23,10 @@ export default function MatchesScreen() {
   const [overviewOpen, setOverviewOpen] = useState(true);
   const params = useLocalSearchParams<{ success?: string }>();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
 
-  const showSuccess = (message: string) => {
+  const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
-    successOpacity.setValue(1);
-    Animated.sequence([
-      Animated.delay(1500),
-      Animated.timing(successOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
-    ]).start(() => setSuccessMessage(null));
+    onDone?.();
   };
 
   useEffect(() => { if (params.success) showSuccess(params.success); }, [params.success]);
@@ -59,8 +54,7 @@ export default function MatchesScreen() {
         } finally {
           setLoading(false);
         }
-      },
-    });
+      } });
   };
 
   // Removed faltas (missing players) metric from the list as requested
@@ -83,13 +77,11 @@ export default function MatchesScreen() {
           backgroundColor: Colors.surface,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+          justifyContent: 'space-between' }}>
           <Text style={{
             fontSize: 24,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Súmulas
           </Text>
 
@@ -201,8 +193,7 @@ export default function MatchesScreen() {
                         fontSize: 16,
                         fontWeight: 'bold',
                         color: Colors.text,
-                        marginBottom: 12,
-                      }}>
+                        marginBottom: 12 }}>
                         {category === 'novos' ? '+Novos' : 'Veteranos'}
                       </Text>
 
@@ -316,14 +307,12 @@ export default function MatchesScreen() {
                         borderRadius: 8,
                         backgroundColor: active ? Colors.primary : Colors.background,
                         borderWidth: active ? 0 : 1,
-                        borderColor: Colors.border,
-                      }}
+                        borderColor: Colors.border }}
                     >
                       <Text style={{
                         fontSize: 12,
                         fontWeight: '600',
-                        color: active ? Colors.background : Colors.text,
-                      }}>
+                        color: active ? Colors.background : Colors.text }}>
                         {label}
                       </Text>
                     </TouchableOpacity>
@@ -356,21 +345,18 @@ export default function MatchesScreen() {
                         flexDirection: 'row',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        marginBottom: 12,
-                      }}>
+                        marginBottom: 12 }}>
                         <View>
                           <Text style={{
                             fontSize: 18,
                             fontWeight: 'bold',
                             color: Colors.text,
-                            marginBottom: 2,
-                          }}>
+                            marginBottom: 2 }}>
                             {(match.category === 'novos' ? '+Novos' : match.category === 'veteranos' ? 'Veteranos' : '—')}
                           </Text>
                           <Text style={{
                             fontSize: 12,
-                            color: Colors.textSecondary,
-                          }}>
+                            color: Colors.textSecondary }}>
                             {format(parseISO(match.date), 'dd/MM/yyyy')}
                           </Text>
                         </View>
@@ -397,8 +383,7 @@ export default function MatchesScreen() {
                         flexDirection: 'column',
                         paddingTop: 12,
                         borderTopWidth: 1,
-                        borderTopColor: Colors.border,
-                      }}>
+                        borderTopColor: Colors.border }}>
                         {/* Cartões e Craque do jogo lado a lado */}
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                           {/* Seção Cartões à esquerda */}
@@ -465,8 +450,7 @@ export default function MatchesScreen() {
                         style={{
                           width: 36, height: 36, borderRadius: 18,
                           backgroundColor: currentPage === 1 ? Colors.surface : Colors.primary,
-                          alignItems: 'center', justifyContent: 'center',
-                        }}
+                          alignItems: 'center', justifyContent: 'center' }}
                       >
                         <Ionicons name="chevron-back" size={18} color={currentPage === 1 ? Colors.textSecondary : Colors.background} />
                       </TouchableOpacity>
@@ -479,8 +463,7 @@ export default function MatchesScreen() {
                         style={{
                           width: 36, height: 36, borderRadius: 18,
                           backgroundColor: currentPage === totalPages ? Colors.surface : Colors.primary,
-                          alignItems: 'center', justifyContent: 'center',
-                        }}
+                          alignItems: 'center', justifyContent: 'center' }}
                       >
                         <Ionicons name="chevron-forward" size={18} color={currentPage === totalPages ? Colors.textSecondary : Colors.background} />
                       </TouchableOpacity>
@@ -498,8 +481,7 @@ export default function MatchesScreen() {
                   fontSize: 16,
                   color: Colors.textSecondary,
                   textAlign: 'center',
-                  marginTop: 12,
-                }}>
+                  marginTop: 12 }}>
                   Nenhuma súmula registrada ainda
                 </Text>
                 {user?.isAdmin && (
@@ -531,36 +513,22 @@ export default function MatchesScreen() {
               shadowOpacity: 0.2,
               shadowRadius: 6,
               shadowOffset: { width: 0, height: 3 },
-              elevation: 6,
-            }}
+              elevation: 6 }}
             activeOpacity={0.8}
           >
             <Ionicons name="add" size={28} color={Colors.background} />
           </TouchableOpacity>
         )}
       </View>
-
-      {successMessage && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            bottom: 32,
-            left: 16,
-            right: 16,
-            backgroundColor: '#22c55e',
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: successOpacity,
-          }}
-        >
-          <Ionicons name="checkmark-circle" size={22} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', flex: 1 }}>{successMessage}</Text>
-        </Animated.View>
-      )}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }
