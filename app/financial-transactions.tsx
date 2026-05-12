@@ -338,7 +338,7 @@ export default function FinancialTransactionsScreen() {
       const baseline = new Date(now.getFullYear(), now.getMonth());
       const isOverdueMonth = monthDate < baseline;
 
-      const payments: PaymentWithPlayer[] = activePlayers.map(player => {
+      const payments = (activePlayers.map(player => {
         const key = `${player.id}-${year}-${month}`;
         const existingPayment = paymentsMap.get(key);
         const monthDate = new Date(year, parseInt(month) - 1, 1);
@@ -384,7 +384,7 @@ export default function FinancialTransactionsScreen() {
             paid: false,
             paidAt: undefined };
         }
-          }).filter((payment): payment is PaymentWithPlayer => Boolean(payment));
+          }).filter(Boolean)) as PaymentWithPlayer[];
 
       // Separar e ordenar por status
       const paidPayments = payments
