@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ApiClient } from '@/utils/api';
+import { SkeletonQuizCard } from '@/components/Skeleton';
+import { ApiClient, ApiError } from '@/utils/api';
 import { Quiz } from '@/types';
 
 export default function QuizCard() {
@@ -15,27 +16,40 @@ export default function QuizCard() {
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isAnswered, setIsAnswered] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     loadActiveQuiz();
   }, []);
 
+  useFocusEffect(
+    React.useCallback(() => {
+      loadActiveQuiz();
+    }, []),
+  );
+
   const loadActiveQuiz = async () => {
+    setIsLoading(true);
     try {
       const activeQuiz = await ApiClient.get<any>('/quizzes/active');
       if (activeQuiz && activeQuiz.id) {
-        const answeredRaw = await AsyncStorage.getItem('@unidos_app:answered_quizzes');
-        const answered: string[] = answeredRaw ? JSON.parse(answeredRaw) : [];
-        const isAnsweredAlready = answered.includes(activeQuiz.id);
-        setIsAnswered(isAnsweredAlready);
-        if (!isAnsweredAlready) {
-          setQuiz(activeQuiz);
-        }
+        setQuiz(activeQuiz);
+        setIsAnswered(false);
+        setSelectedOption(null);
+        setErrorMessage('');
       }
     } catch {
       // No active quiz or network error — show nothing
+      setQuiz(null);
+      setIsAnswered(false);
+    } finally {
+      setIsLoading(false);
     }
   };
+
+  if (isLoading) {
+    return <SkeletonQuizCard style={{ marginHorizontal: 16, marginTop: 16 }} />;
+  }
 
   if (!quiz || isAnswered) {
     return null;
@@ -135,17 +149,21 @@ export default function QuizCard() {
         onConfirm={async () => {
           setConfirmVisible(false);
           if (selectedOption !== null && quiz) {
-            const correct = quiz.options[selectedOption] === quiz.correctAnswer;
-            setIsCorrect(correct);
-            setResultVisible(true);
-            // Marcar quiz como respondido
-            const answeredRaw = await AsyncStorage.getItem('@unidos_app:answered_quizzes');
-            const answered: string[] = answeredRaw ? JSON.parse(answeredRaw) : [];
-            if (!answered.includes(quiz.id)) {
-              answered.push(quiz.id);
-              await AsyncStorage.setItem('@unidos_app:answered_quizzes', JSON.stringify(answered));
+            try {
+              const answer = await ApiClient.post<{ isCorrect: boolean }>(`/quizzes/${quiz.id}/answer`, {
+                selectedAnswer: quiz.options[selectedOption],
+              });
+              setIsCorrect(answer.isCorrect);
+              setResultVisible(true);
+              setIsAnswered(true);
+            } catch (err) {
+              if (err instanceof ApiError && err.status === 409) {
+                setErrorMessage('Você já respondeu este quiz.');
+                setIsAnswered(true);
+                return;
+              }
+              setErrorMessage('Não foi possível registrar sua resposta. Tente novamente.');
             }
-            setIsAnswered(true);
           }
         }}
       />

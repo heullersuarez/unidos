@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,12 +8,21 @@ import { format, parseISO, differenceInYears } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
+import Dialog from '@/components/ui/Dialog';
 import { SkeletonCircle, Skeleton } from '@/components/Skeleton';
 
 export default function PlayerDetailsScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, success: successParam } = useLocalSearchParams<{ id: string; success?: string }>();
   const { players, user } = useApp();
   const [isLoading, setIsLoading] = React.useState(true);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const showSuccess = (message: string, onDone?: () => void) => {
+    setSuccessMessage(message);
+    onDone?.();
+  };
+
+  useEffect(() => { if (successParam) showSuccess(successParam); }, [successParam]);
 
   const player = players.find(p => p.id === id);
 
@@ -34,16 +43,14 @@ export default function PlayerDetailsScreen() {
             paddingBottom: 16,
             backgroundColor: Colors.surface,
             flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+            alignItems: 'center' }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
             </TouchableOpacity>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Jogador não encontrado
             </Text>
           </View>
@@ -61,22 +68,19 @@ export default function PlayerDetailsScreen() {
       alignItems: 'center',
       paddingVertical: 12,
       borderBottomWidth: 1,
-      borderBottomColor: Colors.border,
-    }}>
+      borderBottomColor: Colors.border }}>
       <Ionicons name={icon as any} size={20} color={Colors.primary} style={{ marginRight: 12, width: 24 }} />
       <View style={{ flex: 1 }}>
         <Text style={{
           fontSize: 14,
           color: Colors.textSecondary,
-          marginBottom: 2,
-        }}>
+          marginBottom: 2 }}>
           {label}
         </Text>
         <Text style={{
           fontSize: 16,
           color: Colors.text,
-          fontWeight: '500',
-        }}>
+          fontWeight: '500' }}>
           {value}
         </Text>
       </View>
@@ -94,8 +98,7 @@ export default function PlayerDetailsScreen() {
           backgroundColor: Colors.surface,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+          justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
@@ -103,8 +106,7 @@ export default function PlayerDetailsScreen() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Detalhes do jogador
             </Text>
           </View>
@@ -118,8 +120,7 @@ export default function PlayerDetailsScreen() {
                 width: 40,
                 height: 40,
                 alignItems: 'center',
-                justifyContent: 'center',
-              }}
+                justifyContent: 'center' }}
             >
               <Ionicons name="pencil" size={20} color={Colors.background} />
             </TouchableOpacity>
@@ -158,23 +159,20 @@ export default function PlayerDetailsScreen() {
                 justifyContent: 'center',
                 marginBottom: 16,
                 borderWidth: 3,
-                borderColor: Colors.primary,
-              }}>
+                borderColor: Colors.primary }}>
                 {player.profilePhoto ? (
                   <Image
                     source={{ uri: player.profilePhoto }}
                     style={{
                       width: 94,
                       height: 94,
-                      borderRadius: 47,
-                    }}
+                      borderRadius: 47 }}
                   />
                 ) : (
                   <Text style={{
                     fontSize: 36,
                     fontWeight: 'bold',
-                    color: Colors.primary,
-                  }}>
+                    color: Colors.primary }}>
                     {displayName(player).charAt(0).toUpperCase()}
                   </Text>
                 )}
@@ -185,8 +183,7 @@ export default function PlayerDetailsScreen() {
                 fontWeight: 'bold',
                 color: Colors.text,
                 marginBottom: 4,
-                textAlign: 'center',
-              }}>
+                textAlign: 'center' }}>
                 {displayName(player)}
               </Text>
               
@@ -197,13 +194,11 @@ export default function PlayerDetailsScreen() {
                     paddingHorizontal: 12,
                     paddingVertical: 4,
                     borderRadius: 12,
-                    marginRight: 8,
-                  }}>
+                    marginRight: 8 }}>
                     <Text style={{
                       fontSize: 12,
                       fontWeight: '600',
-                      color: Colors.background,
-                    }}>
+                      color: Colors.background }}>
                       {player.position.toUpperCase()}
                     </Text>
                   </View>
@@ -214,13 +209,11 @@ export default function PlayerDetailsScreen() {
                     backgroundColor: Colors.warning,
                     paddingHorizontal: 12,
                     paddingVertical: 4,
-                    borderRadius: 12,
-                  }}>
+                    borderRadius: 12 }}>
                     <Text style={{
                       fontSize: 12,
                       fontWeight: '600',
-                      color: Colors.background,
-                    }}>
+                      color: Colors.background }}>
                       ADMINISTRADOR
                     </Text>
                   </View>
@@ -234,8 +227,7 @@ export default function PlayerDetailsScreen() {
               fontSize: 18,
               fontWeight: 'bold',
               color: Colors.text,
-              marginBottom: 16,
-            }}>
+              marginBottom: 16 }}>
               Informações pessoais
             </Text>
 
@@ -274,22 +266,19 @@ export default function PlayerDetailsScreen() {
             <View style={{
               flexDirection: 'row',
               alignItems: 'center',
-              paddingVertical: 12,
-            }}>
+              paddingVertical: 12 }}>
               <Ionicons name="time-outline" size={20} color={Colors.primary} style={{ marginRight: 12, width: 24 }} />
               <View style={{ flex: 1 }}>
                 <Text style={{
                   fontSize: 14,
                   color: Colors.textSecondary,
-                  marginBottom: 2,
-                }}>
+                  marginBottom: 2 }}>
                   Membro desde
                 </Text>
                 <Text style={{
                   fontSize: 16,
                   color: Colors.text,
-                  fontWeight: '500',
-                }}>
+                  fontWeight: '500' }}>
                   {format(parseISO(player.createdAt), 'dd/MM/yyyy')}
                 </Text>
               </View>
@@ -299,6 +288,15 @@ export default function PlayerDetailsScreen() {
           )}
         </ScrollView>
       </View>
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

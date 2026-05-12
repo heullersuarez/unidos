@@ -1,5 +1,6 @@
 import { Player, Match, MonthlyPayment, RankingEntry, PlayerTrophy, Trophy } from '@/types';
-import { format, getYear } from 'date-fns';
+import { getYear, parseISO } from 'date-fns';
+import { Suspension } from '@/types';
 
 export interface RankingPointsConfig {
   presence: number;
@@ -8,6 +9,7 @@ export interface RankingPointsConfig {
   goal: number;
   manOfTheMatch: number;
   monthlyPayment: number;
+  quiz: number;
   yellowCard: number;
   secondYellowCard: number;
   redCard: number;
@@ -22,6 +24,7 @@ const DEFAULT_RANKING_POINTS: RankingPointsConfig = {
   goal: 1,
   manOfTheMatch: 5,
   monthlyPayment: 5,
+  quiz: 0,
   yellowCard: -1,
   secondYellowCard: -3,
   redCard: -2,
@@ -35,14 +38,22 @@ export const calculatePlayerRanking = async (
   playerTrophies: PlayerTrophy[] = [],
   trophies: Trophy[] = [],
   rankingPointsConfig: RankingPointsConfig = DEFAULT_RANKING_POINTS,
+  quizCorrectAnswersByPlayer: Record<string, number> = {},
+  suspensions: Suspension[] = [],
 ): Promise<RankingEntry[]> => {
   const currentYear = getYear(new Date());
-  
-  
+  const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
+  const activePlayers = players.filter(player => !suspendedPlayerIds.has(player.id));
+
+  // Ranking é zerado a cada virada de ano — apenas dados do ano corrente pontuam
+  const yearMatches = matches.filter(m => getYear(parseISO(m.date)) === currentYear);
+  const yearPayments = monthlyPayments.filter(mp => mp.year === currentYear);
+  const yearPlayerTrophies = playerTrophies.filter(pt => getYear(parseISO(pt.createdAt)) === currentYear);
+
   // Valores padrão (usados para partidas anteriores à effectiveDate)
   const defaultPoints = DEFAULT_RANKING_POINTS;
 
-  const rankingEntries: RankingEntry[] = players.map(player => {
+  const rankingEntries: RankingEntry[] = activePlayers.map(player => {
     let points = 0;
     let matchesPlayed = 0;
     let wins = 0;
@@ -62,9 +73,10 @@ export const calculatePlayerRanking = async (
     let secondYellowCardsPoints = 0;
     let redCardsPoints = 0;
     let manOfTheMatchPoints = 0;
+    let quizPoints = 0;
     let trophyPoints = 0;
 
-    matches.forEach(match => {
+    yearMatches.forEach(match => {
       // Consider both legacy fields (starters/substitutes) and new team1/team2 fields
       const starters = match.lineup.starters || [];
       const substitutes = match.lineup.substitutes || [];
@@ -79,6 +91,11 @@ export const calculatePlayerRanking = async (
         || team2Substitutes.includes(player.id);
 
       if (isInLineup) {
+        // Jogadores de outra categoria que jogaram como convidados não pontuam nessa partida
+        if (match.category && player.category !== match.category) {
+          return;
+        }
+
         // Determinar qual configuração de pontos usar
         // Se há effectiveDate e a partida é anterior, usar valores padrão
         // Caso contrário, usar valores configurados
@@ -156,13 +173,17 @@ export const calculatePlayerRanking = async (
       }
     });
 
-    // Mensalidades pagas: sempre usa configuração atual (não tem data específica)
-    const paidMonthlyPayments = monthlyPayments.filter(mp => mp.playerId === player.id && mp.paid);
+    // Mensalidades pagas: apenas do ano corrente
+    const paidMonthlyPayments = yearPayments.filter(mp => mp.playerId === player.id && mp.paid);
     const monthlyPaymentPoints = paidMonthlyPayments.length * rankingPointsConfig.monthlyPayment;
     points += monthlyPaymentPoints;
 
-    // Taças: pontos conforme configurado em cada taça, multiplicado pela quantidade
-    const playerTrophiesData = playerTrophies.filter(pt => pt.playerId === player.id);
+    const correctQuizAnswers = quizCorrectAnswersByPlayer[player.id] ?? 0;
+    quizPoints = correctQuizAnswers * rankingPointsConfig.quiz;
+    points += quizPoints;
+
+    // Taças: apenas as atribuídas no ano corrente
+    const playerTrophiesData = yearPlayerTrophies.filter(pt => pt.playerId === player.id);
     
     let totalTrophiesCount = 0;
     playerTrophiesData.forEach(playerTrophy => {
@@ -200,6 +221,7 @@ export const calculatePlayerRanking = async (
         secondYellowCards: secondYellowCardsPoints,
         redCards: redCardsPoints,
         monthlyPayment: monthlyPaymentPoints,
+        quiz: quizPoints,
         manOfTheMatch: manOfTheMatchPoints,
         trophies: trophyPoints,
       },

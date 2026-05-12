@@ -14,7 +14,7 @@ interface InputProps extends TextInputProps {
   labelStyle?: TextStyle;
 }
 
-export default function Input({
+const Input = React.forwardRef<TextInput, InputProps>(function Input({
   label,
   error,
   success,
@@ -25,7 +25,7 @@ export default function Input({
   labelStyle,
   style,
   ...props
-}: InputProps) {
+}: InputProps, ref) {
   const [isFocused, setIsFocused] = useState(false);
   const [touched, setTouched] = useState(false);
   const valueStr = String((props as any).value ?? '');
@@ -87,6 +87,7 @@ export default function Input({
         )}
         
         <TextInput
+          ref={ref}
           style={[{
             flex: 1,
             fontSize: 16,
@@ -133,4 +134,6 @@ export default function Input({
       )}
     </View>
   );
-}
+});
+
+export default Input;

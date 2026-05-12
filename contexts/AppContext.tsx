@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { AuthUser, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
-import { ApiClient, ApiError } from '@/utils/api';
+import { AuthUser, CreatePlayerInput, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
+import { ApiClient, ApiError, BASE_URL } from '@/utils/api';
 import { AuthService } from '@/utils/auth';
 import { calculatePlayerRanking, RankingPointsConfig } from '@/utils/ranking';
+import { getYear, parseISO } from 'date-fns';
 
 export interface Settings {
   monthlyFeeAmount: number;
@@ -20,6 +21,7 @@ const DEFAULT_SETTINGS: Settings = {
     goal: 1,
     manOfTheMatch: 5,
     monthlyPayment: 5,
+    quiz: 0,
     yellowCard: -1,
     secondYellowCard: -3,
     redCard: -2,
@@ -122,6 +124,7 @@ function apiSettingsToSettings(s: any): Settings {
       goal: s.pointsGoal,
       manOfTheMatch: s.pointsManOfMatch,
       monthlyPayment: s.pointsMonthlyPayment,
+      quiz: s.pointsQuiz ?? 0,
       yellowCard: s.pointsYellowCard,
       secondYellowCard: s.pointsSecondYellow,
       redCard: s.pointsRedCard,
@@ -147,6 +150,7 @@ function settingsToApiPayload(settings: Partial<Settings>): object {
     if (rp.goal !== undefined) payload.pointsGoal = rp.goal;
     if (rp.manOfTheMatch !== undefined) payload.pointsManOfMatch = rp.manOfTheMatch;
     if (rp.monthlyPayment !== undefined) payload.pointsMonthlyPayment = rp.monthlyPayment;
+    if (rp.quiz !== undefined) payload.pointsQuiz = rp.quiz;
     if (rp.yellowCard !== undefined) payload.pointsYellowCard = rp.yellowCard;
     if (rp.secondYellowCard !== undefined) payload.pointsSecondYellow = rp.secondYellowCard;
     if (rp.redCard !== undefined) payload.pointsRedCard = rp.redCard;
@@ -171,9 +175,9 @@ interface AppContextType {
   settings: Settings;
   loading: boolean;
 
-  login: (cpf: string, password: string) => Promise<{ success: boolean; mustChangePassword?: boolean }>;
+  login: (cpf: string, password: string) => Promise<{ success: boolean; mustChangePassword?: boolean; error?: string }>;
   logout: () => Promise<void>;
-  addPlayer: (player: Omit<Player, 'id' | 'createdAt' | 'updatedAt' | 'password'>) => Promise<void>;
+  addPlayer: (player: CreatePlayerInput) => Promise<void>;
   updatePlayer: (id: string, updates: Partial<Player>) => Promise<void>;
   deletePlayer: (id: string) => Promise<void>;
   addMatch: (match: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
@@ -235,6 +239,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         suspensionsData,
         trophiesData,
         playerTrophiesData,
+        quizzesData,
         settingsData,
       ] = await Promise.all([
         ApiClient.get<any[]>('/players'),
@@ -244,10 +249,19 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         ApiClient.get<any[]>('/suspensions'),
         ApiClient.get<any[]>('/trophies'),
         ApiClient.get<any[]>('/player-trophies'),
+        ApiClient.get<any[]>('/quizzes'),
         ApiClient.get<any>('/settings'),
       ]);
 
-      const mappedPlayers: Player[] = playersData.map(p => ({ ...p, password: '' }));
+      const mappedPlayers: Player[] = playersData.map(p => ({
+        ...p,
+        password: '',
+        profilePhoto: p.profilePhoto
+          ? p.profilePhoto.startsWith('http') || p.profilePhoto.startsWith('data:')
+            ? p.profilePhoto
+            : `${BASE_URL}/${p.profilePhoto}`
+          : p.profilePhoto,
+      }));
       const mappedMatches: Match[] = matchesData.map(apiMatchToMatch);
       const mappedTransactions: FinancialTransaction[] = financialData.map(apiTransactionToTransaction);
       const mappedPayments: MonthlyPayment[] = paymentsData.map(apiPaymentToPayment);
@@ -255,6 +269,22 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       const mappedTrophies: Trophy[] = trophiesData;
       const mappedPlayerTrophies: PlayerTrophy[] = playerTrophiesData;
       const mappedSettings: Settings = apiSettingsToSettings(settingsData);
+
+      const currentYear = getYear(new Date());
+      const quizCorrectAnswersByPlayer: Record<string, number> = {};
+      quizzesData.forEach((quiz: any) => {
+        if (quiz.isDeleted) return;
+        const answers = Array.isArray(quiz.answers) ? quiz.answers : [];
+        answers.forEach((answer: any) => {
+          if (!answer.isCorrect || answer.isInvalidated) return;
+          const playerId = answer.playerId;
+          if (!playerId) return;
+          // Apenas respostas do ano corrente pontuam
+          const answerYear = answer.createdAt ? getYear(parseISO(answer.createdAt)) : currentYear;
+          if (answerYear !== currentYear) return;
+          quizCorrectAnswersByPlayer[playerId] = (quizCorrectAnswersByPlayer[playerId] || 0) + 1;
+        });
+      });
 
       setPlayers(mappedPlayers);
       setMatches(mappedMatches);
@@ -273,6 +303,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         mappedPlayerTrophies,
         mappedTrophies,
         mappedSettings.rankingPoints,
+        quizCorrectAnswersByPlayer,
+        mappedSuspensions,
       );
       setRanking(rankingData);
     } catch (error) {
@@ -296,15 +328,15 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     init();
   }, []);
 
-  const login = async (cpf: string, password: string): Promise<{ success: boolean; mustChangePassword?: boolean }> => {
+  const login = async (cpf: string, password: string): Promise<{ success: boolean; mustChangePassword?: boolean; error?: string }> => {
     try {
-      const authUser = await AuthService.login(cpf, password);
-      if (authUser) {
-        setUser(authUser);
+      const result = await AuthService.login(cpf, password);
+      if (result.user) {
+        setUser(result.user);
         await refreshData();
-        return { success: true, mustChangePassword: authUser.mustChangePassword };
+        return { success: true, mustChangePassword: result.user.mustChangePassword };
       }
-      return { success: false };
+      return { success: false, error: result.error };
     } catch (error) {
       console.error('Login error:', error);
       return { success: false };
@@ -329,7 +361,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setSettings(DEFAULT_SETTINGS);
   };
 
-  const addPlayer = async (playerData: Omit<Player, 'id' | 'createdAt' | 'updatedAt' | 'password'>): Promise<void> => {
+  const addPlayer = async (playerData: CreatePlayerInput): Promise<void> => {
     const res = await ApiClient.post<any>('/players', playerData);
     const newPlayer: Player = { ...res, password: '' };
     setPlayers(prev => [...prev, newPlayer]);
@@ -405,11 +437,23 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   };
 
   const addMonthlyPayment = async (
-    _payment: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>,
+    paymentData: Omit<MonthlyPayment, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<void> => {
-    // Monthly payments are auto-generated by the API when a player is created.
-    // This path should not be reached with the API backend.
-    console.warn('addMonthlyPayment: não suportado via API. As mensalidades são geradas automaticamente.');
+    // Criar o registro no banco via API
+    const created = await ApiClient.post<any>('/monthly-payments', {
+      playerId: paymentData.playerId,
+      month: parseInt(paymentData.month),
+      year: paymentData.year,
+      amount: paymentData.amount,
+    });
+
+    // Se já deve ser marcado como pago, chamar o endpoint /pay
+    if (paymentData.paid) {
+      const paid = await ApiClient.patch<any>(`/monthly-payments/${created.id}/pay`, {});
+      setMonthlyPayments(prev => [...prev, apiPaymentToPayment(paid)]);
+    } else {
+      setMonthlyPayments(prev => [...prev, apiPaymentToPayment(created)]);
+    }
   };
 
   const updateMonthlyPayment = async (id: string, updates: Partial<MonthlyPayment>): Promise<void> => {

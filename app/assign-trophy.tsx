@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, Image, Alert, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,12 +13,14 @@ type Category = 'novos' | 'veteranos';
 
 export default function AssignTrophyScreen() {
   const { trophyId } = useLocalSearchParams<{ trophyId: string }>();
-  const { user, players, trophies, playerTrophies, assignTrophy, updatePlayerTrophyQuantity } = useApp();
+  const { user, players, trophies, playerTrophies, updatePlayerTrophyQuantity } = useApp();
   const [selectedCategory, setSelectedCategory] = useState<Category>('novos');
-  const [selectedPlayers, setSelectedPlayers] = useState<Set<string>>(new Set());
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [initialQuantities, setInitialQuantities] = useState<Record<string, number>>({});
   const [showQuantityDialog, setShowQuantityDialog] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [quantityInput, setQuantityInput] = useState('1');
+  const [isSaving, setIsSaving] = useState(false);
 
   if (!user?.isAdmin || !trophyId) {
     return (
@@ -37,11 +39,33 @@ export default function AssignTrophyScreen() {
     );
   }
 
+  useEffect(() => {
+    const nextQuantities: Record<string, number> = {};
+
+    playerTrophies
+      .filter(pt => pt.trophyId === trophyId && pt.quantity > 0)
+      .forEach(pt => {
+        nextQuantities[pt.playerId] = pt.quantity;
+      });
+
+    setQuantities(nextQuantities);
+    setInitialQuantities(nextQuantities);
+  }, [playerTrophies, trophyId]);
+
   // Função para obter a quantidade de taças de um jogador
   const getPlayerTrophyQuantity = (playerId: string): number => {
-    const playerTrophy = playerTrophies.find(pt => pt.playerId === playerId && pt.trophyId === trophyId);
-    return playerTrophy?.quantity || 0;
+    return quantities[playerId] || 0;
   };
+
+  const hasChanges = useMemo(() => {
+    const allPlayerIds = new Set([...Object.keys(initialQuantities), ...Object.keys(quantities)]);
+    for (const playerId of allPlayerIds) {
+      if ((initialQuantities[playerId] || 0) !== (quantities[playerId] || 0)) {
+        return true;
+      }
+    }
+    return false;
+  }, [initialQuantities, quantities]);
 
   const filteredPlayers = players
     .filter(p => p.category === selectedCategory)
@@ -58,39 +82,14 @@ export default function AssignTrophyScreen() {
       return a.fullName.localeCompare(b.fullName);
     });
 
-  const togglePlayer = async (playerId: string) => {
-    const newSelected = new Set(selectedPlayers);
+  const togglePlayer = (playerId: string) => {
     const currentQuantity = getPlayerTrophyQuantity(playerId);
-    
-    if (newSelected.has(playerId)) {
-      // Desmarcar jogador
-      newSelected.delete(playerId);
-      
-      // Se tinha badge (quantidade > 0), remover as taças também
-      if (currentQuantity > 0) {
-        try {
-          await updatePlayerTrophyQuantity(playerId, trophyId, 0);
-        } catch (error) {
-          Alert.alert('Erro', 'Não foi possível remover as taças do jogador.');
-          return; // Não atualiza a seleção se falhou
-        }
-      }
+
+    if (currentQuantity > 0) {
+      setQuantities(prev => ({ ...prev, [playerId]: 0 }));
     } else {
-      // Marcar jogador
-      newSelected.add(playerId);
-      
-      // Se não tinha taças, dar 1 taça
-      if (currentQuantity === 0) {
-        try {
-          await updatePlayerTrophyQuantity(playerId, trophyId, 1);
-        } catch (error) {
-          Alert.alert('Erro', 'Não foi possível associar a taça ao jogador.');
-          return; // Não atualiza a seleção se falhou
-        }
-      }
+      setQuantities(prev => ({ ...prev, [playerId]: 1 }));
     }
-    
-    setSelectedPlayers(newSelected);
   };
 
   const handleLongPress = (playerId: string) => {
@@ -109,26 +108,39 @@ export default function AssignTrophyScreen() {
       return;
     }
 
+    setQuantities(prev => ({ ...prev, [selectedPlayerId]: quantity }));
+    setShowQuantityDialog(false);
+    setSelectedPlayerId(null);
+    setQuantityInput('1');
+  };
+
+  const handleSaveChanges = async () => {
+    if (!hasChanges) {
+      Alert.alert('Sem alterações', 'Nenhuma alteração para salvar.');
+      return;
+    }
+
+    setIsSaving(true);
+
     try {
-      await updatePlayerTrophyQuantity(selectedPlayerId, trophyId, quantity);
-      
-      // Se a quantidade for maior que 0, adicionar à seleção
-      if (quantity > 0) {
-        const newSelected = new Set(selectedPlayers);
-        newSelected.add(selectedPlayerId);
-        setSelectedPlayers(newSelected);
-      } else {
-        // Se a quantidade for 0, remover da seleção
-        const newSelected = new Set(selectedPlayers);
-        newSelected.delete(selectedPlayerId);
-        setSelectedPlayers(newSelected);
+      const allPlayerIds = new Set([...Object.keys(initialQuantities), ...Object.keys(quantities)]);
+      const changedPlayerIds = Array.from(allPlayerIds).filter(
+        playerId => (initialQuantities[playerId] || 0) !== (quantities[playerId] || 0)
+      );
+
+      for (const playerId of changedPlayerIds) {
+        await updatePlayerTrophyQuantity(playerId, trophyId, quantities[playerId] || 0);
       }
-      
-      setShowQuantityDialog(false);
-      setSelectedPlayerId(null);
-      setQuantityInput('1');
+
+      setInitialQuantities({ ...quantities });
+      router.replace({
+        pathname: '/trophies',
+        params: { success: 'Alterações salvas com sucesso!' },
+      });
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível atualizar a quantidade de taças.');
+      Alert.alert('Erro', 'Não foi possível salvar as alterações.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -268,10 +280,9 @@ export default function AssignTrophyScreen() {
           {/* Players list */}
           <View style={{ gap: 8, marginBottom: 24 }}>
             {filteredPlayers.map((player) => {
-              const isSelected = selectedPlayers.has(player.id);
+              const isSelected = getPlayerTrophyQuantity(player.id) > 0;
               const currentTrophyQuantity = getPlayerTrophyQuantity(player.id);
-              // Mostrar quantidade apenas se: tem quantidade > 0 E está selecionado OU tem quantidade > 0 E não está selecionado mas será removido
-              const displayQuantity = (currentTrophyQuantity > 0 && isSelected) ? currentTrophyQuantity : (currentTrophyQuantity > 0 ? currentTrophyQuantity : 0);
+              const displayQuantity = currentTrophyQuantity > 0 ? currentTrophyQuantity : 0;
               
               return (
                 <TouchableOpacity
@@ -322,7 +333,7 @@ export default function AssignTrophyScreen() {
                         </View>
                         
                         {/* Badge de quantidade de taças */}
-                        {(displayQuantity > 0 || isSelected) && (
+                        {displayQuantity > 0 && (
                           <View style={{
                             position: 'absolute',
                             top: -2,
@@ -385,10 +396,30 @@ export default function AssignTrophyScreen() {
             })}
           </View>
 
+          <TouchableOpacity
+            onPress={handleSaveChanges}
+            disabled={isSaving || !hasChanges}
+            style={{
+              backgroundColor: isSaving || !hasChanges ? Colors.border : Colors.primary,
+              borderRadius: 12,
+              paddingVertical: 14,
+              alignItems: 'center',
+              marginBottom: 8,
+            }}
+          >
+            <Text style={{
+              color: Colors.background,
+              fontSize: 16,
+              fontWeight: '700',
+            }}>
+              {isSaving ? 'Salvando...' : 'Salvar alterações'}
+            </Text>
+          </TouchableOpacity>
+
           {/* Diálogo de quantidade */}
           <Dialog
             visible={showQuantityDialog}
-            title="Quantidade de Taças"
+            title="Quantidade de taças"
             message="Digite a quantidade de taças para este jogador:"
             confirmText="Confirmar"
             cancelText="Cancelar"
@@ -415,14 +446,6 @@ export default function AssignTrophyScreen() {
                   autoFocus
                   selectTextOnFocus
                 />
-                <Text style={{
-                  fontSize: 12,
-                  color: Colors.textMuted,
-                  textAlign: 'center',
-                  marginTop: 8,
-                }}>
-                  Digite 0 para remover todas as taças
-                </Text>
               </View>
             }
           />

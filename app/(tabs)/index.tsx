@@ -9,6 +9,7 @@ import RankingCard from '@/components/RankingCard';
 import BirthdayCard from '@/components/BirthdayCard';
 import QuizCard from '@/components/QuizCard';
 import { SkeletonRankingCard, SkeletonBirthdayCard, SkeletonQuizCard } from '@/components/Skeleton';
+import { displayName } from '@/helpers/player';
 
 export default function FeedScreen() {
   const { user, ranking, players, refreshData } = useApp();
@@ -31,6 +32,11 @@ export default function FeedScreen() {
     await refreshData();
     setRefreshing(false);
   };
+
+  const currentPlayer = players.find((p) => p.id === user?.id);
+  const greetingName = currentPlayer
+    ? displayName(currentPlayer).split(' ')[0]
+    : user?.fullName?.split(' ')[0] ?? '';
 
   return (
     <>
@@ -58,7 +64,7 @@ export default function FeedScreen() {
               fontSize: 16,
               color: Colors.textSecondary,
             }}>
-              Olá, {user?.fullName?.split(' ')[0] ?? ''}!
+              Olá, {greetingName}!
             </Text>
           </View>
           <Image

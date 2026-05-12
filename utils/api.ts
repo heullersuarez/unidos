@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Use the host machine's LAN IP so physical devices on the same network can reach the API.
-const BASE_URL = 'http://192.168.3.106:3000';
+export const BASE_URL = 'http://192.168.1.117:3000';
 const TOKEN_KEY = '@unidos_app:jwt_token';
 
 let _token: string | null = null;

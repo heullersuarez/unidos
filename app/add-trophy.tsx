@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, TextInput, Image, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -18,7 +18,8 @@ export default function AddTrophyScreen() {
   const [hasPoints, setHasPoints] = useState(false);
   const [points, setPoints] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
   const [errors, setErrors] = useState({
     name: '',
     image: '',
@@ -70,12 +71,12 @@ export default function AddTrophyScreen() {
     const newErrors = { name: '', image: '', points: '' };
 
     if (!name.trim()) {
-      newErrors.name = 'O nome da taça é obrigatório.';
+      newErrors.name = 'Digite o nome da taça';
       hasError = true;
     }
 
     if (!imageUrl.trim()) {
-      newErrors.image = 'A foto da taça é obrigatória.';
+      newErrors.image = 'Adicione a foto da taça';
       hasError = true;
     }
 
@@ -98,7 +99,7 @@ export default function AddTrophyScreen() {
         points: hasPoints ? Number(points) : 0,
       });
       
-      setShowSuccessDialog(true);
+      router.replace({ pathname: '/trophies', params: { success: 'Taça adicionada com sucesso!' } });
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível adicionar a taça.');
     } finally {
@@ -107,7 +108,6 @@ export default function AddTrophyScreen() {
   };
 
   const handleSuccess = () => {
-    setShowSuccessDialog(false);
     router.back();
   };
 
@@ -277,18 +277,18 @@ export default function AddTrophyScreen() {
             loading={loading}
             disabled={loading}
           />
-
-          <Dialog
-            visible={showSuccessDialog}
-            title="Sucesso!"
-            message="Taça adicionada com sucesso."
-            variant="success"
-            singleButton
-            confirmText="OK"
-            onConfirm={handleSuccess}
-          />
         </ScrollView>
       </View>
+
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

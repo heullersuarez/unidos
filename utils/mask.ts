@@ -46,7 +46,7 @@ export const brToIsoDate = (br: string) => {
 };
 
 export const isoToBrDate = (iso: string) => {
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return iso;
   const [_, yyyy, mm, dd] = m;
   return `${dd}/${mm}/${yyyy}`;

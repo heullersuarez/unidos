@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
+import type { CreatePlayerInput } from '@/types';
 import { AuthService } from '@/utils/auth';
 import Colors from '@/constants/Colors';
 import Button from '@/components/ui/Button';
@@ -26,11 +27,16 @@ export default function AddPlayerScreen() {
     jerseyNumber: '',
     position: '',
     phoneNumber: '',
-    isAdmin: false,
-  });
+    isAdmin: false });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const showSuccess = (message: string, onDone?: () => void) => {
+    setSuccessMessage(message);
+    onDone?.();
+  };
 
   const checkJerseyNumberExists = (jerseyNum: number, category: string): boolean => {
     return players.some(
@@ -93,7 +99,7 @@ export default function AddPlayerScreen() {
 
     const phoneDigits = unmaskDigits(formData.phoneNumber);
     if (!phoneDigits) {
-      newErrors.phoneNumber = 'Número de contato é obrigatório';
+      newErrors.phoneNumber = 'Digite o número de contato';
     } else if (phoneDigits.length !== 11) {
       newErrors.phoneNumber = 'Informe um número de celular válido (11 dígitos)';
     }
@@ -112,7 +118,7 @@ export default function AddPlayerScreen() {
         ? formData.birthDate
         : brToIsoDate(formData.birthDate);
 
-      await addPlayer({
+      const playerPayload: CreatePlayerInput = {
         cpf: formData.cpf.replace(/[^\d]/g, ''),
         fullName: formData.fullName.trim(),
         nickname: formData.nickname.trim() || undefined,
@@ -122,20 +128,11 @@ export default function AddPlayerScreen() {
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
         password: '123456',
-        isAdmin: formData.isAdmin,
-      });
+        isAdmin: formData.isAdmin };
 
-      setDialog({
-        visible: true,
-        title: 'Sucesso',
-        message: 'Jogador cadastrado com sucesso!\n\nCredenciais:\nLogin: ' + formData.cpf + '\nSenha: 123456',
-        variant: 'success',
-        single: true,
-        onConfirm: () => {
-          setDialog({ visible: false, title: '' });
-          router.back();
-        },
-      });
+      await addPlayer(playerPayload);
+
+      router.replace({ pathname: '/players', params: { success: 'Jogador cadastrado com sucesso!' } });
     } catch (error: any) {
       const msg = error?.message === 'CPF_EXISTS'
         ? 'Já existe um jogador com este CPF'
@@ -201,16 +198,14 @@ export default function AddPlayerScreen() {
             paddingBottom: 16,
             backgroundColor: Colors.surface,
             flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+            alignItems: 'center' }}>
             <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.text} />
             </TouchableOpacity>
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               Acesso Negado
             </Text>
           </View>
@@ -232,16 +227,14 @@ export default function AddPlayerScreen() {
           paddingBottom: 16,
           backgroundColor: Colors.surface,
           flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+          alignItems: 'center' }}>
           <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
           <Text style={{
             fontSize: 20,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Cadastrar jogador
           </Text>
         </View>
@@ -274,7 +267,7 @@ export default function AddPlayerScreen() {
             label="CPF *"
             value={formData.cpf}
             onChangeText={formatCPF}
-            placeholder="000.000.000-00"
+            placeholder="Digite o CPF"
             keyboardType="numeric"
             maxLength={14}
             leftIcon="card-outline"
@@ -356,8 +349,7 @@ export default function AddPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Categoria *
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
@@ -384,14 +376,12 @@ export default function AddPlayerScreen() {
                   borderWidth: 2,
                   borderColor: formData.category === 'novos' ? Colors.primary : Colors.border,
                   backgroundColor: formData.category === 'novos' ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.category === 'novos' ? Colors.primary : Colors.text,
-                }}>
+                  color: formData.category === 'novos' ? Colors.primary : Colors.text }}>
                   +Novos
                 </Text>
               </TouchableOpacity>
@@ -419,14 +409,12 @@ export default function AddPlayerScreen() {
                   borderWidth: 2,
                   borderColor: formData.category === 'veteranos' ? Colors.primary : Colors.border,
                   backgroundColor: formData.category === 'veteranos' ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.category === 'veteranos' ? Colors.primary : Colors.text,
-                }}>
+                  color: formData.category === 'veteranos' ? Colors.primary : Colors.text }}>
                   Veteranos
                 </Text>
               </TouchableOpacity>
@@ -489,8 +477,7 @@ export default function AddPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Posição *
             </Text>
             <View style={{
@@ -498,8 +485,7 @@ export default function AddPlayerScreen() {
               borderRadius: 12,
               borderWidth: 1,
               borderColor: errors.position ? Colors.error : Colors.border,
-              overflow: 'hidden',
-            }}>
+              overflow: 'hidden' }}>
               <Picker
                 selectedValue={formData.position}
                 onValueChange={(itemValue: string) => {
@@ -538,7 +524,7 @@ export default function AddPlayerScreen() {
             label="Número de contato *"
             value={formData.phoneNumber}
             onChangeText={formatPhone}
-            placeholder="(11) 99999-9999"
+            placeholder="Digite o número de contato"
             keyboardType="phone-pad"
             maxLength={15}
             leftIcon="call-outline"
@@ -546,7 +532,7 @@ export default function AddPlayerScreen() {
             onBlur={() => {
               const phoneDigits = unmaskDigits(formData.phoneNumber);
               if (!phoneDigits) {
-                setErrors(prev => ({ ...prev, phoneNumber: 'Número de contato é obrigatório' }));
+                setErrors(prev => ({ ...prev, phoneNumber: 'Digite o número de contato' }));
               } else if (phoneDigits.length !== 11) {
                 setErrors(prev => ({ ...prev, phoneNumber: 'Informe um número de celular válido (11 dígitos)' }));
               }
@@ -558,8 +544,7 @@ export default function AddPlayerScreen() {
               fontSize: 14,
               fontWeight: '500',
               color: Colors.text,
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               Tipo de usuário
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
@@ -573,14 +558,12 @@ export default function AddPlayerScreen() {
                   borderWidth: 2,
                   borderColor: !formData.isAdmin ? Colors.primary : Colors.border,
                   backgroundColor: !formData.isAdmin ? `${Colors.primary}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: !formData.isAdmin ? Colors.primary : Colors.text,
-                }}>
+                  color: !formData.isAdmin ? Colors.primary : Colors.text }}>
                   Jogador
                 </Text>
               </TouchableOpacity>
@@ -595,33 +578,16 @@ export default function AddPlayerScreen() {
                   borderWidth: 2,
                   borderColor: formData.isAdmin ? Colors.warning : Colors.border,
                   backgroundColor: formData.isAdmin ? `${Colors.warning}15` : Colors.surface,
-                  alignItems: 'center',
-                }}
+                  alignItems: 'center' }}
               >
                 <Text style={{
                   fontSize: 16,
                   fontWeight: '600',
-                  color: formData.isAdmin ? Colors.warning : Colors.text,
-                }}>
+                  color: formData.isAdmin ? Colors.warning : Colors.text }}>
                   Administrador
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
-
-          <View style={{
-            backgroundColor: Colors.surface,
-            paddingHorizontal: 16,
-            borderRadius: 12,
-            marginTop: 16,
-          }}>
-            <Text style={{
-              fontSize: 14,
-              color: Colors.textSecondary,
-              textAlign: 'center',
-              lineHeight: 20,
-            }}>
-            </Text>
           </View>
 
           <Button
@@ -631,6 +597,17 @@ export default function AddPlayerScreen() {
           />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Success Toast */}
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

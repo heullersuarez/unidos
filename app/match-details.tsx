@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
+import { ApiClient } from '@/utils/api';
 import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
@@ -14,18 +15,38 @@ import { SkeletonMatchCard, Skeleton, SkeletonListItem } from '@/components/Skel
 // Ordem das posições conforme o select
 const POSITION_ORDER = ['Goleiro', 'Zagueiro', 'Lateral esquerdo', 'Lateral direito', 'Volante', 'Meio-campo', 'Atacante'];
 
-const sortPlayersByPosition = (players: any[]) => {
+const sortPlayersByPosition = (players: any[], matchCategory?: string) => {
   return [...players].sort((a, b) => {
+    const aForeign = matchCategory ? a.category !== matchCategory : false;
+    const bForeign = matchCategory ? b.category !== matchCategory : false;
+    if (aForeign !== bForeign) return aForeign ? 1 : -1;
     return a.fullName.localeCompare(b.fullName);
   });
 };
 
+function buildLineupFromMatchPlayers(mp: any[]) {
+  return {
+    team1Starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map(p => p.playerId),
+    team1Substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map(p => p.playerId),
+    team2Starters: mp.filter(p => p.team === 'team2' && p.role === 'starter').map(p => p.playerId),
+    team2Substitutes: mp.filter(p => p.team === 'team2' && p.role === 'substitute').map(p => p.playerId),
+    starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map(p => p.playerId),
+    substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map(p => p.playerId),
+    goalScorers: mp.filter(p => Number(p.goals) > 0).map(p => ({ playerId: p.playerId, goals: Number(p.goals) })),
+    ownGoals: mp.filter(p => Number(p.ownGoals) > 0).map(p => ({ playerId: p.playerId, goals: Number(p.ownGoals) })),
+    yellowCards: mp.filter(p => p.yellowCard).map(p => p.playerId),
+    secondYellowCards: mp.filter(p => p.secondYellowCard).map(p => p.playerId),
+    redCards: mp.filter(p => p.redCard).map(p => p.playerId),
+  };
+}
+
 export default function MatchDetailsScreen() {
   const { id } = useLocalSearchParams();
-  const { matches, players } = useApp();
+  const { matches, players, user } = useApp();
   const [isLoading, setIsLoading] = React.useState(true);
+  const [fullMatch, setFullMatch] = React.useState<any>(null);
   
-  const match = matches.find(m => m.id === id);
+  const match = fullMatch ?? matches.find(m => m.id === id);
 
   // Toggle states for sections
   const [team1Open, setTeam1Open] = useState(true);
@@ -34,10 +55,20 @@ export default function MatchDetailsScreen() {
   const [faltasOpen, setFaltasOpen] = useState(true);
 
   React.useEffect(() => {
-    if (matches.length > 0) {
-      setIsLoading(false);
-    }
-  }, [matches]);
+    if (!id) return;
+    ApiClient.get<any>(`/matches/${id}`)
+      .then(data => {
+        const mp: any[] = data.matchPlayers || [];
+        setFullMatch({
+          ...data,
+          goalsFor: Number(data.goalsFor),
+          goalsAgainst: Number(data.goalsAgainst),
+          lineup: buildLineupFromMatchPlayers(mp),
+        });
+      })
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
+  }, [id]);
 
   if (!match) {
     return (
@@ -67,8 +98,8 @@ export default function MatchDetailsScreen() {
   const team1All = [...(match.lineup.team1Starters || match.lineup.starters || []), ...(match.lineup.team1Substitutes || match.lineup.substitutes || [])];
   const team2All = [...(match.lineup.team2Starters || []), ...(match.lineup.team2Substitutes || [])];
   
-  const team1Players = sortPlayersByPosition(players.filter(p => team1All.includes(p.id)));
-  const team2Players = sortPlayersByPosition(players.filter(p => team2All.includes(p.id)));
+  const team1Players = sortPlayersByPosition(players.filter(p => team1All.includes(p.id)), match.category);
+  const team2Players = sortPlayersByPosition(players.filter(p => team2All.includes(p.id)), match.category);
 
   const assignedPlayerIds = new Set([...team1All, ...team2All]);
   const missingPlayers = sortPlayersByPosition(
@@ -90,9 +121,24 @@ export default function MatchDetailsScreen() {
           <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
-          <Text style={{ fontSize: 20, fontWeight: 'bold', color: Colors.text }}>
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: Colors.text, flex: 1 }}>
             Detalhes da súmula
           </Text>
+          {user?.isAdmin && (
+            <TouchableOpacity
+              onPress={() => router.push({ pathname: '/edit-match', params: { id: id as string } })}
+              style={{
+                backgroundColor: Colors.surface,
+                borderRadius: 16,
+                width: 36,
+                height: 36,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="pencil" size={18} color={Colors.warning} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <ScrollView
@@ -193,7 +239,7 @@ export default function MatchDetailsScreen() {
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                           <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2 }} />
                           <Text style={{ marginLeft: 6, fontSize: 15, fontWeight: '800', color: Colors.text }}>
-                            {(match.lineup.redCards || []).filter(id => !((match.lineup.secondYellowCards || []).includes(id))).length}
+                            {(match.lineup.redCards || []).filter((id: string) => !((match.lineup.secondYellowCards || []).includes(id))).length}
                           </Text>
                         </View>
                       </View>
@@ -236,8 +282,8 @@ export default function MatchDetailsScreen() {
                   const hasYellow = match.lineup.yellowCards.includes(player.id);
                   const hasSecondYellow = (match.lineup.secondYellowCards || []).includes(player.id);
                   const hasRed = match.lineup.redCards.includes(player.id);
-                  const goals = match.lineup.goalScorers.find(gs => gs.playerId === player.id)?.goals ?? 0;
-                  const own = (match.lineup.ownGoals || []).find(og => og.playerId === player.id)?.goals ?? 0;
+                  const goals = match.lineup.goalScorers.find((gs: any) => gs.playerId === player.id)?.goals ?? 0;
+                  const own = (match.lineup.ownGoals || []).find((og: any) => og.playerId === player.id)?.goals ?? 0;
                   const isManOfTheMatch = (match as any).manOfTheMatchId === player.id;
 
                   return (
@@ -252,9 +298,16 @@ export default function MatchDetailsScreen() {
                             {isManOfTheMatch && (
                               <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                             )}
-                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
-                              {displayName(player)}
-                            </Text>
+                            <View style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                              {match.category && player.category !== match.category && (
+                                <View style={{ backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginBottom: 4 }}>
+                                  <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{player.category === 'novos' ? '+Novos' : 'Veterano'}</Text>
+                                </View>
+                              )}
+                              <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
+                                {displayName(player)}
+                              </Text>
+                            </View>
                           </View>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
                             {player.position || 'Sem posição'}
@@ -336,8 +389,8 @@ export default function MatchDetailsScreen() {
                   const hasYellow = match.lineup.yellowCards.includes(player.id);
                   const hasSecondYellow = (match.lineup.secondYellowCards || []).includes(player.id);
                   const hasRed = match.lineup.redCards.includes(player.id);
-                  const goals = match.lineup.goalScorers.find(gs => gs.playerId === player.id)?.goals ?? 0;
-                  const own = (match.lineup.ownGoals || []).find(og => og.playerId === player.id)?.goals ?? 0;
+                  const goals = match.lineup.goalScorers.find((gs: any) => gs.playerId === player.id)?.goals ?? 0;
+                  const own = (match.lineup.ownGoals || []).find((og: any) => og.playerId === player.id)?.goals ?? 0;
                   const isManOfTheMatch = (match as any).manOfTheMatchId === player.id;
 
                   return (
@@ -352,9 +405,16 @@ export default function MatchDetailsScreen() {
                             {isManOfTheMatch && (
                               <MaterialCommunityIcons name="crown-outline" size={28} color={Colors.warning} style={{ marginBottom: 2 }} />
                             )}
-                            <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
-                              {displayName(player)}
-                            </Text>
+                            <View style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                              {match.category && player.category !== match.category && (
+                                <View style={{ backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginBottom: 4 }}>
+                                  <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{player.category === 'novos' ? '+Novos' : 'Veterano'}</Text>
+                                </View>
+                              )}
+                              <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>
+                                {displayName(player)}
+                              </Text>
+                            </View>
                           </View>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
                             {player.position || 'Sem posição'}
@@ -439,7 +499,9 @@ export default function MatchDetailsScreen() {
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.warning }}>Faltas</Text>
               <Ionicons name={faltasOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
-            {/* Contagem de faltas removida conforme solicitado */}
+            <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12 }}>
+              {missingPlayers.length} jogadores
+            </Text>
 
             {faltasOpen && (
               missingPlayers.length === 0 ? (

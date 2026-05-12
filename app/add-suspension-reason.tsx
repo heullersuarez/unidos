@@ -13,10 +13,9 @@ import Dialog from '@/components/ui/Dialog';
 type SuspensionReason = 'permanente' | 'saida_sem_debitos' | 'saida_com_debitos' | 'machucado';
 
 const reasonOptions: { value: SuspensionReason; label: string }[] = [
-  { value: 'permanente', label: 'Permanente' },
-  { value: 'saida_sem_debitos', label: 'Saída sem débitos' },
-  { value: 'saida_com_debitos', label: 'Saída com débitos' },
   { value: 'machucado', label: 'Machucado' },
+  // "Outro" mantém compatibilidade com o enum atual da API.
+  { value: 'saida_sem_debitos', label: 'Outro' },
 ];
 
 export default function AddSuspensionReasonScreen() {
@@ -40,17 +39,9 @@ export default function AddSuspensionReasonScreen() {
         playerId: playerId!,
         reason: selectedReason,
       });
-
-      setDialog({ 
-        visible: true, 
-        title: 'Sucesso', 
-        message: 'Desligamento cadastrado com sucesso', 
-        variant: 'success', 
-        single: true, 
-        onConfirm: () => {
-          setDialog({ visible: false, title: '' });
-          router.push('/suspensions');
-        } 
+      router.replace({
+        pathname: '/suspensions',
+        params: { success: 'Desligamento cadastrado com sucesso' },
       });
     } catch (error) {
       setDialog({ visible: true, title: 'Erro', message: 'Não foi possível cadastrar o desligamento', variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
@@ -161,7 +152,7 @@ export default function AddSuspensionReasonScreen() {
               color: Colors.text,
               marginBottom: 12,
             }}>
-              Selecione o Motivo
+              Selecione o motivo
             </Text>
 
             {reasonOptions.map((option) => (

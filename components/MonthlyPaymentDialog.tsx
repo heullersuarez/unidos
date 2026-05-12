@@ -59,7 +59,7 @@ export default function MonthlyPaymentDialog({
       onConfirm={handleConfirm}
       confirmText="Confirmar"
       cancelText="Cancelar"
-      title="Confirmar Pagamento"
+      title="Confirmar pagamento"
       content={
         <View style={{ gap: 20 }}>
           {/* Informações do Pagamento */}

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Dimensions, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons, Octicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
@@ -25,13 +25,127 @@ interface Transaction {
   playerId?: string;
 }
 
+interface PendingMonthlyListItem {
+  id: string;
+  playerId: string;
+  playerName: string;
+  month: string;
+  year: number;
+  amount: number;
+  paid: boolean;
+  paidAt?: string;
+  isOverdue: boolean;
+}
+
+interface ConfirmDialogState {
+  visible: boolean;
+  title: string;
+  message: string;
+  onConfirm?: () => Promise<void> | void;
+}
+
 export default function FinancialScreen() {
-  const { user, players, financialTransactions = [], monthlyPayments = [], suspensions = [], settings } = useApp();
+  const {
+    user,
+    players,
+    financialTransactions = [],
+    monthlyPayments = [],
+    suspensions = [],
+    settings,
+    updateFinancialTransaction,
+    updateMonthlyPayment,
+    addMonthlyPayment,
+    refreshData } = useApp();
   const [period, setPeriod] = useState<Period>('monthly');
   const [showPendingDialog, setShowPendingDialog] = useState(false);
   const monthlyFeeAmount = settings.monthlyFeeAmount;
   const cardValues = settings.cardValues;
   const [isLoading, setIsLoading] = useState(false);
+  const [processingKey, setProcessingKey] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>({
+    visible: false,
+    title: '',
+    message: '' });
+
+  const showSuccess = (message: string, onDone?: () => void) => {
+    setSuccessMessage(message);
+    onDone?.();
+  };
+
+  const closeConfirmDialog = () => {
+    setConfirmDialog({ visible: false, title: '', message: '' });
+  };
+
+  const openConfirmDialog = (
+    title: string,
+    message: string,
+    onConfirm: () => Promise<void> | void,
+  ) => {
+    setConfirmDialog({ visible: true, title, message, onConfirm });
+  };
+
+  const handleConfirmDialog = async () => {
+    const action = confirmDialog.onConfirm;
+    closeConfirmDialog();
+    if (action) await action();
+  };
+
+  const confirmPendingTransaction = async (transaction: Transaction) => {
+    try {
+      setProcessingKey(`tx-${transaction.id}`);
+      await updateFinancialTransaction(transaction.id, { status: 'finished' });
+      await refreshData();
+      showSuccess('Pendencia confirmada com sucesso!');
+    } catch (error) {
+      Alert.alert('Erro', 'Nao foi possivel confirmar a transacao pendente.');
+    } finally {
+      setProcessingKey(null);
+    }
+  };
+
+  const confirmPendingMonthlyPayment = async (payment: PendingMonthlyListItem) => {
+    try {
+      setProcessingKey(`mp-${payment.id || `${payment.playerId}-${payment.year}-${payment.month}`}`);
+
+      if (payment.id) {
+        await updateMonthlyPayment(payment.id, { paid: true });
+        await refreshData();
+        showSuccess('Pendencia confirmada com sucesso!');
+        return;
+      }
+
+      await addMonthlyPayment({
+        playerId: payment.playerId,
+        month: payment.month,
+        year: payment.year,
+        amount: payment.amount,
+        paid: true });
+      await refreshData();
+      showSuccess('Pendencia confirmada com sucesso!');
+    } catch (error) {
+      Alert.alert('Erro', 'Nao foi possivel confirmar o pagamento da mensalidade.');
+    } finally {
+      setProcessingKey(null);
+    }
+  };
+
+  const requestConfirmTransaction = (transaction: Transaction) => {
+    const verb = transaction.type === 'income' ? 'recebimento' : 'pagamento';
+    openConfirmDialog(
+      'Confirmar movimentacao',
+      `Deseja confirmar o ${verb} de ${formatCurrency(getCurrentAmount(transaction))}?`,
+      () => confirmPendingTransaction(transaction),
+    );
+  };
+
+  const requestConfirmMonthlyPayment = (payment: PendingMonthlyListItem) => {
+    openConfirmDialog(
+      'Confirmar mensalidade',
+      `Deseja confirmar a mensalidade de ${payment.playerName} (${payment.month}/${payment.year}) no valor de ${formatCurrency(payment.amount)}?`,
+      () => confirmPendingMonthlyPayment(payment),
+    );
+  };
 
   // Helper para detectar tipo de cartão pela descrição
   const getCardTypeFromDescription = (description: string): 'yellow' | 'secondYellow' | 'red' | null => {
@@ -82,9 +196,10 @@ export default function FinancialScreen() {
 
     const balance = income - expenses;
 
-    // Calcular valor pendente: mensalidades não pagas do período + entradas com status 'pending' do período
+    // Calcular valor pendente: mensalidades não pagas + entradas pendentes - saídas pendentes
     const currentMonth = now.getMonth() + 1;
     const currentYear = now.getFullYear();
+    const currentMonthStart = new Date(currentYear, now.getMonth(), 1);
     
     // Filtrar jogadores ativos (não suspensos)
     const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
@@ -97,37 +212,32 @@ export default function FinancialScreen() {
       paymentsMap.set(key, payment);
     });
     
-    // Calcular mensalidades pendentes considerando TODOS os jogadores ativos
+    // Calcular mensalidades pendentes (inclui atrasados) para todos os jogadores ativos
     let pendingMonthly = 0;
     activePlayers.forEach(player => {
-      const month = String(currentMonth).padStart(2, '0');
-      const key = `${player.id}-${currentYear}-${month}`;
-      const existingPayment = paymentsMap.get(key);
-      
-      if (period === 'monthly') {
-        // Mensal: considerar apenas o mês atual
-        if (!existingPayment || !existingPayment.paid) {
-          pendingMonthly += existingPayment?.amount || monthlyFeeAmount;
-        }
-      } else {
-        // Anual: considerar todos os meses do ano atual
-        for (let m = 1; m <= 12; m++) {
-          const monthStr = String(m).padStart(2, '0');
-          const yearKey = `${player.id}-${currentYear}-${monthStr}`;
-          const yearPayment = paymentsMap.get(yearKey);
-          if (!yearPayment || !yearPayment.paid) {
-            pendingMonthly += yearPayment?.amount || monthlyFeeAmount;
-          }
+      // Considera meses desde a entrada do jogador no ano atual ate o mes corrente.
+      const joinedAt = new Date(player.createdAt);
+      const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
+
+      for (let m = startMonth; m <= currentMonth; m++) {
+        const monthDate = new Date(currentYear, m - 1, 1);
+        if (player.isAdmin && monthDate >= currentMonthStart) continue;
+
+        const monthStr = String(m).padStart(2, '0');
+        const yearKey = `${player.id}-${currentYear}-${monthStr}`;
+        const yearPayment = paymentsMap.get(yearKey);
+        if (!yearPayment || !yearPayment.paid) {
+          pendingMonthly += yearPayment?.amount || monthlyFeeAmount;
         }
       }
     });
 
-    const pendingIncomeTransactions = transactions
-      .filter(t => t.type === 'income' && (t as any).status === 'pending')
+    const pendingIncomeTransactions = (financialTransactions as Transaction[])
+      .filter(t => t.type === 'income' && t.status === 'pending')
       .reduce((sum, t) => sum + getCurrentAmount(t), 0);
 
-    const pendingExpenseTransactions = transactions
-      .filter(t => t.type === 'expense' && (t as any).status === 'pending')
+    const pendingExpenseTransactions = (financialTransactions as Transaction[])
+      .filter(t => t.type === 'expense' && t.status === 'pending')
       .reduce((sum, t) => sum + getCurrentAmount(t), 0);
 
     const pending = pendingMonthly + pendingIncomeTransactions - pendingExpenseTransactions;
@@ -171,33 +281,39 @@ export default function FinancialScreen() {
       balance,
       chartData: accumulatedData,
       transactions,
-      pending,
-    };
+      pending };
   }, [financialTransactions, period, monthlyPayments, suspensions, players, monthlyFeeAmount, cardValues]);
 
   // Preparar dados de pendências para o dialog
   const pendingDetails = useMemo(() => {
     const now = new Date();
-    const startDate = period === 'monthly' ? startOfMonth(now) : startOfYear(now);
-    const endDate = period === 'monthly' ? endOfMonth(now) : endOfYear(now);
+    const currentMonthStart = startOfMonth(now);
     const currentMonth = now.getMonth() + 1;
     const currentYear = now.getFullYear();
 
-    // Filtrar transações pendentes do período
-    const pendingIncomeTransactions = (financialTransactions as Transaction[])
-      .filter(t => {
-        if (t.type !== 'income' || (t as any).status !== 'pending') return false;
-        const date = new Date(t.date);
-        return date >= startDate && date <= endDate;
-      })
+    // Separar entradas pendentes entre mes atual e atrasadas
+    const allPendingIncomeTransactions = (financialTransactions as Transaction[])
+      .filter(t => t.type === 'income' && t.status === 'pending')
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-    const pendingExpenseTransactions = (financialTransactions as Transaction[])
-      .filter(t => {
-        if (t.type !== 'expense' || (t as any).status !== 'pending') return false;
-        const date = new Date(t.date);
-        return date >= startDate && date <= endDate;
-      })
+    const overdueIncomeTransactions = allPendingIncomeTransactions
+      .filter(t => new Date(t.date) < currentMonthStart)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    const pendingIncomeTransactions = allPendingIncomeTransactions
+      .filter(t => new Date(t.date) >= currentMonthStart)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    const allPendingExpenseTransactions = (financialTransactions as Transaction[])
+      .filter(t => t.type === 'expense' && t.status === 'pending')
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    const overdueExpenseTransactions = allPendingExpenseTransactions
+      .filter(t => new Date(t.date) < currentMonthStart)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    const pendingExpenseTransactions = allPendingExpenseTransactions
+      .filter(t => new Date(t.date) >= currentMonthStart)
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     // Filtrar jogadores ativos
@@ -211,7 +327,7 @@ export default function FinancialScreen() {
       paymentsMap.set(key, payment);
     });
     
-    // Gerar mensalidades pendentes para TODOS os jogadores ativos do período
+    // Gerar mensalidades pendentes (inclui atrasados) para todos os jogadores ativos
     const pendingMonthlyPayments: Array<{
       id: string;
       playerId: string;
@@ -221,15 +337,22 @@ export default function FinancialScreen() {
       amount: number;
       paid: boolean;
       paidAt?: string;
+      isOverdue: boolean;
     }> = [];
     
     activePlayers.forEach(player => {
-      if (period === 'monthly') {
-        // Apenas mês atual
-        const month = String(currentMonth).padStart(2, '0');
+      // Considera meses desde a entrada do jogador no ano atual ate o mes corrente.
+      const joinedAt = new Date(player.createdAt);
+      const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
+
+      for (let m = startMonth; m <= currentMonth; m++) {
+        const monthDate = new Date(currentYear, m - 1, 1);
+        if (player.isAdmin && monthDate >= currentMonthStart) continue;
+
+        const month = String(m).padStart(2, '0');
         const key = `${player.id}-${currentYear}-${month}`;
         const existingPayment = paymentsMap.get(key);
-        
+
         if (!existingPayment || !existingPayment.paid) {
           pendingMonthlyPayments.push({
             id: existingPayment?.id || '',
@@ -240,27 +363,7 @@ export default function FinancialScreen() {
             amount: existingPayment?.amount || monthlyFeeAmount,
             paid: false,
             paidAt: undefined,
-          });
-        }
-      } else {
-        // Todos os meses do ano atual
-        for (let m = 1; m <= 12; m++) {
-          const month = String(m).padStart(2, '0');
-          const key = `${player.id}-${currentYear}-${month}`;
-          const existingPayment = paymentsMap.get(key);
-          
-          if (!existingPayment || !existingPayment.paid) {
-            pendingMonthlyPayments.push({
-              id: existingPayment?.id || '',
-              playerId: player.id,
-              playerName: player.fullName,
-              month,
-              year: currentYear,
-              amount: existingPayment?.amount || monthlyFeeAmount,
-              paid: false,
-              paidAt: undefined,
-            });
-          }
+            isOverdue: m < currentMonth });
         }
       }
     });
@@ -275,14 +378,18 @@ export default function FinancialScreen() {
       return a.playerName.localeCompare(b.playerName);
     });
 
-    return { pendingIncomeTransactions, pendingExpenseTransactions, pendingMonthlyPayments };
-  }, [financialTransactions, monthlyPayments, players, suspensions, period, monthlyFeeAmount]);
+    return {
+      pendingIncomeTransactions,
+      overdueIncomeTransactions,
+      pendingExpenseTransactions,
+      overdueExpenseTransactions,
+      pendingMonthlyPayments };
+  }, [financialTransactions, monthlyPayments, players, suspensions, monthlyFeeAmount]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
-      currency: 'BRL',
-    }).format(amount);
+      currency: 'BRL' }).format(amount);
   };
 
   const generateChartPath = () => {
@@ -403,8 +510,7 @@ export default function FinancialScreen() {
               borderRadius: 16,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 6,
-            }}
+              gap: 6 }}
           >
             <Text style={{ fontSize: 12, color: Colors.text, fontWeight: '600' }}>
               {period === 'monthly' ? 'Mensal' : 'Anual'}
@@ -416,8 +522,7 @@ export default function FinancialScreen() {
         <Text style={{
           fontSize: 40,
           fontWeight: 'bold',
-          color: financialData.balance >= 0 ? Colors.success : Colors.error,
-        }}>
+          color: financialData.balance >= 0 ? Colors.success : Colors.error }}>
           {formatCurrency(financialData.balance)}
         </Text>
 
@@ -429,8 +534,7 @@ export default function FinancialScreen() {
         flexDirection: 'row', 
         paddingHorizontal: 16, 
         gap: 12,
-        marginBottom: 24,
-      }}>
+        marginBottom: 24 }}>
         <TouchableOpacity
           onPress={() => router.push({ pathname: '/financial-transactions', params: { type: 'income' } })}
           style={{ flex: 1 }}
@@ -438,16 +542,14 @@ export default function FinancialScreen() {
           <View style={{
             backgroundColor: Colors.surface,
             borderRadius: 16,
-            padding: 16,
-          }}>
+            padding: 16 }}>
             <View style={{
               backgroundColor: 'rgba(76, 175, 80, 0.2)',
               paddingHorizontal: 8,
               paddingVertical: 4,
               borderRadius: 8,
               alignSelf: 'flex-start',
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               <Text style={{ fontSize: 12, color: Colors.success, fontWeight: '600' }}>
                 Entradas
               </Text>
@@ -455,8 +557,7 @@ export default function FinancialScreen() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               {formatCurrency(financialData.income)}
             </Text>
           </View>
@@ -469,16 +570,14 @@ export default function FinancialScreen() {
           <View style={{
             backgroundColor: Colors.surface,
             borderRadius: 16,
-            padding: 16,
-          }}>
+            padding: 16 }}>
             <View style={{
               backgroundColor: 'rgba(244, 67, 54, 0.2)',
               paddingHorizontal: 8,
               paddingVertical: 4,
               borderRadius: 8,
               alignSelf: 'flex-start',
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               <Text style={{ fontSize: 12, color: Colors.error, fontWeight: '600' }}>
                 Saídas
               </Text>
@@ -486,8 +585,7 @@ export default function FinancialScreen() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               {formatCurrency(financialData.expenses)}
             </Text>
           </View>
@@ -504,8 +602,7 @@ export default function FinancialScreen() {
               paddingVertical: 4,
               borderRadius: 8,
               alignSelf: 'flex-start',
-              marginBottom: 8,
-            }}>
+              marginBottom: 8 }}>
               <Text style={{ fontSize: 12, color: Colors.warning, fontWeight: '600' }}>
                 Pendente
               </Text>
@@ -513,8 +610,7 @@ export default function FinancialScreen() {
             <Text style={{
               fontSize: 20,
               fontWeight: 'bold',
-              color: Colors.text,
-            }}>
+              color: Colors.text }}>
               {formatCurrency(financialData.pending)}
             </Text>
           </View>
@@ -534,13 +630,11 @@ export default function FinancialScreen() {
           paddingTop: 60,
           paddingHorizontal: 16,
           paddingBottom: 16,
-          backgroundColor: Colors.background,
-        }}>
+          backgroundColor: Colors.background }}>
           <Text style={{
             fontSize: 28,
             fontWeight: 'bold',
-            color: Colors.text,
-          }}>
+            color: Colors.text }}>
             Financeiro
           </Text>
         </View>
@@ -563,7 +657,7 @@ export default function FinancialScreen() {
                 {pendingDetails.pendingIncomeTransactions.length > 0 && (
                   <View>
                         <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.success, marginBottom: 8 }}>
-                          Entradas pendentes
+                          Entradas pendentes (mês atual)
                         </Text>
                     <View style={{ gap: 8 }}>
                       {pendingDetails.pendingIncomeTransactions.map(t => {
@@ -584,8 +678,7 @@ export default function FinancialScreen() {
                               padding: 12,
                               borderRadius: 8,
                               borderWidth: 1,
-                              borderColor: Colors.border,
-                            }}
+                              borderColor: Colors.border }}
                           >
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                               <View style={{ flex: 1 }}>
@@ -601,9 +694,90 @@ export default function FinancialScreen() {
                                   {format(new Date(t.date), 'dd/MM/yyyy', { locale: ptBR })}
                                 </Text>
                               </View>
-                              <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
-                                {formatCurrency(getCurrentAmount(t))}
-                              </Text>
+                              <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                                <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
+                                  {formatCurrency(getCurrentAmount(t))}
+                                </Text>
+                                <TouchableOpacity
+                                  onPress={() => requestConfirmTransaction(t)}
+                                  disabled={processingKey !== null}
+                                  style={{
+                                    backgroundColor: processingKey === `tx-${t.id}` ? `${Colors.primary}99` : Colors.primary,
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 6,
+                                    borderRadius: 8 }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
+                                    Confirmar
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+
+                {/* Seção de Entradas Atrasadas */}
+                {pendingDetails.overdueIncomeTransactions.length > 0 && (
+                  <View>
+                        <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.error, marginBottom: 8 }}>
+                          Entradas atrasadas
+                        </Text>
+                    <View style={{ gap: 8 }}>
+                      {pendingDetails.overdueIncomeTransactions.map(t => {
+                        const isCard = typeof t.description === 'string' && t.description.toLowerCase().includes('cartão');
+                        const player = t.playerId ? players.find(p => p.id === t.playerId) : undefined;
+                        const playerName = player 
+                          ? (isCard ? player.fullName.split(' ')[0] : displayName(player))
+                          : 'Jogador';
+                        const title = isCard ? `Cartão - ${playerName}` : t.description;
+                        const subtitle = isCard ? t.description.split(' - ')[0] : undefined;
+                        
+                        return (
+                          <View
+                            key={t.id}
+                            style={{
+                              backgroundColor: Colors.background,
+                              padding: 12,
+                              borderRadius: 8,
+                              borderWidth: 1,
+                              borderColor: Colors.border }}
+                          >
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
+                                  {title}
+                                </Text>
+                                {subtitle && (
+                                  <Text style={{ fontSize: 12, color: Colors.text, marginTop: 2 }}>
+                                    {subtitle}
+                                  </Text>
+                                )}
+                                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
+                                  {format(new Date(t.date), 'dd/MM/yyyy', { locale: ptBR })}
+                                </Text>
+                              </View>
+                              <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                                <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
+                                  {formatCurrency(getCurrentAmount(t))}
+                                </Text>
+                                <TouchableOpacity
+                                  onPress={() => requestConfirmTransaction(t)}
+                                  disabled={processingKey !== null}
+                                  style={{
+                                    backgroundColor: processingKey === `tx-${t.id}` ? `${Colors.primary}99` : Colors.primary,
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 6,
+                                    borderRadius: 8 }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
+                                    Confirmar
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
                             </View>
                           </View>
                         );
@@ -616,7 +790,7 @@ export default function FinancialScreen() {
                 {pendingDetails.pendingExpenseTransactions.length > 0 && (
                   <View>
                         <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.error, marginBottom: 8 }}>
-                          Saídas pendentes
+                          Saídas pendentes (mês atual)
                         </Text>
                     <View style={{ gap: 8 }}>
                       {pendingDetails.pendingExpenseTransactions.map(t => {
@@ -637,8 +811,7 @@ export default function FinancialScreen() {
                               padding: 12,
                               borderRadius: 8,
                               borderWidth: 1,
-                              borderColor: Colors.border,
-                            }}
+                              borderColor: Colors.border }}
                           >
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                               <View style={{ flex: 1 }}>
@@ -654,9 +827,90 @@ export default function FinancialScreen() {
                                   {format(new Date(t.date), 'dd/MM/yyyy', { locale: ptBR })}
                                 </Text>
                               </View>
-                              <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
-                                -{formatCurrency(getCurrentAmount(t))}
-                              </Text>
+                              <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                                <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
+                                  -{formatCurrency(getCurrentAmount(t))}
+                                </Text>
+                                <TouchableOpacity
+                                  onPress={() => requestConfirmTransaction(t)}
+                                  disabled={processingKey !== null}
+                                  style={{
+                                    backgroundColor: processingKey === `tx-${t.id}` ? `${Colors.primary}99` : Colors.primary,
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 6,
+                                    borderRadius: 8 }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
+                                    Confirmar
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+
+                {/* Seção de Saídas Atrasadas */}
+                {pendingDetails.overdueExpenseTransactions.length > 0 && (
+                  <View>
+                        <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.error, marginBottom: 8 }}>
+                          Saídas atrasadas
+                        </Text>
+                    <View style={{ gap: 8 }}>
+                      {pendingDetails.overdueExpenseTransactions.map(t => {
+                        const isCard = typeof t.description === 'string' && t.description.toLowerCase().includes('cartão');
+                        const player = t.playerId ? players.find(p => p.id === t.playerId) : undefined;
+                        const playerName = player
+                          ? (isCard ? player.fullName.split(' ')[0] : displayName(player))
+                          : 'Jogador';
+                        const title = isCard ? `Cartão - ${playerName}` : t.description;
+                        const subtitle = isCard ? t.description.split(' - ')[0] : undefined;
+
+                        return (
+                          <View
+                            key={t.id}
+                            style={{
+                              backgroundColor: Colors.background,
+                              padding: 12,
+                              borderRadius: 8,
+                              borderWidth: 1,
+                              borderColor: Colors.border }}
+                          >
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
+                                  {title}
+                                </Text>
+                                {subtitle && (
+                                  <Text style={{ fontSize: 12, color: Colors.text, marginTop: 2 }}>
+                                    {subtitle}
+                                  </Text>
+                                )}
+                                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
+                                  {format(new Date(t.date), 'dd/MM/yyyy', { locale: ptBR })}
+                                </Text>
+                              </View>
+                              <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                                <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
+                                  -{formatCurrency(getCurrentAmount(t))}
+                                </Text>
+                                <TouchableOpacity
+                                  onPress={() => requestConfirmTransaction(t)}
+                                  disabled={processingKey !== null}
+                                  style={{
+                                    backgroundColor: processingKey === `tx-${t.id}` ? `${Colors.primary}99` : Colors.primary,
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 6,
+                                    borderRadius: 8 }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
+                                    Confirmar
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
                             </View>
                           </View>
                         );
@@ -671,46 +925,90 @@ export default function FinancialScreen() {
                     <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text, marginBottom: 8 }}>
                       Mensalidades pendentes
                     </Text>
-                    <View style={{ gap: 8 }}>
-                      {pendingDetails.pendingMonthlyPayments.map(mp => {
-                        const monthNames: Record<string, string> = {
-                          '01': 'Jan', '02': 'Fev', '03': 'Mar', '04': 'Abr',
-                          '05': 'Mai', '06': 'Jun', '07': 'Jul', '08': 'Ago',
-                          '09': 'Set', '10': 'Out', '11': 'Nov', '12': 'Dez'
-                        };
-                        return (
-                          <View
-                            key={mp.id || `${mp.playerId}-${mp.month}-${mp.year}`}
-                            style={{
-                              backgroundColor: Colors.background,
-                              padding: 12,
-                              borderRadius: 8,
-                              borderWidth: 1,
-                              borderColor: Colors.border,
-                            }}
-                          >
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
-                                  {mp.playerName}
-                                </Text>
-                                <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
-                                  {monthNames[mp.month]}/{mp.year}
-                                </Text>
-                              </View>
+                    {(() => {
+                      const monthNames: Record<string, string> = {
+                        '01': 'Jan', '02': 'Fev', '03': 'Mar', '04': 'Abr',
+                        '05': 'Mai', '06': 'Jun', '07': 'Jul', '08': 'Ago',
+                        '09': 'Set', '10': 'Out', '11': 'Nov', '12': 'Dez'
+                      };
+
+                      const overdueMonthlyPayments = pendingDetails.pendingMonthlyPayments.filter(mp => mp.isOverdue);
+                      const currentMonthPendingPayments = pendingDetails.pendingMonthlyPayments.filter(mp => !mp.isOverdue);
+
+                      const renderMonthlyPaymentItem = (mp: PendingMonthlyListItem) => (
+                        <View
+                          key={mp.id || `${mp.playerId}-${mp.month}-${mp.year}`}
+                          style={{
+                            backgroundColor: Colors.background,
+                            padding: 12,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderColor: Colors.border }}
+                        >
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.text }}>
+                                {mp.playerName}
+                              </Text>
+                              <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 2 }}>
+                                {monthNames[mp.month]}/{mp.year}
+                              </Text>
+                            </View>
+                            <View style={{ alignItems: 'flex-end', gap: 8 }}>
                               <Text style={{ fontSize: 16, fontWeight: 'bold', color: Colors.warning }}>
                                 {formatCurrency(mp.amount)}
                               </Text>
+                              <TouchableOpacity
+                                onPress={() => requestConfirmMonthlyPayment(mp)}
+                                disabled={processingKey !== null}
+                                style={{
+                                  backgroundColor: processingKey === `mp-${mp.id || `${mp.playerId}-${mp.year}-${mp.month}`}` ? `${Colors.primary}99` : Colors.primary,
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 6,
+                                  borderRadius: 8 }}
+                              >
+                                <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.background }}>
+                                  Confirmar
+                                </Text>
+                              </TouchableOpacity>
                             </View>
                           </View>
-                        );
-                      })}
-                    </View>
+                        </View>
+                      );
+
+                      return (
+                        <View style={{ gap: 12 }}>
+                          {currentMonthPendingPayments.length > 0 && (
+                            <View>
+                              <Text style={{ fontSize: 13, fontWeight: '600', color: Colors.warning, marginBottom: 8 }}>
+                                Mês atual
+                              </Text>
+                              <View style={{ gap: 8 }}>
+                                {currentMonthPendingPayments.map(renderMonthlyPaymentItem)}
+                              </View>
+                            </View>
+                          )}
+
+                          {overdueMonthlyPayments.length > 0 && (
+                            <View>
+                              <Text style={{ fontSize: 13, fontWeight: '600', color: Colors.error, marginBottom: 8 }}>
+                                Meses passados
+                              </Text>
+                              <View style={{ gap: 8 }}>
+                                {overdueMonthlyPayments.map(renderMonthlyPaymentItem)}
+                              </View>
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })()}
                   </View>
                 )}
 
                 {pendingDetails.pendingIncomeTransactions.length === 0 && 
+                 pendingDetails.overdueIncomeTransactions.length === 0 &&
                  pendingDetails.pendingExpenseTransactions.length === 0 &&
+                 pendingDetails.overdueExpenseTransactions.length === 0 &&
                  pendingDetails.pendingMonthlyPayments.length === 0 && (
                   <Text style={{ fontSize: 14, color: Colors.textSecondary, textAlign: 'center', paddingVertical: 20 }}>
                     Nenhum valor pendente
@@ -719,6 +1017,27 @@ export default function FinancialScreen() {
               </View>
             </ScrollView>
           }
+        />
+
+        <Dialog
+          visible={confirmDialog.visible}
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          variant="info"
+          confirmText="Confirmar"
+          cancelText="Cancelar"
+          onConfirm={handleConfirmDialog}
+          onCancel={closeConfirmDialog}
+        />
+
+        <Dialog
+          visible={!!successMessage}
+          title="Sucesso"
+          message={successMessage ?? ''}
+          variant="success"
+          singleButton
+          onConfirm={() => setSuccessMessage(null)}
+          onCancel={() => setSuccessMessage(null)}
         />
       </View>
     </>

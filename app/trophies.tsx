@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
@@ -10,10 +10,16 @@ import Dialog from '@/components/ui/Dialog';
 import { Skeleton, SkeletonCircle } from '@/components/Skeleton';
 
 export default function TrophiesScreen() {
-  const { user, trophies, deleteTrophy } = useApp();
-  const [selectedTrophy, setSelectedTrophy] = useState<string | null>(null);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const { user, trophies } = useApp();
+  const params = useLocalSearchParams<{ success?: string }>();
   const [isLoading, setIsLoading] = useState(true);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const showSuccess = (message: string) => {
+    setSuccessMessage(message);
+  };
+
+  useEffect(() => { if (params.success) showSuccess(params.success); }, [params.success]);
 
   useEffect(() => {
     if (trophies.length >= 0) {
@@ -28,23 +34,6 @@ export default function TrophiesScreen() {
       </View>
     );
   }
-
-  const handleDeleteTrophy = (trophyId: string) => {
-    setSelectedTrophy(trophyId);
-    setShowDeleteDialog(true);
-  };
-
-  const confirmDelete = async () => {
-    if (selectedTrophy) {
-      try {
-        await deleteTrophy(selectedTrophy);
-        setShowDeleteDialog(false);
-        setSelectedTrophy(null);
-      } catch (error) {
-        Alert.alert('Erro', 'Não foi possível excluir a taça.');
-      }
-    }
-  };
 
   return (
     <>
@@ -186,20 +175,6 @@ export default function TrophiesScreen() {
                       >
                         <Ionicons name="pencil" size={18} color={Colors.warning} />
                       </TouchableOpacity>
-                      
-                      <TouchableOpacity
-                        onPress={() => handleDeleteTrophy(trophy.id)}
-                        style={{
-                          backgroundColor: Colors.surface,
-                          borderRadius: 20,
-                          width: 36,
-                          height: 36,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Ionicons name="trash" size={18} color={Colors.error} />
-                      </TouchableOpacity>
                     </View>
                   </View>
                 </Card>
@@ -207,20 +182,6 @@ export default function TrophiesScreen() {
               ))}
             </View>
           )}
-
-          <Dialog
-            visible={showDeleteDialog}
-            title="Excluir taça"
-            message="Tem certeza que deseja excluir esta taça? Esta ação não pode ser desfeita e removerá a taça de todos os jogadores."
-            variant="destructive"
-            confirmText="Excluir"
-            cancelText="Cancelar"
-            onConfirm={confirmDelete}
-            onCancel={() => {
-              setShowDeleteDialog(false);
-              setSelectedTrophy(null);
-            }}
-          />
         </ScrollView>
 
         {/* Botão flutuante para adicionar taça */}
@@ -246,6 +207,16 @@ export default function TrophiesScreen() {
           <Ionicons name="add" size={28} color={Colors.background} />
         </TouchableOpacity>
       </View>
+
+      <Dialog
+        visible={!!successMessage}
+        title="Sucesso"
+        message={successMessage ?? ''}
+        variant="success"
+        singleButton
+        onConfirm={() => setSuccessMessage(null)}
+        onCancel={() => setSuccessMessage(null)}
+      />
     </>
   );
 }

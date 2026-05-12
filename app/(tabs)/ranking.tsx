@@ -360,14 +360,14 @@ export default function RankingScreen() {
         <View style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
             <Text style={{ color: Colors.text, fontSize: 13 }}>Presença ({entry.matches})</Text>
-            <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+            <Text style={{ color: Colors.success, fontWeight: 'bold', fontSize: 13 }}>
               +{pointsBreakdown.presence}
             </Text>
           </View>
           {pointsBreakdown.victories > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Vitória ({entry.wins})</Text>
-              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+              <Text style={{ color: Colors.success, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.victories}
               </Text>
             </View>
@@ -375,7 +375,7 @@ export default function RankingScreen() {
           {pointsBreakdown.draws > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Empate ({entry.draws})</Text>
-              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+              <Text style={{ color: Colors.success, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.draws}
               </Text>
             </View>
@@ -383,7 +383,7 @@ export default function RankingScreen() {
           {pointsBreakdown.goals > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Gol ({entry.goals})</Text>
-              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+              <Text style={{ color: Colors.success, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.goals}
               </Text>
             </View>
@@ -391,7 +391,7 @@ export default function RankingScreen() {
           {pointsBreakdown.manOfTheMatch > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Craque do jogo ({entry.manOfTheMatchCount})</Text>
-              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+              <Text style={{ color: Colors.success, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.manOfTheMatch}
               </Text>
             </View>
@@ -399,7 +399,7 @@ export default function RankingScreen() {
           {pointsBreakdown.monthlyPayment > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Mensalidade paga ({entry.monthlyPayments})</Text>
-              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+              <Text style={{ color: Colors.success, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.monthlyPayment}
               </Text>
             </View>
@@ -431,7 +431,7 @@ export default function RankingScreen() {
           {pointsBreakdown.trophies > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 0 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Taça ({entry.trophiesCount})</Text>
-              <Text style={{ color: Colors.primary, fontWeight: 'bold', fontSize: 13 }}>
+              <Text style={{ color: Colors.success, fontWeight: 'bold', fontSize: 13 }}>
                 +{pointsBreakdown.trophies}
               </Text>
             </View>
