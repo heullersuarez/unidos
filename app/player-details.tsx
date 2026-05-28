@@ -7,6 +7,7 @@ import { useApp } from '@/contexts/AppContext';
 import { format, parseISO, differenceInYears } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
+import { isoToBrDate, parseIsoDateOnlyAsLocalDate } from '@/utils/mask';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 import { SkeletonCircle, Skeleton } from '@/components/Skeleton';
@@ -59,8 +60,9 @@ export default function PlayerDetailsScreen() {
     );
   }
 
-  const age = differenceInYears(new Date(), parseISO(player.birthDate));
-  const formattedBirthDate = format(parseISO(player.birthDate), 'dd/MM/yyyy');
+  const parsedBirthDate = parseIsoDateOnlyAsLocalDate(player.birthDate);
+  const age = parsedBirthDate ? differenceInYears(new Date(), parsedBirthDate) : 0;
+  const formattedBirthDate = isoToBrDate(player.birthDate) || '--/--/----';
 
   const InfoItem = ({ icon, label, value }: { icon: string, label: string, value: string }) => (
     <View style={{

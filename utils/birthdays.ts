@@ -1,7 +1,11 @@
 import { Player, Birthday } from '@/types';
 import { format, parseISO, differenceInYears, startOfWeek, endOfWeek } from 'date-fns';
 
-const parseBirthdayDate = (dateString: string): Date => {
+const parseBirthdayDate = (dateInput: unknown): Date | null => {
+  if (typeof dateInput !== 'string') return null;
+  const dateString = dateInput.trim();
+  if (!dateString) return null;
+
   const match = dateString.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (match) {
     const year = Number(match[1]);
@@ -10,7 +14,8 @@ const parseBirthdayDate = (dateString: string): Date => {
     return new Date(year, month, day);
   }
 
-  return parseISO(dateString);
+  const parsed = parseISO(dateString);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
 export const getBirthdaysThisWeek = (players: Player[]): Birthday[] => {
@@ -23,6 +28,7 @@ export const getBirthdaysThisWeek = (players: Player[]): Birthday[] => {
   return players
     .filter(player => {
       const birthDate = parseBirthdayDate(player.birthDate);
+      if (!birthDate) return false;
       // Criar a data de aniversário deste ano
       const thisYearBirthday = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
       
@@ -31,6 +37,7 @@ export const getBirthdaysThisWeek = (players: Player[]): Birthday[] => {
     })
     .map(player => {
       const birthDate = parseBirthdayDate(player.birthDate);
+      if (!birthDate) return null;
       const age = differenceInYears(today, birthDate);
       
       return {
@@ -40,9 +47,11 @@ export const getBirthdaysThisWeek = (players: Player[]): Birthday[] => {
         age,
       };
     })
+    .filter((birthday): birthday is Birthday => birthday !== null)
     .sort((a, b) => {
       const dateA = parseBirthdayDate(a.birthDate);
       const dateB = parseBirthdayDate(b.birthDate);
+      if (!dateA || !dateB) return 0;
       const thisYearA = new Date(today.getFullYear(), dateA.getMonth(), dateA.getDate());
       const thisYearB = new Date(today.getFullYear(), dateB.getMonth(), dateB.getDate());
       return thisYearA.getTime() - thisYearB.getTime();
@@ -51,5 +60,6 @@ export const getBirthdaysThisWeek = (players: Player[]): Birthday[] => {
 
 export const formatBirthdayDate = (dateString: string): string => {
   const date = parseBirthdayDate(dateString);
+  if (!date) return '--/--';
   return format(date, 'dd/MM');
 };

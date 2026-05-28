@@ -5,14 +5,19 @@ export interface Player {
   /** opcional apelido/fan name */
   nickname?: string;
   birthDate: string;
+  admissionDate: string;
   category: 'novos' | 'veteranos';
   jerseyNumber: number;
   position?: string;
   phoneNumber?: string;
+  favoriteTeamName?: string;
+  favoriteTeamBadgeUrl?: string;
+  favoriteTeamLeague?: 'serie_a' | 'serie_b';
   profilePhoto?: string;
   password: string;
   mustChangePassword?: boolean;
   isAdmin: boolean;
+  adminType?: 'principal' | 'auxiliar';
   createdAt: string;
   updatedAt: string;
 }
@@ -97,6 +102,7 @@ export interface Suspension {
   id: string;
   playerId: string;
   reason: 'permanente' | 'saida_sem_debitos' | 'saida_com_debitos' | 'machucado';
+  reasonDetails?: string;
   debtAmount?: number;
   createdAt: string;
   updatedAt: string;

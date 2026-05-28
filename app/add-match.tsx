@@ -37,7 +37,8 @@ const sortTeamIds = (ids: string[], allPlayers: any[], matchCategory: string) =>
 // map color names to actual values
 const colorMap: Record<string,string> = {
   green: Colors.success,
-  orange: Colors.warning,
+  orange: '#FF7A00',
+  yellow: '#FFD400',
   // use a darker blue instead of the light primary color
   blue: '#005bbb',
   red: Colors.error,
@@ -105,7 +106,7 @@ export default function AddMatchScreen() {
     redCards: [] as string[] });
 
   // team color selection
-  const COLOR_OPTIONS = ['green','orange','blue','red','white','black','pink'] as const;
+  const COLOR_OPTIONS = ['green','orange','yellow','blue','red','white','black','pink'] as const;
   const [team1Color, setTeam1Color] = useState<string>('blue');
   const [team2Color, setTeam2Color] = useState<string>('orange');
   const [showColorOptions, setShowColorOptions] = useState<null | 'team1' | 'team2'>(null);

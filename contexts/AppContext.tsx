@@ -29,6 +29,23 @@ const DEFAULT_SETTINGS: Settings = {
   },
 };
 
+function normalizeApiDateOnly(value: unknown): string {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
+    return trimmed;
+  }
+
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+
+  return '';
+}
+
 // ─── API response transformers ────────────────────────────────────────────────
 
 function apiMatchToMatch(apiMatch: any): Match {
@@ -255,6 +272,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
 
       const mappedPlayers: Player[] = playersData.map(p => ({
         ...p,
+        birthDate: normalizeApiDateOnly(p.birthDate),
+        admissionDate: normalizeApiDateOnly(p.admissionDate),
         password: '',
         profilePhoto: p.profilePhoto
           ? p.profilePhoto.startsWith('http') || p.profilePhoto.startsWith('data:')

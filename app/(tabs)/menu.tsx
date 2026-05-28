@@ -25,7 +25,7 @@ export default function MenuScreen() {
       onConfirm: async () => {
         setDialog({ visible: false, title: '' });
         await logout();
-        router.replace('/(auth)/login');
+        router.replace('/login');
       },
     });
   };

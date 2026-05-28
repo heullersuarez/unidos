@@ -11,6 +11,7 @@ const createDefaultAdmin = async (): Promise<void> => {
     cpf: DEFAULT_ADMIN_CPF,
     fullName: 'Administrador Unidos FC',
     birthDate: '1990-01-01',
+    admissionDate: now.slice(0, 10),
     category: 'veteranos',
     jerseyNumber: 10,
     position: 'Administrador',

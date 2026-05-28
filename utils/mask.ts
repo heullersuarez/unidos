@@ -45,11 +45,24 @@ export const brToIsoDate = (br: string) => {
   return `${yyyy}-${mm}-${dd}`;
 };
 
-export const isoToBrDate = (iso: string) => {
+export const isoToBrDate = (iso: unknown) => {
+  if (typeof iso !== 'string') return '';
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return iso;
   const [_, yyyy, mm, dd] = m;
   return `${dd}/${mm}/${yyyy}`;
+};
+
+export const parseIsoDateOnlyAsLocalDate = (iso: unknown): Date | null => {
+  if (typeof iso !== 'string') return null;
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+
+  const year = Number(m[1]);
+  const month = Number(m[2]) - 1;
+  const day = Number(m[3]);
+
+  return new Date(year, month, day);
 };
 
 export const maskMoney = (s: string) => {

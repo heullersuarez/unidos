@@ -199,7 +199,6 @@ export default function FinancialScreen() {
     // Calcular valor pendente: mensalidades não pagas + entradas pendentes - saídas pendentes
     const currentMonth = now.getMonth() + 1;
     const currentYear = now.getFullYear();
-    const currentMonthStart = new Date(currentYear, now.getMonth(), 1);
     
     // Filtrar jogadores ativos (não suspensos)
     const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
@@ -220,8 +219,8 @@ export default function FinancialScreen() {
       const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
 
       for (let m = startMonth; m <= currentMonth; m++) {
-        const monthDate = new Date(currentYear, m - 1, 1);
-        if (player.isAdmin && monthDate >= currentMonthStart) continue;
+        const isPrincipalAdmin = player.isAdmin && player.adminType === 'principal';
+        if (isPrincipalAdmin) continue;
 
         const monthStr = String(m).padStart(2, '0');
         const yearKey = `${player.id}-${currentYear}-${monthStr}`;
@@ -346,8 +345,8 @@ export default function FinancialScreen() {
       const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
 
       for (let m = startMonth; m <= currentMonth; m++) {
-        const monthDate = new Date(currentYear, m - 1, 1);
-        if (player.isAdmin && monthDate >= currentMonthStart) continue;
+        const isPrincipalAdmin = player.isAdmin && player.adminType === 'principal';
+        if (isPrincipalAdmin) continue;
 
         const month = String(m).padStart(2, '0');
         const key = `${player.id}-${currentYear}-${month}`;

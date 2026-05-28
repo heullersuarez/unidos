@@ -12,14 +12,15 @@ import { displayName } from '@/helpers/player';
 // color options for team selection
 const colorMap: Record<string,string> = {
   green: Colors.success,
-  orange: Colors.warning,
+  orange: '#FF7A00',
+  yellow: '#FFD400',
   blue: '#005bbb',
   red: Colors.error,
   white: '#FFFFFF',
   black: '#000000',
   pink: '#FFC0CB',
 };
-const COLOR_OPTIONS = ['green','orange','blue','red','white','black','pink'] as const;
+const COLOR_OPTIONS = ['green','orange','yellow','blue','red','white','black','pink'] as const;
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Card from '@/components/ui/Card';

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, Image, Modal, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import Colors from '@/constants/Colors';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { maskDateBR, brToIsoDate, isoToBrDate, validateDateBR, unmaskDigits } from '@/utils/mask';
+import { fetchBrazilSeriesATeamsAndBTeams, BrazilianTeamOption } from '@/utils/brazilTeams';
 import { Picker } from '@react-native-picker/picker';
 import Dialog from '@/components/ui/Dialog';
 
@@ -22,23 +23,57 @@ export default function EditPlayerScreen() {
   
   const [formData, setFormData] = useState({
     fullName: '',
+    nickname: '',
     birthDate: '',
+    admissionDate: '',
     category: '',
     jerseyNumber: '',
     position: '',
     phoneNumber: '',
-    isAdmin: false });
+    favoriteTeamName: '',
+    favoriteTeamBadgeUrl: '',
+    favoriteTeamLeague: '' as '' | 'serie_a' | 'serie_b',
+    isAdmin: false,
+    adminType: '' as '' | 'principal' | 'auxiliar' });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [positionTouched, setPositionTouched] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [lockWarning, setLockWarning] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [teamsModalVisible, setTeamsModalVisible] = useState(false);
+  const [teamsLoading, setTeamsLoading] = useState(false);
+  const [teamsError, setTeamsError] = useState('');
+  const [teamOptions, setTeamOptions] = useState<BrazilianTeamOption[]>([]);
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
     onDone?.();
   };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadTeams = async () => {
+      setTeamsLoading(true);
+      setTeamsError('');
+      try {
+        const teams = await fetchBrazilSeriesATeamsAndBTeams();
+        if (isMounted) setTeamOptions(teams);
+      } catch (_error) {
+        if (isMounted) {
+          setTeamsError('Nao foi possivel carregar os times da Serie A/B. Tente novamente.');
+        }
+      } finally {
+        if (isMounted) setTeamsLoading(false);
+      }
+    };
+
+    loadTeams();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const showLockWarning = () => {
     const message = player?.id === user?.id
@@ -69,12 +104,18 @@ export default function EditPlayerScreen() {
     if (player) {
       setFormData({
         fullName: player.fullName,
+        nickname: player.nickname || '',
         birthDate: isoToBrDate(player.birthDate),
+        admissionDate: isoToBrDate(player.admissionDate || player.createdAt),
         category: player.category || '',
         jerseyNumber: player.jerseyNumber?.toString() || '',
         position: player.position || '',
         phoneNumber: applyPhoneMask(player.phoneNumber || ''),
-        isAdmin: player.isAdmin || false });
+        favoriteTeamName: player.favoriteTeamName || '',
+        favoriteTeamBadgeUrl: player.favoriteTeamBadgeUrl || '',
+        favoriteTeamLeague: player.favoriteTeamLeague || '',
+        isAdmin: player.isAdmin || false,
+        adminType: player.isAdmin ? (player.adminType || 'auxiliar') : '' });
     }
   }, [player]);
 
@@ -83,6 +124,10 @@ export default function EditPlayerScreen() {
 
     if (!formData.fullName.trim()) {
       newErrors.fullName = 'Digite seu nome completo';
+    }
+
+    if (formData.nickname && formData.nickname.trim().length > 30) {
+      newErrors.nickname = 'Apelido muito longo (máx. 30 caracteres)';
     }
 
     if (!formData.birthDate.trim()) {
@@ -98,6 +143,12 @@ export default function EditPlayerScreen() {
       newErrors.category = 'Selecione a categoria';
     }
 
+    if (!formData.admissionDate.trim()) {
+      newErrors.admissionDate = 'Digite a data de admissão';
+    } else if (!validateDateBR(formData.admissionDate)) {
+      newErrors.admissionDate = 'Data deve estar no formato dd/mm/aaaa';
+    }
+
     if (!formData.jerseyNumber.trim()) {
       newErrors.jerseyNumber = 'Digite o número da camisa';
     } else {
@@ -111,6 +162,10 @@ export default function EditPlayerScreen() {
 
     if (!formData.position.trim()) {
       newErrors.position = 'Selecione a posição';
+    }
+
+    if (formData.isAdmin && !formData.adminType) {
+      newErrors.adminType = 'Selecione o tipo de administrador';
     }
 
     const phoneDigits = unmaskDigits(formData.phoneNumber);
@@ -132,14 +187,23 @@ export default function EditPlayerScreen() {
       const birthIso = /^\d{4}-\d{2}-\d{2}$/.test(formData.birthDate)
         ? formData.birthDate
         : brToIsoDate(formData.birthDate);
+      const admissionIso = /^\d{4}-\d{2}-\d{2}$/.test(formData.admissionDate)
+        ? formData.admissionDate
+        : brToIsoDate(formData.admissionDate);
       await updatePlayer(player.id, {
         fullName: formData.fullName.trim(),
+        nickname: formData.nickname.trim(),
         birthDate: birthIso,
+        admissionDate: admissionIso,
         category: formData.category as 'novos' | 'veteranos',
         jerseyNumber: parseInt(formData.jerseyNumber),
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
-        isAdmin: formData.isAdmin });
+        favoriteTeamName: formData.favoriteTeamName || undefined,
+        favoriteTeamBadgeUrl: formData.favoriteTeamBadgeUrl || undefined,
+        favoriteTeamLeague: formData.favoriteTeamLeague || undefined,
+        isAdmin: formData.isAdmin,
+        adminType: formData.isAdmin && formData.adminType ? formData.adminType : undefined });
 
       router.replace({ pathname: '/player-details', params: { id, success: 'Dados do jogador atualizados com sucesso!' } });
     } catch (error: any) {
@@ -165,6 +229,24 @@ export default function EditPlayerScreen() {
     }
     
     setFormData(prev => ({ ...prev, phoneNumber: formatted }));
+  };
+
+  const selectedTeam = formData.favoriteTeamName
+    ? {
+      name: formData.favoriteTeamName,
+      badgeUrl: formData.favoriteTeamBadgeUrl,
+      league: formData.favoriteTeamLeague,
+    }
+    : null;
+
+  const handleSelectTeam = (team: BrazilianTeamOption) => {
+    setFormData(prev => ({
+      ...prev,
+      favoriteTeamName: team.name,
+      favoriteTeamBadgeUrl: team.badgeUrl,
+      favoriteTeamLeague: team.league,
+    }));
+    setTeamsModalVisible(false);
   };
 
   if (!user?.isAdmin) {
@@ -294,6 +376,25 @@ export default function EditPlayerScreen() {
           />
 
           <Input
+            label="Apelido"
+            value={formData.nickname}
+            onChangeText={(text) => {
+              setFormData(prev => ({ ...prev, nickname: text }));
+              if (errors.nickname && text.trim().length <= 30) {
+                setErrors(prev => ({ ...prev, nickname: '' }));
+              }
+            }}
+            placeholder="Digite o apelido (opcional)"
+            leftIcon="reader-outline"
+            error={errors.nickname}
+            onBlur={() => {
+              if (formData.nickname && formData.nickname.trim().length > 30) {
+                setErrors(prev => ({ ...prev, nickname: 'Apelido muito longo (máx. 30 caracteres)' }));
+              }
+            }}
+          />
+
+          <Input
             label="Data de nascimento *"
             value={formData.birthDate}
             onChangeText={(text) => {
@@ -313,6 +414,30 @@ export default function EditPlayerScreen() {
                 setErrors(prev => ({ ...prev, birthDate: 'Digite a data de nascimento' }));
               } else if (!validateDateBR(formData.birthDate)) {
                 setErrors(prev => ({ ...prev, birthDate: 'Data deve estar no formato dd/mm/aaaa' }));
+              }
+            }}
+          />
+
+          <Input
+            label="Data de admissão *"
+            value={formData.admissionDate}
+            onChangeText={(text) => {
+              const masked = maskDateBR(text);
+              setFormData(prev => ({ ...prev, admissionDate: masked }));
+              if (errors.admissionDate && masked.length === 10 && validateDateBR(masked)) {
+                setErrors(prev => ({ ...prev, admissionDate: '' }));
+              }
+            }}
+            placeholder="dd/mm/aaaa"
+            keyboardType="numeric"
+            maxLength={10}
+            leftIcon="calendar-number-outline"
+            error={errors.admissionDate}
+            onBlur={() => {
+              if (!formData.admissionDate.trim()) {
+                setErrors(prev => ({ ...prev, admissionDate: 'Digite a data de admissão' }));
+              } else if (!validateDateBR(formData.admissionDate)) {
+                setErrors(prev => ({ ...prev, admissionDate: 'Data deve estar no formato dd/mm/aaaa' }));
               }
             }}
           />
@@ -492,6 +617,50 @@ export default function EditPlayerScreen() {
               fontWeight: '500',
               color: Colors.text,
               marginBottom: 8 }}>
+              Time do coração
+            </Text>
+            <TouchableOpacity
+              onPress={() => setTeamsModalVisible(true)}
+              style={{
+                backgroundColor: Colors.surface,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: Colors.border,
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                {selectedTeam?.badgeUrl ? (
+                  <Image
+                    source={{ uri: selectedTeam.badgeUrl }}
+                    style={{ width: 28, height: 28, marginRight: 10 }}
+                    resizeMode="contain"
+                  />
+                ) : null}
+                <Text style={{ color: selectedTeam ? Colors.text : Colors.textSecondary, fontSize: 15, flex: 1 }}>
+                  {selectedTeam ? selectedTeam.name : 'Selecionar time'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-down" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            {selectedTeam ? (
+              <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
+                  {selectedTeam.league === 'serie_a' ? 'Serie A' : 'Serie B'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '500',
+              color: Colors.text,
+              marginBottom: 8 }}>
               Tipo de usuário
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
@@ -500,7 +669,7 @@ export default function EditPlayerScreen() {
                   if (player.id === user?.id) {
                     showLockWarning();
                   } else {
-                    setFormData(prev => ({ ...prev, isAdmin: false }));
+                    setFormData(prev => ({ ...prev, isAdmin: false, adminType: '' }));
                   }
                 }}
                 style={{
@@ -527,7 +696,11 @@ export default function EditPlayerScreen() {
                   if (player.id === user?.id) {
                     showLockWarning();
                   } else {
-                    setFormData(prev => ({ ...prev, isAdmin: true }));
+                    setFormData(prev => ({
+                      ...prev,
+                      isAdmin: true,
+                      adminType: prev.adminType || 'auxiliar',
+                    }));
                   }
                 }}
                 style={{
@@ -556,6 +729,80 @@ export default function EditPlayerScreen() {
             )}
           </View>
 
+          {formData.isAdmin && (
+            <View style={{ marginBottom: 16 }}>
+              <Text style={{
+                fontSize: 14,
+                fontWeight: '500',
+                color: Colors.text,
+                marginBottom: 8 }}>
+                Tipo de administrador *
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setFormData(prev => ({ ...prev, adminType: 'principal' }));
+                    if (errors.adminType) {
+                      setErrors(prev => ({ ...prev, adminType: '' }));
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 16,
+                    paddingHorizontal: 12,
+                    borderRadius: 8,
+                    borderWidth: 2,
+                    borderColor: formData.adminType === 'principal' ? Colors.warning : Colors.border,
+                    backgroundColor: formData.adminType === 'principal' ? `${Colors.warning}15` : Colors.surface,
+                    alignItems: 'center' }}
+                >
+                  <Text style={{
+                    fontSize: 16,
+                    fontWeight: '600',
+                    color: formData.adminType === 'principal' ? Colors.warning : Colors.text }}>
+                    Principal
+                  </Text>
+                  <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 4, textAlign: 'center' }}>
+                    Isento de mensalidade
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    setFormData(prev => ({ ...prev, adminType: 'auxiliar' }));
+                    if (errors.adminType) {
+                      setErrors(prev => ({ ...prev, adminType: '' }));
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 16,
+                    paddingHorizontal: 12,
+                    borderRadius: 8,
+                    borderWidth: 2,
+                    borderColor: formData.adminType === 'auxiliar' ? Colors.primary : Colors.border,
+                    backgroundColor: formData.adminType === 'auxiliar' ? `${Colors.primary}15` : Colors.surface,
+                    alignItems: 'center' }}
+                >
+                  <Text style={{
+                    fontSize: 16,
+                    fontWeight: '600',
+                    color: formData.adminType === 'auxiliar' ? Colors.primary : Colors.text }}>
+                    Auxiliar
+                  </Text>
+                  <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 4, textAlign: 'center' }}>
+                    Paga mensalidade normal
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {errors.adminType ? (
+                <Text style={{ fontSize: 12, color: Colors.error, marginTop: 4, marginLeft: 4 }}>
+                  {errors.adminType}
+                </Text>
+              ) : null}
+            </View>
+          )}
+
           <Button
             title="Editar jogador"
             onPress={handleSubmit}
@@ -575,6 +822,94 @@ export default function EditPlayerScreen() {
         onConfirm={() => setSuccessMessage(null)}
         onCancel={() => setSuccessMessage(null)}
       />
+
+      <Modal
+        visible={teamsModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setTeamsModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#00000066', justifyContent: 'flex-end' }}>
+          <View style={{
+            backgroundColor: Colors.surface,
+            borderTopLeftRadius: 16,
+            borderTopRightRadius: 16,
+            maxHeight: '75%',
+            paddingHorizontal: 16,
+            paddingTop: 16,
+            paddingBottom: 24,
+          }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.text }}>Selecione o time</Text>
+              <TouchableOpacity onPress={() => setTeamsModalVisible(false)}>
+                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {teamsLoading ? (
+              <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                <ActivityIndicator color={Colors.primary} />
+                <Text style={{ marginTop: 8, color: Colors.textSecondary }}>Carregando times...</Text>
+              </View>
+            ) : teamsError ? (
+              <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                <Text style={{ color: Colors.error, textAlign: 'center' }}>{teamsError}</Text>
+              </View>
+            ) : (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setFormData(prev => ({
+                      ...prev,
+                      favoriteTeamName: '',
+                      favoriteTeamBadgeUrl: '',
+                      favoriteTeamLeague: '',
+                    }));
+                    setTeamsModalVisible(false);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingVertical: 10,
+                    borderBottomWidth: 1,
+                    borderBottomColor: Colors.border,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '600' }}>Nenhum</Text>
+                    <Text style={{ color: Colors.textSecondary, fontSize: 12 }}>Sem time selecionado</Text>
+                  </View>
+                </TouchableOpacity>
+                {teamOptions.map((team) => (
+                  <TouchableOpacity
+                    key={`${team.league}-${team.id}`}
+                    onPress={() => handleSelectTeam(team)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingVertical: 10,
+                      borderBottomWidth: 1,
+                      borderBottomColor: Colors.border,
+                    }}
+                  >
+                    <Image
+                      source={{ uri: team.badgeUrl }}
+                      style={{ width: 28, height: 28, marginRight: 12 }}
+                      resizeMode="contain"
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '600' }}>{team.name}</Text>
+                      <Text style={{ color: Colors.textSecondary, fontSize: 12 }}>
+                        {team.league === 'serie_a' ? 'Serie A' : 'Serie B'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }
