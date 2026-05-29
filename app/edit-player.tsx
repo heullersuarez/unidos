@@ -10,8 +10,17 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { maskDateBR, brToIsoDate, isoToBrDate, validateDateBR, unmaskDigits } from '@/utils/mask';
 import { fetchBrazilSeriesATeamsAndBTeams, BrazilianTeamOption } from '@/utils/brazilTeams';
-import { Picker } from '@react-native-picker/picker';
 import Dialog from '@/components/ui/Dialog';
+
+const POSITION_OPTIONS = [
+  'Goleiro',
+  'Zagueiro',
+  'Lateral esquerdo',
+  'Lateral direito',
+  'Volante',
+  'Meio-campo',
+  'Atacante',
+];
 
 
 export default function EditPlayerScreen() {
@@ -37,14 +46,13 @@ export default function EditPlayerScreen() {
     adminType: '' as '' | 'principal' | 'auxiliar' });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [positionTouched, setPositionTouched] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
-  const [lockWarning, setLockWarning] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [teamsModalVisible, setTeamsModalVisible] = useState(false);
   const [teamsLoading, setTeamsLoading] = useState(false);
   const [teamsError, setTeamsError] = useState('');
   const [teamOptions, setTeamOptions] = useState<BrazilianTeamOption[]>([]);
+  const [positionDialogVisible, setPositionDialogVisible] = useState(false);
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
@@ -75,17 +83,36 @@ export default function EditPlayerScreen() {
     };
   }, []);
 
-  const showLockWarning = () => {
-    const message = player?.id === user?.id
-      ? 'Você não pode alterar seu próprio tipo de usuário.'
-      : 'Não é possível definir uma nova categoria.';
-    setLockWarning({ visible: true, message });
-  };
-
   const checkJerseyNumberExists = (jerseyNum: number, category: string): boolean => {
     return players.some(
       (p) => p.id !== id && p.jerseyNumber === jerseyNum && p.category === category
     );
+  };
+
+  const categoryLabel = (category: string) => (category === 'novos' ? '+Novos' : 'Veteranos');
+
+  const handleCategoryChange = (category: 'novos' | 'veteranos') => {
+    setFormData(prev => ({ ...prev, category }));
+
+    setErrors(prev => {
+      const nextErrors = { ...prev, category: '' };
+      if (!formData.jerseyNumber) {
+        return nextErrors;
+      }
+
+      const jerseyNum = parseInt(formData.jerseyNumber, 10);
+      if (Number.isNaN(jerseyNum)) {
+        return nextErrors;
+      }
+
+      if (checkJerseyNumberExists(jerseyNum, category)) {
+        nextErrors.jerseyNumber = `Número ${jerseyNum} já está em uso na categoria ${categoryLabel(category)}`;
+      } else if (nextErrors.jerseyNumber) {
+        nextErrors.jerseyNumber = '';
+      }
+
+      return nextErrors;
+    });
   };
 
   const applyPhoneMask = (digits: string): string => {
@@ -179,8 +206,8 @@ export default function EditPlayerScreen() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async () => {
-    if (!validateForm() || !player) return;
+  const savePlayer = async () => {
+    if (!player) return;
 
     setLoading(true);
     try {
@@ -207,13 +234,41 @@ export default function EditPlayerScreen() {
 
       router.replace({ pathname: '/player-details', params: { id, success: 'Dados do jogador atualizados com sucesso!' } });
     } catch (error: any) {
+      const message = String(error?.message || '');
+      const isDuplicate = message.toLowerCase().includes('registro duplicado');
+      const isJerseyConflict = message.toLowerCase().includes('número da camisa');
       const msg = error?.message === 'CPF_EXISTS'
         ? 'Já existe um jogador com este CPF'
-        : 'Não foi possível atualizar os dados do jogador';
+        : isJerseyConflict
+          ? message
+          : isDuplicate
+          ? `Número ${formData.jerseyNumber} já está em uso na categoria ${categoryLabel(formData.category)}`
+          : 'Não foi possível atualizar os dados do jogador';
       setDialog({ visible: true, title: 'Erro', message: msg, variant: 'destructive', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async () => {
+    if (!validateForm() || !player) return;
+
+    const categoryChanged = player.category !== formData.category;
+    if (categoryChanged) {
+      setDialog({
+        visible: true,
+        title: 'Confirmar troca de categoria',
+        message: 'Ao salvar, o jogador será exibido no financeiro da nova categoria e qualquer pendência, inclusive do mês atual, continuará vinculada ao jogador na nova categoria.',
+        variant: 'warning',
+        onConfirm: async () => {
+          setDialog({ visible: false, title: '' });
+          await savePlayer();
+        },
+      });
+      return;
+    }
+
+    await savePlayer();
   };
 
   const formatPhone = (text: string) => {
@@ -328,17 +383,6 @@ export default function EditPlayerScreen() {
           </Text>
         </View>
 
-        <Dialog
-          visible={lockWarning.visible}
-          title="Aviso"
-          message={lockWarning.message}
-          variant="warning"
-          confirmText="OK"
-          singleButton
-          onConfirm={() => setLockWarning({ visible: false, message: '' })}
-          onCancel={() => setLockWarning({ visible: false, message: '' })}
-        />
-
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
@@ -384,7 +428,7 @@ export default function EditPlayerScreen() {
                 setErrors(prev => ({ ...prev, nickname: '' }));
               }
             }}
-            placeholder="Digite o apelido (opcional)"
+            placeholder="Digite o apelido "
             leftIcon="reader-outline"
             error={errors.nickname}
             onBlur={() => {
@@ -452,7 +496,7 @@ export default function EditPlayerScreen() {
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
               <TouchableOpacity
-                onPress={showLockWarning}
+                onPress={() => handleCategoryChange('novos')}
                 style={{
                   flex: 1,
                   paddingVertical: 16,
@@ -472,7 +516,7 @@ export default function EditPlayerScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={showLockWarning}
+                onPress={() => handleCategoryChange('veteranos')}
                 style={{
                   flex: 1,
                   paddingVertical: 16,
@@ -552,39 +596,23 @@ export default function EditPlayerScreen() {
               marginBottom: 8 }}>
               Posição *
             </Text>
-            <View style={{
+            <TouchableOpacity
+              onPress={() => setPositionDialogVisible(true)}
+              style={{
               backgroundColor: Colors.surface,
               borderRadius: 12,
               borderWidth: 1,
               borderColor: errors.position ? Colors.error : Colors.border,
-              overflow: 'hidden' }}>
-              <Picker
-                selectedValue={formData.position}
-                onValueChange={(itemValue: string) => {
-                  setFormData(prev => ({ ...prev, position: String(itemValue) }));
-                  if (errors.position && String(itemValue).trim()) {
-                    setErrors(prev => ({ ...prev, position: '' }));
-                  }
-                }}
-                dropdownIconColor={Colors.text}
-                style={{ color: Colors.text }}
-                onBlur={() => {
-                  setPositionTouched(true);
-                  if (!formData.position.trim()) {
-                    setErrors(prev => ({ ...prev, position: 'Selecione a posição' }));
-                  }
-                }}
-              >
-                <Picker.Item label="Selecione uma posição" value="" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Goleiro" value="Goleiro" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Zagueiro" value="Zagueiro" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Lateral direito" value="Lateral direito" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Volante" value="Volante" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Meio-campo" value="Meio-campo" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Atacante" value="Atacante" color={Platform.OS === 'android' ? '#000' : undefined} />
-              </Picker>
-            </View>
+              paddingHorizontal: 12,
+              paddingVertical: 14,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between' }}>
+              <Text style={{ color: formData.position ? Colors.text : Colors.textSecondary, fontSize: 15 }}>
+                {formData.position || 'Selecione uma posição'}
+              </Text>
+              <Ionicons name="chevron-down" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
             {errors.position ? (
               <Text style={{ fontSize: 12, color: Colors.error, marginTop: 4, marginLeft: 4 }}>
                 {errors.position}
@@ -821,6 +849,29 @@ export default function EditPlayerScreen() {
         singleButton
         onConfirm={() => setSuccessMessage(null)}
         onCancel={() => setSuccessMessage(null)}
+      />
+
+      <Dialog
+        visible={positionDialogVisible}
+        title="Selecione a posição"
+        actions={[
+          ...POSITION_OPTIONS.map((position) => ({
+            label: position,
+            variant: formData.position === position ? ('info' as const) : undefined,
+            onPress: () => {
+              setFormData(prev => ({ ...prev, position }));
+              if (errors.position) {
+                setErrors(prev => ({ ...prev, position: '' }));
+              }
+              setPositionDialogVisible(false);
+            },
+          })),
+          {
+            label: 'Cancelar',
+            variant: 'warning' as const,
+            onPress: () => setPositionDialogVisible(false),
+          },
+        ]}
       />
 
       <Modal

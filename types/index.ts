@@ -28,6 +28,8 @@ export interface Match {
   id: string;
   date: string;
   opponents: string;
+  isFriendly?: boolean;
+  opponentName?: string;
   result: 'win' | 'draw' | 'loss';
   goalsFor: number;
   goalsAgainst: number;
@@ -57,7 +59,6 @@ export interface MatchLineup {
   substitutes: string[];
   goalScorers: PlayerGoal[];
   yellowCards: string[];
-  secondYellowCards?: string[];
   redCards: string[];
   ownGoals?: PlayerGoal[];
   team1Starters?: string[];
@@ -133,7 +134,6 @@ export interface PointsBreakdown {
   draws: number;
   goals: number;
   yellowCards: number;
-  secondYellowCards: number;
   redCards: number;
   monthlyPayment: number;
   quiz: number;
@@ -151,7 +151,6 @@ export interface RankingEntry {
   losses: number;
   goals: number;
   yellowCards: number;
-  secondYellowCards: number;
   redCards: number;
   monthlyPayments: number;
   manOfTheMatchCount: number;

@@ -481,7 +481,7 @@ export default function PlayersScreen() {
                   <TouchableOpacity
                     onPress={() => router.push(`/edit-player?id=${player.id}`)}
                     style={{
-                      backgroundColor: Colors.surface,
+                      backgroundColor: Colors.primary,
                       borderRadius: 20,
                       width: 36,
                       height: 36,
@@ -489,7 +489,7 @@ export default function PlayersScreen() {
                       justifyContent: 'center',
                       marginRight: 8 }}
                   >
-                    <Ionicons name="pencil" size={18} color={Colors.warning} />
+                    <Ionicons name="pencil" size={18} color={Colors.background} />
                   </TouchableOpacity>
 
                   <TouchableOpacity

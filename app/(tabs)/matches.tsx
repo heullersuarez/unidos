@@ -4,12 +4,12 @@ import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
-import { format, parseISO } from 'date-fns';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import { displayName } from '@/helpers/player';
+import { isoToBrDate } from '@/helpers/mask';
 import { SkeletonMatchCard, Skeleton } from '@/components/Skeleton';
 
 export default function MatchesScreen() {
@@ -146,11 +146,7 @@ export default function MatchesScreen() {
 
                   const totalGames = categoryMatches.length;
                   const totalYellowCards = categoryMatches.reduce((sum, m) => sum + (m.lineup.yellowCards?.length || 0), 0);
-                  const totalSecondYellowCards = categoryMatches.reduce((sum, m) => sum + ((m.lineup.secondYellowCards as string[] | undefined)?.length || 0), 0);
-                  const totalRedCards = categoryMatches.reduce((sum, m) => {
-                    const directReds = (m.lineup.redCards || []).filter(id => !((m.lineup.secondYellowCards as string[] | undefined) || []).includes(id));
-                    return sum + directReds.length;
-                  }, 0);
+                  const totalRedCards = categoryMatches.reduce((sum, m) => sum + (m.lineup.redCards?.length || 0), 0);
                   const totalGoals = categoryMatches.reduce((sum, m) => sum + m.goalsFor, 0);
 
                   // Calcular craque(s) do jogo mais frequente(s)
@@ -222,30 +218,11 @@ export default function MatchesScreen() {
                               </View>
                             </View>
 
-                            {/* Expulsões */}
-                            <View style={{ position: 'relative' }}>
-                              <View style={{ position: 'absolute', top: -16, left: 0, right: 0, alignItems: 'center' }}>
-                                <Text style={{ fontSize: 10, color: Colors.textSecondary }}>Expulsões</Text>
-                              </View>
-                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                {/* 2 amarelos */}
-                                <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
-                                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                    <View style={{ width: 10, height: 14, backgroundColor: Colors.warning, borderRadius: 2, marginRight: 2 }} />
-                                    <View style={{ width: 10, height: 14, backgroundColor: Colors.warning, borderRadius: 2 }} />
-                                  </View>
-                                  <Text style={{ marginLeft: 4, fontSize: 13, fontWeight: '800', color: Colors.text }}>
-                                    {totalSecondYellowCards}
-                                  </Text>
-                                </View>
-                                {/* Vermelho direto */}
-                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                  <View style={{ width: 10, height: 14, backgroundColor: Colors.error, borderRadius: 2 }} />
-                                  <Text style={{ marginLeft: 4, fontSize: 13, fontWeight: '800', color: Colors.text }}>
-                                    {totalRedCards}
-                                  </Text>
-                                </View>
-                              </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                              <View style={{ width: 10, height: 14, backgroundColor: Colors.error, borderRadius: 2 }} />
+                              <Text style={{ marginLeft: 4, fontSize: 13, fontWeight: '800', color: Colors.text }}>
+                                {totalRedCards}
+                              </Text>
                             </View>
                           </View>
 
@@ -354,26 +331,41 @@ export default function MatchesScreen() {
                             marginBottom: 2 }}>
                             {(match.category === 'novos' ? '+Novos' : match.category === 'veteranos' ? 'Veteranos' : '—')}
                           </Text>
+                          {(match as any).isFriendly && (
+                            <Text style={{
+                              fontSize: 12,
+                              color: Colors.primary,
+                              fontWeight: '600',
+                              marginBottom: 2 }}>
+                              Amistoso{(match as any).opponentName ? ` • ${(match as any).opponentName}` : ''}
+                            </Text>
+                          )}
                           <Text style={{
                             fontSize: 12,
                             color: Colors.textSecondary }}>
-                            {format(parseISO(match.date), 'dd/MM/yyyy')}
+                            {isoToBrDate(match.date) || '--/--/----'}
                           </Text>
                         </View>
 
                         <View style={{ alignItems: 'center' }}>
                           <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 2 }}>Placar final</Text>
-                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
-                              <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: (match as any).team1Color || Colors.primary, marginRight: 8 }} />
-                              <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>{match.goalsFor}</Text>
+                          {(match as any).isFriendly ? (
+                            <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>
+                              {match.goalsFor} x {match.goalsAgainst}
+                            </Text>
+                          ) : (
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
+                                <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: (match as any).team1Color || Colors.primary, marginRight: 8 }} />
+                                <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>{match.goalsFor}</Text>
+                              </View>
+                              <Text style={{ fontSize: 20, color: Colors.text, marginHorizontal: 6 }}>x</Text>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8 }}>
+                                <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>{match.goalsAgainst}</Text>
+                                <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: (match as any).team2Color || Colors.secondary, marginLeft: 8 }} />
+                              </View>
                             </View>
-                            <Text style={{ fontSize: 20, color: Colors.text, marginHorizontal: 6 }}>x</Text>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8 }}>
-                              <Text style={{ fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: 0.5 }}>{match.goalsAgainst}</Text>
-                              <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: (match as any).team2Color || Colors.secondary, marginLeft: 8 }} />
-                            </View>
-                          </View>
+                          )}
                         </View>
 
 
@@ -400,31 +392,11 @@ export default function MatchesScreen() {
                                 </View>
                               </View>
 
-                              {/* Expulsões sem bordas/linhas, com ícones : valor */}
-                              <View style={{ position: 'relative' }}>
-                                {/* Cabeçalho posicionado sem afetar o alinhamento vertical dos ícones */}
-                                <View style={{ position: 'absolute', top: -18, left: 0, right: 0, alignItems: 'center' }}>
-                                  <Text style={{ fontSize: 10, color: Colors.textSecondary }}>Expulsões</Text>
-                                </View>
-                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                  {/* 2 amarelos */}
-                                  <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 16 }}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                      <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, marginRight: 3 }} />
-                                      <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2 }} />
-                                    </View>
-                                    <Text style={{ marginLeft: 6, fontSize: 15, fontWeight: '800', color: Colors.text }}>
-                                      {(match.lineup.secondYellowCards?.length || 0)}
-                                    </Text>
-                                  </View>
-                                  {/* Vermelho direto */}
-                                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                    <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2 }} />
-                                    <Text style={{ marginLeft: 6, fontSize: 15, fontWeight: '800', color: Colors.text }}>
-                                      {(match.lineup.redCards || []).filter(id => !((match.lineup.secondYellowCards || []).includes(id))).length}
-                                    </Text>
-                                  </View>
-                                </View>
+                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2 }} />
+                                <Text style={{ marginLeft: 6, fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                                  {match.lineup.redCards?.length || 0}
+                                </Text>
                               </View>
                             </View>
                           </View>

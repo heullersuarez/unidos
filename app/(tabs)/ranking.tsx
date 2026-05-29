@@ -414,14 +414,6 @@ export default function RankingScreen() {
               </Text>
             </View>
           )}
-          {pointsBreakdown.secondYellowCards < 0 && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ color: Colors.text, fontSize: 13 }}>Expulsão por 2 amarelos ({entry.secondYellowCards})</Text>
-              <Text style={{ color: '#FF0000', fontWeight: 'bold', fontSize: 13 }}>
-                {pointsBreakdown.secondYellowCards}
-              </Text>
-            </View>
-          )}
           {pointsBreakdown.redCards < 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Expulsão por vermelho direto ({entry.redCards})</Text>

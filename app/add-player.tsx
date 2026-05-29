@@ -11,8 +11,17 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { maskDateBR, brToIsoDate, validateDateBR, unmaskDigits } from '@/utils/mask';
 import { fetchBrazilSeriesATeamsAndBTeams, BrazilianTeamOption } from '@/utils/brazilTeams';
-import { Picker } from '@react-native-picker/picker';
 import Dialog from '@/components/ui/Dialog';
+
+const POSITION_OPTIONS = [
+  'Goleiro',
+  'Zagueiro',
+  'Lateral esquerdo',
+  'Lateral direito',
+  'Volante',
+  'Meio-campo',
+  'Atacante',
+];
 
 
 export default function AddPlayerScreen() {
@@ -42,6 +51,7 @@ export default function AddPlayerScreen() {
   const [teamsLoading, setTeamsLoading] = useState(false);
   const [teamsError, setTeamsError] = useState('');
   const [teamOptions, setTeamOptions] = useState<BrazilianTeamOption[]>([]);
+  const [positionDialogVisible, setPositionDialogVisible] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -254,9 +264,6 @@ export default function AddPlayerScreen() {
     setTeamsModalVisible(false);
   };
 
-  // Track picker touch to show error if left empty after interaction
-  const [positionTouched, setPositionTouched] = useState(false);
-
   if (!user?.isAdmin) {
     return (
       <>
@@ -380,7 +387,7 @@ export default function AddPlayerScreen() {
                 setErrors(prev => ({ ...prev, nickname: '' }));
               }
             }}
-            placeholder="Digite o apelido (opcional)"
+            placeholder="Digite o apelido "
             leftIcon="reader-outline"
             error={errors.nickname}
             onBlur={() => {
@@ -574,39 +581,23 @@ export default function AddPlayerScreen() {
               marginBottom: 8 }}>
               Posição *
             </Text>
-            <View style={{
+            <TouchableOpacity
+              onPress={() => setPositionDialogVisible(true)}
+              style={{
               backgroundColor: Colors.surface,
               borderRadius: 12,
               borderWidth: 1,
               borderColor: errors.position ? Colors.error : Colors.border,
-              overflow: 'hidden' }}>
-              <Picker
-                selectedValue={formData.position}
-                onValueChange={(itemValue: string) => {
-                  setFormData(prev => ({ ...prev, position: String(itemValue) }));
-                  if (errors.position && String(itemValue).trim()) {
-                    setErrors(prev => ({ ...prev, position: '' }));
-                  }
-                }}
-                dropdownIconColor={Colors.text}
-                style={{ color: Colors.text }}
-                onBlur={() => {
-                  setPositionTouched(true);
-                  if (!formData.position.trim()) {
-                    setErrors(prev => ({ ...prev, position: 'Posição é obrigatória' }));
-                  }
-                }}
-              >
-                <Picker.Item label="Selecione uma posição" value="" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Goleiro" value="Goleiro" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Zagueiro" value="Zagueiro" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Lateral direito" value="Lateral direito" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Volante" value="Volante" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Meio-campo" value="Meio-campo" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Atacante" value="Atacante" color={Platform.OS === 'android' ? '#000' : undefined} />
-              </Picker>
-            </View>
+              paddingHorizontal: 12,
+              paddingVertical: 14,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between' }}>
+              <Text style={{ color: formData.position ? Colors.text : Colors.textSecondary, fontSize: 15 }}>
+                {formData.position || 'Selecione uma posição'}
+              </Text>
+              <Ionicons name="chevron-down" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
             {errors.position ? (
               <Text style={{ fontSize: 12, color: Colors.error, marginTop: 4, marginLeft: 4 }}>
                 {errors.position}
@@ -829,6 +820,29 @@ export default function AddPlayerScreen() {
         singleButton
         onConfirm={() => setSuccessMessage(null)}
         onCancel={() => setSuccessMessage(null)}
+      />
+
+      <Dialog
+        visible={positionDialogVisible}
+        title="Selecione a posição"
+        actions={[
+          ...POSITION_OPTIONS.map((position) => ({
+            label: position,
+            variant: formData.position === position ? ('info' as const) : undefined,
+            onPress: () => {
+              setFormData(prev => ({ ...prev, position }));
+              if (errors.position) {
+                setErrors(prev => ({ ...prev, position: '' }));
+              }
+              setPositionDialogVisible(false);
+            },
+          })),
+          {
+            label: 'Cancelar',
+            variant: 'warning' as const,
+            onPress: () => setPositionDialogVisible(false),
+          },
+        ]}
       />
 
       <Modal

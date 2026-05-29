@@ -36,11 +36,39 @@ export default function MenuScreen() {
       icon: 'person-outline' as const,
       onPress: () => router.push('/profile'),
     },
+    ...(user?.isAdmin
+      ? [
+          {
+            title: 'Gerenciar jogadores',
+            icon: 'people-outline' as const,
+            onPress: () => router.push('/players'),
+          },
+          {
+            title: 'Relatórios',
+            icon: 'stats-chart-outline' as const,
+            onPress: () => router.push('/reports'),
+          },
+          {
+            title: 'Taças',
+            icon: 'trophy-outline' as const,
+            onPress: () => router.push('/trophies'),
+          },
+        ]
+      : []),
     {
       title: 'Quiz',
       icon: 'help-circle-outline' as const,
       onPress: () => router.push('/quiz'),
     },
+    ...(user?.isAdmin
+      ? [
+          {
+            title: 'Desligamento',
+            icon: 'code-download-outline' as const,
+            onPress: () => router.push('/suspensions'),
+          },
+        ]
+      : []),
     {
       title: 'Regulamento',
       icon: 'document-text-outline' as const,
@@ -57,24 +85,6 @@ export default function MenuScreen() {
       onPress: () => router.push('/settings'),
     },
   ];
-
-  const adminItems = user?.isAdmin ? [
-    {
-      title: 'Gerenciar jogadores',
-      icon: 'people-outline' as const,
-      onPress: () => router.push('/players'),
-    },
-    {
-      title: 'Taças',
-      icon: 'trophy-outline' as const,
-      onPress: () => router.push('/trophies'),
-    },
-    {
-      title: 'Desligamentos',
-      icon: 'code-download-outline' as const,
-      onPress: () => router.push('/suspensions'),
-    },
-  ] : [];
 
   return (
     <>
@@ -175,14 +185,14 @@ export default function MenuScreen() {
           </Card>
 
           <Card style={{ marginBottom: 16 }}>
-            {[...menuItems, ...adminItems].map((item, index) => (
+            {menuItems.map((item, index) => (
               <TouchableOpacity
                 key={index}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   paddingVertical: 16,
-                  borderBottomWidth: index < menuItems.length + adminItems.length - 1 ? 1 : 0,
+                  borderBottomWidth: index < menuItems.length - 1 ? 1 : 0,
                   borderBottomColor: Colors.border,
                 }}
                 onPress={item.onPress}

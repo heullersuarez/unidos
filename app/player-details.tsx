@@ -1,13 +1,13 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
-import { format, parseISO, differenceInYears } from 'date-fns';
+import { differenceInYears } from 'date-fns';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
-import { isoToBrDate, parseIsoDateOnlyAsLocalDate } from '@/utils/mask';
+import { isoToBrDate, parseIsoDateOnlyAsLocalDate, unmaskDigits } from '@/utils/mask';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 import { SkeletonCircle, Skeleton } from '@/components/Skeleton';
@@ -63,8 +63,25 @@ export default function PlayerDetailsScreen() {
   const parsedBirthDate = parseIsoDateOnlyAsLocalDate(player.birthDate);
   const age = parsedBirthDate ? differenceInYears(new Date(), parsedBirthDate) : 0;
   const formattedBirthDate = isoToBrDate(player.birthDate) || '--/--/----';
+  const formattedAdmissionDate = isoToBrDate(player.admissionDate) || '--/--/----';
+  const formattedPhoneNumber = useMemo(() => {
+    const rawPhone = player.phoneNumber?.trim();
+    if (!rawPhone) return '';
 
-  const InfoItem = ({ icon, label, value }: { icon: string, label: string, value: string }) => (
+    const digits = unmaskDigits(rawPhone).slice(0, 11);
+
+    if (digits.length === 11) {
+      return digits.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+    }
+
+    if (digits.length === 10) {
+      return digits.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+    }
+
+    return rawPhone;
+  }, [player.phoneNumber]);
+
+  const InfoItem = ({ icon, label, value }: { icon: string, label: string, value: React.ReactNode }) => (
     <View style={{
       flexDirection: 'row',
       alignItems: 'center',
@@ -79,12 +96,14 @@ export default function PlayerDetailsScreen() {
           marginBottom: 2 }}>
           {label}
         </Text>
-        <Text style={{
-          fontSize: 16,
-          color: Colors.text,
-          fontWeight: '500' }}>
-          {value}
-        </Text>
+        {typeof value === 'string' ? (
+          <Text style={{
+            fontSize: 16,
+            color: Colors.text,
+            fontWeight: '500' }}>
+            {value}
+          </Text>
+        ) : value}
       </View>
     </View>
   );
@@ -240,6 +259,20 @@ export default function PlayerDetailsScreen() {
             />
 
             <InfoItem
+              icon="person-outline"
+              label="Nome completo"
+              value={player.fullName}
+            />
+
+            {player.nickname && (
+              <InfoItem
+                icon="happy-outline"
+                label="Apelido"
+                value={player.nickname}
+              />
+            )}
+
+            <InfoItem
               icon="calendar-outline"
               label="Data de nascimento"
               value={`${formattedBirthDate} (${age} anos)`}
@@ -252,39 +285,61 @@ export default function PlayerDetailsScreen() {
             />
 
             <InfoItem
+              icon="body-outline"
+              label="Posição"
+              value={player.position ? player.position.toUpperCase() : 'Não informada'}
+            />
+
+            <InfoItem
               icon="shirt-outline"
               label="Número da camisa"
               value={player.jerseyNumber.toString()}
+            />
+
+            <InfoItem
+              icon="calendar-clear-outline"
+              label="Data de admissão"
+              value={formattedAdmissionDate}
             />
 
             {player.phoneNumber && (
               <InfoItem
                 icon="call-outline"
                 label="Telefone"
-                value={player.phoneNumber}
+                value={formattedPhoneNumber}
               />
             )}
 
-            <View style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingVertical: 12 }}>
-              <Ionicons name="time-outline" size={20} color={Colors.primary} style={{ marginRight: 12, width: 24 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={{
-                  fontSize: 14,
-                  color: Colors.textSecondary,
-                  marginBottom: 2 }}>
-                  Membro desde
-                </Text>
-                <Text style={{
-                  fontSize: 16,
-                  color: Colors.text,
-                  fontWeight: '500' }}>
-                  {format(parseISO(player.createdAt), 'dd/MM/yyyy')}
-                </Text>
-              </View>
-            </View>
+            {player.favoriteTeamName && (
+              <InfoItem
+                icon="football-outline"
+                label="Time favorito"
+                value={
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    {player.favoriteTeamBadgeUrl ? (
+                      <Image
+                        source={{ uri: player.favoriteTeamBadgeUrl }}
+                        style={{ width: 20, height: 20, marginRight: 8 }}
+                      />
+                    ) : null}
+                    <Text style={{
+                      fontSize: 16,
+                      color: Colors.text,
+                      fontWeight: '500' }}>
+                      {player.favoriteTeamName}
+                    </Text>
+                  </View>
+                }
+              />
+            )}
+
+            {player.isAdmin && player.adminType && (
+              <InfoItem
+                icon="shield-checkmark-outline"
+                label="Tipo de administrador"
+                value={player.adminType === 'principal' ? 'Principal' : 'Auxiliar'}
+              />
+            )}
           </Card>
           </>
           )}

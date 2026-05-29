@@ -148,10 +148,9 @@ export default function FinancialScreen() {
   };
 
   // Helper para detectar tipo de cartão pela descrição
-  const getCardTypeFromDescription = (description: string): 'yellow' | 'secondYellow' | 'red' | null => {
+  const getCardTypeFromDescription = (description: string): 'yellow' | 'red' | null => {
     if (typeof description !== 'string') return null;
     const desc = description.toLowerCase();
-    if (desc.includes('segundo cartão amarelo') || desc.includes('segundo amarelo')) return 'secondYellow';
     if (desc.includes('cartão amarelo')) return 'yellow';
     if (desc.includes('cartão vermelho')) return 'red';
     return null;
