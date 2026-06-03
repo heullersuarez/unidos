@@ -37,7 +37,8 @@ const sortTeamIds = (ids: string[], allPlayers: any[], matchCategory: string) =>
 // map color names to actual values
 const colorMap: Record<string,string> = {
   green: Colors.success,
-  orange: Colors.warning,
+  orange: '#FF7A00',
+  yellow: '#FFD400',
   // use a darker blue instead of the light primary color
   blue: '#005bbb',
   red: Colors.error,
@@ -100,18 +101,19 @@ export default function AddMatchScreen() {
     substitutes: [] as string[],
     goalScorers: [] as { playerId: string; goals: number }[],
     yellowCards: [] as string[],
-    secondYellowCards: [] as string[],
     ownGoals: [] as { playerId: string; goals: number }[],
     redCards: [] as string[] });
 
   // team color selection
-  const COLOR_OPTIONS = ['green','orange','blue','red','white','black','pink'] as const;
+  const COLOR_OPTIONS = ['green','orange','yellow','blue','red','white','black','pink'] as const;
   const [team1Color, setTeam1Color] = useState<string>('blue');
   const [team2Color, setTeam2Color] = useState<string>('orange');
   const [showColorOptions, setShowColorOptions] = useState<null | 'team1' | 'team2'>(null);
 
   // categoria da súmula
   const [category, setCategory] = useState<'' | 'novos' | 'veteranos'>('');
+  const [isFriendly, setIsFriendly] = useState(false);
+  const [opponentName, setOpponentName] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; content?: React.ReactNode; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; onCancel?: () => void; single?: boolean; confirmText?: string; cancelText?: string }>({ visible: false, title: '' });
@@ -159,6 +161,24 @@ export default function AddMatchScreen() {
   // Team assignment state
   const [team1, setTeam1] = useState<{ starters: string[]; subs: string[] }>({ starters: [], subs: [] });
   const [team2, setTeam2] = useState<{ starters: string[]; subs: string[] }>({ starters: [], subs: [] });
+
+  const clearTeam2Selections = () => {
+    const team2Ids = [...team2.starters, ...team2.subs];
+    if (team2Ids.length === 0) return;
+
+    setTeam2({ starters: [], subs: [] });
+    setLineup(prev => ({
+      ...prev,
+      goalScorers: prev.goalScorers.filter(gs => !team2Ids.includes(gs.playerId)),
+      yellowCards: prev.yellowCards.filter(id => !team2Ids.includes(id)),
+      ownGoals: prev.ownGoals.filter(gs => !team2Ids.includes(gs.playerId)),
+      redCards: prev.redCards.filter(id => !team2Ids.includes(id)),
+    }));
+
+    if (ManOfTheMatchId && team2Ids.includes(ManOfTheMatchId)) {
+      setManOfTheMatchId(null);
+    }
+  };
 
   // Accordions para seções
   const [relatedOpen, setRelatedOpen] = useState(true);
@@ -253,6 +273,7 @@ export default function AddMatchScreen() {
 
   // assign player to team ignoring category (used for external additions)
   const assignExternalTo = (team: 'team1' | 'team2', role: 'starters' | 'subs', playerId: string) => {
+    if (isFriendly && team === 'team2') return;
     // remove from all first
     removeFromTeams(playerId);
     if (team === 'team1') {
@@ -309,6 +330,7 @@ export default function AddMatchScreen() {
   };
 
   const assignTo = (team: 'team1' | 'team2', role: 'starters' | 'subs', playerId: string) => {
+    if (isFriendly && team === 'team2') return;
     if (suspendedIds.has(playerId)) {
       showFloat('Jogador desligado/afastado não pode ser relacionado.');
       return;
@@ -358,8 +380,12 @@ export default function AddMatchScreen() {
     if ([...team1.starters, ...team1.subs].length < 8) {
       newErrors.team1 = 'Selecione pelo menos 8 jogadores';
     }
-    if ([...team2.starters, ...team2.subs].length < 8) {
+    if (!isFriendly && [...team2.starters, ...team2.subs].length < 8) {
       newErrors.team2 = 'Selecione pelo menos 8 jogadores';
+    }
+
+    if (isFriendly && !opponentName.trim()) {
+      newErrors.opponentName = 'Informe o nome do time adversário';
     }
 
     setErrors(newErrors);
@@ -372,7 +398,7 @@ export default function AddMatchScreen() {
       return;
     }
     // color validation
-    if (team1Color === team2Color) {
+    if (!isFriendly && team1Color === team2Color) {
       showFloat('Times não podem usar a mesma cor');
       return;
     }
@@ -389,8 +415,11 @@ export default function AddMatchScreen() {
       return;
     }
 
-  // Craque do jogo obrigatório (dialog em laranja)
-    if (!ManOfTheMatchId) {
+    const fallbackManOfTheMatchId = team1.starters[0] || team1.subs[0] || null;
+    const selectedManOfTheMatchId = ManOfTheMatchId || (isFriendly ? fallbackManOfTheMatchId : null);
+
+  // Craque do jogo obrigatório apenas em súmula comum
+    if (!selectedManOfTheMatchId) {
       setDialog({
         visible: true,
   title: 'Craque do jogo',
@@ -411,7 +440,7 @@ export default function AddMatchScreen() {
   const sumGoalsTeam2 = sumGoalsTeam2For + ownForTeam2;
     const gf = Number(formData.goalsFor || '0');
     const ga = Number(formData.goalsAgainst || '0');
-    const mismatch = (gf !== sumGoalsTeam1) || (ga !== sumGoalsTeam2);
+    const mismatch = !isFriendly && ((gf !== sumGoalsTeam1) || (ga !== sumGoalsTeam2));
     if (mismatch) {
       showFloat('Gols assinalados incorretamente. Informe corretamente o placar e os jogadores que marcaram os gols.');
       return;
@@ -422,11 +451,13 @@ export default function AddMatchScreen() {
       await addMatch({
         date: brToIsoDate(formData.date),
         opponents: '', // campo obrigatório, mas removido do formulário
+        isFriendly,
+        opponentName: isFriendly ? opponentName.trim() : undefined,
         result: formData.result,
         goalsFor: Number(formData.goalsFor),
         goalsAgainst: Number(formData.goalsAgainst),
         category: category,
-        manOfTheMatchId: ManOfTheMatchId as string,
+        manOfTheMatchId: selectedManOfTheMatchId as string,
           team1Color: colorMap[team1Color],
           team2Color: colorMap[team2Color],
         lineup: {
@@ -434,13 +465,12 @@ export default function AddMatchScreen() {
           substitutes: team1.subs,
           goalScorers: lineup.goalScorers,
           yellowCards: lineup.yellowCards,
-          secondYellowCards: lineup.secondYellowCards,
           ownGoals: lineup.ownGoals,
           redCards: lineup.redCards,
           team1Starters: team1.starters,
           team1Substitutes: team1.subs,
-          team2Starters: team2.starters,
-          team2Substitutes: team2.subs } });
+          team2Starters: isFriendly ? [] : team2.starters,
+          team2Substitutes: isFriendly ? [] : team2.subs } });
 
       router.replace({ pathname: '/(tabs)/matches', params: { success: 'Súmula registrada com sucesso!' } });
     } catch (error) {
@@ -472,48 +502,18 @@ export default function AddMatchScreen() {
   const toggleYellow = (playerId: string) => {
     setLineup(prev => {
       const hasY1 = prev.yellowCards.includes(playerId);
-      const hasY2 = prev.secondYellowCards.includes(playerId);
-      const hasRed = prev.redCards.includes(playerId);
       if (hasY1) {
         return { ...prev, yellowCards: prev.yellowCards.filter(id => id !== playerId) };
-      }
-      // Adding first yellow; block only if it would complete all three (already has Y2 and Red)
-      if (hasY2 && hasRed) {
-        showFloat('Não é possível selecionar os três cartões.');
-        return prev;
       }
       return { ...prev, yellowCards: [...prev.yellowCards, playerId] };
     });
   };
 
-  const toggleSecondYellow = (playerId: string) => {
-    setLineup(prev => {
-      const hasY1 = prev.yellowCards.includes(playerId);
-      const hasY2 = prev.secondYellowCards.includes(playerId);
-      const hasRed = prev.redCards.includes(playerId);
-      if (hasY2) {
-        return { ...prev, secondYellowCards: prev.secondYellowCards.filter(id => id !== playerId) };
-      }
-      // Adding second yellow; must allow only if not completing all three
-      if (hasY1 && hasRed) {
-        showFloat('Não é possível selecionar os três cartões.');
-        return prev;
-      }
-      return { ...prev, secondYellowCards: [...prev.secondYellowCards, playerId] };
-    });
-  };
-
   const toggleRed = (playerId: string) => {
     setLineup(prev => {
-      const hasY1 = prev.yellowCards.includes(playerId);
-      const hasY2 = prev.secondYellowCards.includes(playerId);
       const hasRed = prev.redCards.includes(playerId);
       if (hasRed) {
         return { ...prev, redCards: prev.redCards.filter(id => id !== playerId) };
-      }
-      if (hasY1 && hasY2) {
-        showFloat('Não é possível selecionar os três cartões.');
-        return prev;
       }
       return { ...prev, redCards: [...prev.redCards, playerId] };
     });
@@ -658,6 +658,8 @@ export default function AddMatchScreen() {
                 onPress={() => {
                   // Ao trocar a categoria, limpa seleções e craque
                   setCategory('novos');
+                  setIsFriendly(false);
+                  setOpponentName('');
                   setManOfTheMatchId(null);
                   setTeam1({ starters: [], subs: [] });
                   setTeam2({ starters: [], subs: [] });
@@ -666,7 +668,6 @@ export default function AddMatchScreen() {
                     substitutes: [],
                     goalScorers: [],
                     yellowCards: [],
-                    secondYellowCards: [],
                     ownGoals: [],
                     redCards: [] });
                 }}
@@ -691,6 +692,8 @@ export default function AddMatchScreen() {
               <TouchableOpacity
                 onPress={() => {
                   setCategory('veteranos');
+                  setIsFriendly(false);
+                  setOpponentName('');
                   setManOfTheMatchId(null);
                   setTeam1({ starters: [], subs: [] });
                   setTeam2({ starters: [], subs: [] });
@@ -699,7 +702,6 @@ export default function AddMatchScreen() {
                     substitutes: [],
                     goalScorers: [],
                     yellowCards: [],
-                    secondYellowCards: [],
                     ownGoals: [],
                     redCards: [] });
                 }}
@@ -721,6 +723,48 @@ export default function AddMatchScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {category && (
+              <>
+                <TouchableOpacity
+                  onPress={() => {
+                    const next = !isFriendly;
+                    setIsFriendly(next);
+                    if (next) {
+                      clearTeam2Selections();
+                      setTeam2Open(false);
+                    }
+                  }}
+                  style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}
+                >
+                  <Ionicons
+                    name={isFriendly ? 'checkbox' : 'square-outline'}
+                    size={22}
+                    color={isFriendly ? Colors.primary : Colors.textSecondary}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '600' }}>Amistoso</Text>
+                </TouchableOpacity>
+
+                {isFriendly && (
+                  <View style={{ marginTop: 12 }}>
+                    <Input
+                      label="Nome do time adversário *"
+                      value={opponentName}
+                      onChangeText={(text) => {
+                        setOpponentName(text);
+                        if (errors.opponentName && text.trim()) {
+                          setErrors(prev => ({ ...prev, opponentName: '' }));
+                        }
+                      }}
+                      placeholder="Digite o nome do time adversário "
+                      leftIcon="people-outline"
+                      error={errors.opponentName}
+                    />
+                  </View>
+                )}
+              </>
+            )}
           </Card>
 
           
@@ -772,6 +816,7 @@ export default function AddMatchScreen() {
             onConfirm={confirmManOfTheMatch}
             onCancel={cancelManOfTheMatch}
           />
+          {!isFriendly && (
           <Card style={{ marginBottom: 16 }}>
             <Text style={{
               fontSize: 18,
@@ -810,6 +855,7 @@ export default function AddMatchScreen() {
               </View>
             )}
           </Card>
+          )}
           <Card style={{ marginBottom: 16 }}>
             <Text style={{
               fontSize: 18,
@@ -949,7 +995,7 @@ export default function AddMatchScreen() {
               <Ionicons name={relatedOpen ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
             <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 6 }}>
-              Selecione o time de cada jogador
+              {isFriendly ? 'Adicione jogadores ao Time 1' : 'Selecione o time de cada jogador'}
             </Text>
             
             {relatedOpen && (
@@ -970,8 +1016,19 @@ export default function AddMatchScreen() {
                         <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
                       </View>
                       <View style={{ flexDirection: 'row' }}>
-                        <TouchableOpacity onPress={() => assignTo('team1', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
-                        <TouchableOpacity onPress={() => assignTo('team2', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                        {isFriendly ? (
+                          <TouchableOpacity
+                            onPress={() => assignTo('team1', 'starters', player.id)}
+                            style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6, backgroundColor: Colors.surface }}
+                          >
+                            <Ionicons name="person-add" size={18} color={Colors.primary} />
+                          </TouchableOpacity>
+                        ) : (
+                          <>
+                            <TouchableOpacity onPress={() => assignTo('team1', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                            <TouchableOpacity onPress={() => assignTo('team2', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                          </>
+                        )}
                       </View>
                     </View>
                   ))}
@@ -1017,8 +1074,19 @@ export default function AddMatchScreen() {
                             <Text style={{ fontSize: 11, color: Colors.textSecondary }}>{p.category === 'novos' ? '+Novos' : 'Veteranos'}</Text>
                           </View>
                               <View style={{ flexDirection: 'row' }}>
-                                <TouchableOpacity onPress={() => assignExternalTo('team1', 'starters', p.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
-                                <TouchableOpacity onPress={() => assignExternalTo('team2', 'starters', p.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                                {isFriendly ? (
+                                  <TouchableOpacity
+                                    onPress={() => assignExternalTo('team1', 'starters', p.id)}
+                                    style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6, backgroundColor: Colors.surface }}
+                                  >
+                                    <Ionicons name="person-add" size={18} color={Colors.primary} />
+                                  </TouchableOpacity>
+                                ) : (
+                                  <>
+                                    <TouchableOpacity onPress={() => assignExternalTo('team1', 'starters', p.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                                    <TouchableOpacity onPress={() => assignExternalTo('team2', 'starters', p.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
+                                  </>
+                                )}
                               </View>
                         </View>
                       ))
@@ -1038,7 +1106,7 @@ export default function AddMatchScreen() {
               <View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={{ fontSize: 18, fontWeight: 'bold', color: Colors.text }}>Time</Text>
-                  <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border }} />
+                  {!isFriendly && <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border }} />}
                 </View>
                 <Text style={{ fontSize: 11, color: Colors.textSecondary }}>
                   {[...team1.starters, ...team1.subs].length} jogadores
@@ -1058,7 +1126,6 @@ export default function AddMatchScreen() {
                     const p = players.find(pl => pl.id === id);
                     if (!p) return null;
                     const hasYellow = lineup.yellowCards.includes(id);
-                    const hasSecondYellow = lineup.secondYellowCards.includes(id);
                     const hasRed = lineup.redCards.includes(id);
                     const goals = lineup.goalScorers.find(gs => gs.playerId === id)?.goals ?? 0;
                     const isManOfTheMatch = ManOfTheMatchId === id;
@@ -1085,7 +1152,7 @@ export default function AddMatchScreen() {
                           </TouchableOpacity>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
                         </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'flex-end', paddingBottom: 4 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center' }}>
                           {(() => {
                             const own = lineup.ownGoals.find(gs => gs.playerId === id)?.goals ?? 0;
                             return (
@@ -1093,7 +1160,7 @@ export default function AddMatchScreen() {
                                 onPress={() => updateOwnGoalScorer(id, (own > 0 ? 0 : 1))}
                                 onLongPress={() => openOwnGoalPrompt(id, own)}
                                 delayLongPress={300}
-                                style={{ paddingHorizontal: 4 }}
+                                style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}
                               >
                                 <View style={{ position: 'relative' }}>
                                   <Ionicons name="football" size={18} color={Colors.error} style={{ opacity: own > 0 ? 1 : 0.3 }} />
@@ -1107,29 +1174,19 @@ export default function AddMatchScreen() {
                               </TouchableOpacity>
                             );
                           })()}
-                          <View style={{ marginRight: 4 }}>
-                            <View style={{ position: 'relative', alignItems: 'center', justifyContent: 'flex-end', minWidth: 72, height: 26 }}>
-                              {(hasYellow && hasSecondYellow) && (
-                                <Text style={{ position: 'absolute', top: -12, color: Colors.error, fontSize: 10, fontWeight: '700' }}>EXPULSO</Text>
-                              )}
-                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <TouchableOpacity onPress={() => toggleYellow(id)} style={{ paddingHorizontal: 4 }}>
-                                  <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasYellow ? 1 : 0.3 }} />
-                                </TouchableOpacity>
-                                <TouchableOpacity onPress={() => toggleSecondYellow(id)} style={{ paddingHorizontal: 4 }}>
-                                  <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasSecondYellow ? 1 : 0.3 }} />
-                                </TouchableOpacity>
-                              </View>
-                            </View>
+                          <View style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}>
+                            <TouchableOpacity onPress={() => toggleYellow(id)} style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}>
+                              <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasYellow ? 1 : 0.3 }} />
+                            </TouchableOpacity>
                           </View>
-                          <TouchableOpacity onPress={() => toggleRed(id)} style={{ paddingHorizontal: 4 }}>
+                          <TouchableOpacity onPress={() => toggleRed(id)} style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}>
                             <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2, opacity: hasRed ? 1 : 0.3 }} />
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => updateGoalScorer(id, goals > 0 ? 0 : 1)}
                             onLongPress={() => openGoalPrompt(id, goals)}
                             delayLongPress={300}
-                            style={{ paddingHorizontal: 4 }}
+                            style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}
                           >
                             <View style={{ position: 'relative' }}>
                               <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
@@ -1153,6 +1210,7 @@ export default function AddMatchScreen() {
           </Card>
 
           {/* Time 2 - Jogadores (Accordion) */}
+          {!isFriendly && (
           <Card onLayout={setAnchor('team2')} style={{ marginBottom: 16 }}>
             <TouchableOpacity
               onPress={() => setTeam2Open(prev => !prev)}
@@ -1181,7 +1239,6 @@ export default function AddMatchScreen() {
                     const p = players.find(pl => pl.id === id);
                     if (!p) return null;
                     const hasYellow = lineup.yellowCards.includes(id);
-                    const hasSecondYellow = lineup.secondYellowCards.includes(id);
                     const hasRed = lineup.redCards.includes(id);
                     const goals = lineup.goalScorers.find(gs => gs.playerId === id)?.goals ?? 0;
                     const isManOfTheMatch = ManOfTheMatchId === id;
@@ -1208,7 +1265,7 @@ export default function AddMatchScreen() {
                           </TouchableOpacity>
                           <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{p.position || 'Sem posição'}</Text>
                         </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'flex-end', paddingBottom: 4 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center' }}>
                           {(() => {
                             const own = lineup.ownGoals.find(gs => gs.playerId === id)?.goals ?? 0;
                             return (
@@ -1216,7 +1273,7 @@ export default function AddMatchScreen() {
                                 onPress={() => updateOwnGoalScorer(id, (own > 0 ? 0 : 1))}
                                 onLongPress={() => openOwnGoalPrompt(id, own)}
                                 delayLongPress={300}
-                                style={{ paddingHorizontal: 4 }}
+                                style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}
                               >
                                 <View style={{ position: 'relative' }}>
                                   <Ionicons name="football" size={18} color={Colors.error} style={{ opacity: own > 0 ? 1 : 0.3 }} />
@@ -1230,29 +1287,19 @@ export default function AddMatchScreen() {
                               </TouchableOpacity>
                             );
                           })()}
-                          <View style={{ marginRight: 4 }}>
-                            <View style={{ position: 'relative', alignItems: 'center', justifyContent: 'flex-end', minWidth: 72, height: 26 }}>
-                              {(hasYellow && hasSecondYellow) && (
-                                <Text style={{ position: 'absolute', top: -12, color: Colors.error, fontSize: 10, fontWeight: '700' }}>EXPULSO</Text>
-                              )}
-                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <TouchableOpacity onPress={() => toggleYellow(id)} style={{ paddingHorizontal: 4 }}>
-                                  <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasYellow ? 1 : 0.3 }} />
-                                </TouchableOpacity>
-                                <TouchableOpacity onPress={() => toggleSecondYellow(id)} style={{ paddingHorizontal: 4 }}>
-                                  <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasSecondYellow ? 1 : 0.3 }} />
-                                </TouchableOpacity>
-                              </View>
-                            </View>
+                          <View style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}>
+                            <TouchableOpacity onPress={() => toggleYellow(id)} style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}>
+                              <View style={{ width: 12, height: 16, backgroundColor: Colors.warning, borderRadius: 2, opacity: hasYellow ? 1 : 0.3 }} />
+                            </TouchableOpacity>
                           </View>
-                          <TouchableOpacity onPress={() => toggleRed(id)} style={{ paddingHorizontal: 4 }}>
+                          <TouchableOpacity onPress={() => toggleRed(id)} style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}>
                             <View style={{ width: 12, height: 16, backgroundColor: Colors.error, borderRadius: 2, opacity: hasRed ? 1 : 0.3 }} />
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => updateGoalScorer(id, goals > 0 ? 0 : 1)}
                             onLongPress={() => openGoalPrompt(id, goals)}
                             delayLongPress={300}
-                            style={{ paddingHorizontal: 4 }}
+                            style={{ width: 30, alignItems: 'center', justifyContent: 'center' }}
                           >
                             <View style={{ position: 'relative' }}>
                               <Ionicons name="football" size={18} color={Colors.success} style={{ opacity: goals > 0 ? 1 : 0.3 }} />
@@ -1274,6 +1321,7 @@ export default function AddMatchScreen() {
               </View>
             )}
           </Card>
+          )}
 
           {/* Observações (Accordion) */}
           <Card style={{ marginBottom: 16 }}>

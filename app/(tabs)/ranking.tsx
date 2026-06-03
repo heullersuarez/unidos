@@ -4,10 +4,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { differenceInYears, parseISO, format } from 'date-fns';
+import { differenceInYears } from 'date-fns';
 import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
+import { isoToBrDate, parseIsoDateOnlyAsLocalDate } from '@/utils/mask';
 import Card from '@/components/ui/Card';
 import { SkeletonRankingCard } from '@/components/Skeleton';
 
@@ -169,8 +170,9 @@ export default function RankingScreen() {
     const player = entry.player;
     
     // Calcular idade e formatar data
-    const age = differenceInYears(new Date(), parseISO(player.birthDate));
-    const formattedBirthDate = format(parseISO(player.birthDate), 'dd/MM/yyyy');
+    const parsedBirthDate = parseIsoDateOnlyAsLocalDate(player.birthDate);
+    const age = parsedBirthDate ? differenceInYears(new Date(), parsedBirthDate) : 0;
+    const formattedBirthDate = isoToBrDate(player.birthDate) || '--/--/----';
     
     // Taças do jogador
     const playerTrophiesData = playerTrophies
@@ -409,14 +411,6 @@ export default function RankingScreen() {
               <Text style={{ color: Colors.text, fontSize: 13 }}>Cartão amarelo ({entry.yellowCards})</Text>
               <Text style={{ color: '#FF6B6B', fontWeight: 'bold', fontSize: 13 }}>
                 {pointsBreakdown.yellowCards}
-              </Text>
-            </View>
-          )}
-          {pointsBreakdown.secondYellowCards < 0 && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ color: Colors.text, fontSize: 13 }}>Expulsão por 2 amarelos ({entry.secondYellowCards})</Text>
-              <Text style={{ color: '#FF0000', fontWeight: 'bold', fontSize: 13 }}>
-                {pointsBreakdown.secondYellowCards}
               </Text>
             </View>
           )}

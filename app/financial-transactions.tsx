@@ -317,7 +317,6 @@ export default function FinancialTransactionsScreen() {
 
     // Derivar range de meses diretamente dos registros existentes no banco
     const now = new Date();
-    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const monthsSet = new Set<string>();
     monthlyPayments.forEach(p => monthsSet.add(`${p.year}-${String(p.month).padStart(2, '0')}`));
     // Sempre incluir o mês atual mesmo sem registros
@@ -341,11 +340,11 @@ export default function FinancialTransactionsScreen() {
       const payments = (activePlayers.map(player => {
         const key = `${player.id}-${year}-${month}`;
         const existingPayment = paymentsMap.get(key);
-        const monthDate = new Date(year, parseInt(month) - 1, 1);
-        const isAdminPendingFromCurrentMonth = player.isAdmin && monthDate >= currentMonthStart;
+        const isPrincipalAdmin = player.isAdmin && player.adminType === 'principal';
+        const isAdminPendingFromCurrentMonth = isPrincipalAdmin;
 
         if (isAdminPendingFromCurrentMonth) {
-          // Keep historical paid records, but stop charging admins from the current month onward.
+          // Keep historical paid records, but stop charging principal admins from the current month onward.
           if (existingPayment?.paid) {
             return {
               id: existingPayment.id,
@@ -587,7 +586,7 @@ export default function FinancialTransactionsScreen() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 16 }}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity onPress={() => router.replace('/(tabs)/financial')}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
 

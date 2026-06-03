@@ -9,6 +9,7 @@ import { displayName } from '@/helpers/player';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
+import Input from '@/components/ui/Input';
 
 type SuspensionReason = 'permanente' | 'saida_sem_debitos' | 'saida_com_debitos' | 'machucado';
 
@@ -22,6 +23,7 @@ export default function AddSuspensionReasonScreen() {
   const { category, playerId } = useLocalSearchParams<{ category: string; playerId: string }>();
   const { players, addSuspension } = useApp();
   const [selectedReason, setSelectedReason] = useState<SuspensionReason | null>(null);
+  const [otherReasonText, setOtherReasonText] = useState('');
   const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
 
@@ -33,11 +35,17 @@ export default function AddSuspensionReasonScreen() {
       return;
     }
 
+    if (selectedReason === 'saida_sem_debitos' && !otherReasonText.trim()) {
+      setDialog({ visible: true, title: 'Erro', message: 'Descreva o motivo em "Outro"', variant: 'warning', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
+      return;
+    }
+
     setLoading(true);
     try {
       await addSuspension({
         playerId: playerId!,
         reason: selectedReason,
+        reasonDetails: selectedReason === 'saida_sem_debitos' ? otherReasonText.trim() : undefined,
       });
       router.replace({
         pathname: '/suspensions',
@@ -158,7 +166,12 @@ export default function AddSuspensionReasonScreen() {
             {reasonOptions.map((option) => (
               <TouchableOpacity
                 key={option.value}
-                onPress={() => setSelectedReason(option.value)}
+                onPress={() => {
+                  setSelectedReason(option.value);
+                  if (option.value !== 'saida_sem_debitos') {
+                    setOtherReasonText('');
+                  }
+                }}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -195,6 +208,16 @@ export default function AddSuspensionReasonScreen() {
                 </Text>
               </TouchableOpacity>
             ))}
+
+            {selectedReason === 'saida_sem_debitos' && (
+              <Input
+                label="Descreva o motivo *"
+                placeholder="Digite o motivo do desligamento"
+                value={otherReasonText}
+                onChangeText={setOtherReasonText}
+                leftIcon="create-outline"
+              />
+            )}
           </Card>
 
           <Button

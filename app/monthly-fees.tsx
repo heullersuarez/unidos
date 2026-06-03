@@ -56,7 +56,6 @@ export default function MonthlyFeesScreen() {
   const monthlyData = useMemo(() => {
     const suspendedPlayerIds = new Set(suspensions.map(s => s.playerId));
     const now = new Date();
-    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const activePlayers = players.filter(
       p => p.category === selectedCategory && !suspendedPlayerIds.has(p.id)
     );
@@ -68,9 +67,9 @@ export default function MonthlyFeesScreen() {
       const player = activePlayers.find(p => p.id === payment.playerId);
       if (!player) return;
 
-      const paymentMonthDate = new Date(payment.year, parseInt(payment.month) - 1, 1);
+      const isPrincipalAdmin = player.isAdmin && player.adminType === 'principal';
       const isAdminPendingFromCurrentMonth =
-        player.isAdmin && !payment.paid && paymentMonthDate >= currentMonthStart;
+        isPrincipalAdmin && !payment.paid;
       if (isAdminPendingFromCurrentMonth) return;
       
       const key = `${payment.year}-${payment.month}`;

@@ -35,7 +35,7 @@ export default function ChangePasswordScreen() {
 
   useEffect(() => {
     if (!user) {
-      router.replace('/(auth)/login');
+      router.replace('/login');
     }
   }, [user]);
 

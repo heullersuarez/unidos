@@ -1,29 +1,37 @@
 import React, { useState, useEffect } from 'react';
-import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useApp } from '@/contexts/AppContext';
 import Colors from '@/constants/Colors';
 import Card from '@/components/ui/Card';
+import Button from '@/components/ui/Button';
+import Dialog from '@/components/ui/Dialog';
 import { Skeleton } from '@/components/Skeleton';
+import { ApiClient } from '@/utils/api';
+
+type ContentResponse = {
+  key: string;
+  value: string | null;
+};
 
 export default function RulesScreen() {
+  const { user } = useApp();
   const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    // Simula o carregamento de regras (que são estáticas)
-    setTimeout(() => setIsLoading(false), 300);
-  }, []);
+  const defaultRegulationTitleLine1 = 'UNIDOS FUTEBOL CLUBE 1991';
+  const defaultRegulationTitleLine1b = 'ADM 25/27';
+  const defaultRegulationTitleLine2 = '2020';
+  const defaultRegulationTitleLine3 = 'REGULAMENTO 2026';
+  const defaultDirectoriaTitle = 'DIRETORIA RESPONSÁVEL COMPOSTA PELOS SEGUINTES MEMBROS:';
+  const defaultEndingTitle = 'ASSOCIAÇÃO ESPORTIVA UNIDOS FUTEBOL CLUBE 1991';
+  const defaultEndingSubtitle = 'ADM 2025/2027';
 
-  const regulationTitleLine1 = 'UNIDOS FUTEBOL CLUBE 1991';
-  const regulationTitleLine1b = 'ADM 25/27';
-  const regulationTitleLine2 = '2020';
-  const regulationTitleLine3 = 'REGULAMENTO 2026';
-  const directoriaTitle = 'DIRETORIA RESPONSÁVEL COMPOSTA PELOS SEGUINTES MEMBROS:';
-  const endingTitle = 'ASSOCIAÇÃO ESPORTIVA UNIDOS FUTEBOL CLUBE 1991';
-  const endingSubtitle = 'ADM 2025/2027';
-
-  const directoryMembers = [
+  const defaultDirectoryMembers = [
     'Nival (Presidente)',
     'Juliano (Vice-presidente)',
     'Bruno Cross (1º Tesoureiro)',
@@ -31,9 +39,11 @@ export default function RulesScreen() {
     'Jucão (1º Conselheiro Fiscal)',
     'Luizão (2º Conselheiro Fiscal)',
     'Luan (Secretário)',
+    'Felipe (Secretário)',
   ];
+  const defaultDirectoryMembersText = defaultDirectoryMembers.join('\n');
 
-  const regulationText = `1 - A lista de presença quando na modalidade Presencial, deverá ser assinada pelo próprio atleta na sede do clube e ficará a cargo dos membros da diretoria, que poderão indicar outro atleta que ficará responsável pela mesma, no caso de necessidade.
+  const defaultRegulationText = `1 - A lista de presença quando na modalidade Presencial, deverá ser assinada pelo próprio atleta na sede do clube e ficará a cargo dos membros da diretoria, que poderão indicar outro atleta que ficará responsável pela mesma, no caso de necessidade.
 
      1º - A lista de presença poderá ser na modalidade on-line através de Aplicativo de Mensagem ou outra forma indicada pela diretoria, e da mesma forma, deverá ser "assinada" pelo atleta com indicação clara de que irá participar do treino;
 
@@ -137,6 +147,195 @@ P. Único – Novos cargos poderão ser criados pelo Presidente em exercício, s
 
 "Nosso caráter é o resultado da nossa conduta"`;
 
+  const [regulationText, setRegulationText] = useState(defaultRegulationText);
+  const [regulationDraft, setRegulationDraft] = useState(defaultRegulationText);
+  const [directoryMembersText, setDirectoryMembersText] = useState(defaultDirectoryMembersText);
+  const [directoryMembersDraft, setDirectoryMembersDraft] = useState(defaultDirectoryMembersText);
+  const [regulationTitleLine1, setRegulationTitleLine1] = useState(defaultRegulationTitleLine1);
+  const [regulationTitleLine1Draft, setRegulationTitleLine1Draft] = useState(defaultRegulationTitleLine1);
+  const [regulationTitleLine1b, setRegulationTitleLine1b] = useState(defaultRegulationTitleLine1b);
+  const [regulationTitleLine1bDraft, setRegulationTitleLine1bDraft] = useState(defaultRegulationTitleLine1b);
+  const [regulationTitleLine2, setRegulationTitleLine2] = useState(defaultRegulationTitleLine2);
+  const [regulationTitleLine2Draft, setRegulationTitleLine2Draft] = useState(defaultRegulationTitleLine2);
+  const [regulationTitleLine3, setRegulationTitleLine3] = useState(defaultRegulationTitleLine3);
+  const [regulationTitleLine3Draft, setRegulationTitleLine3Draft] = useState(defaultRegulationTitleLine3);
+  const [directoriaTitle, setDirectoriaTitle] = useState(defaultDirectoriaTitle);
+  const [directoriaTitleDraft, setDirectoriaTitleDraft] = useState(defaultDirectoriaTitle);
+  const [endingTitle, setEndingTitle] = useState(defaultEndingTitle);
+  const [endingTitleDraft, setEndingTitleDraft] = useState(defaultEndingTitle);
+  const [endingSubtitle, setEndingSubtitle] = useState(defaultEndingSubtitle);
+  const [endingSubtitleDraft, setEndingSubtitleDraft] = useState(defaultEndingSubtitle);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadContent = async () => {
+      try {
+        const [
+          rulesResponse,
+          membersResponse,
+          title1Response,
+          title1bResponse,
+          title2Response,
+          title3Response,
+          directoriaTitleResponse,
+          endingTitleResponse,
+          endingSubtitleResponse,
+        ] = await Promise.all([
+          ApiClient.get<ContentResponse>('/content/rules_text'),
+          ApiClient.get<ContentResponse>('/content/rules_directory_members'),
+          ApiClient.get<ContentResponse>('/content/rules_title_line_1'),
+          ApiClient.get<ContentResponse>('/content/rules_title_line_1b'),
+          ApiClient.get<ContentResponse>('/content/rules_title_line_2'),
+          ApiClient.get<ContentResponse>('/content/rules_title_line_3'),
+          ApiClient.get<ContentResponse>('/content/rules_directoria_title'),
+          ApiClient.get<ContentResponse>('/content/rules_ending_title'),
+          ApiClient.get<ContentResponse>('/content/rules_ending_subtitle'),
+        ]);
+
+        const loadedRules = typeof rulesResponse.value === 'string' && rulesResponse.value.length > 0
+          ? rulesResponse.value
+          : defaultRegulationText;
+        const loadedMembers = typeof membersResponse.value === 'string' && membersResponse.value.length > 0
+          ? membersResponse.value
+          : defaultDirectoryMembersText;
+        const loadedTitleLine1 = typeof title1Response.value === 'string' && title1Response.value.length > 0
+          ? title1Response.value
+          : defaultRegulationTitleLine1;
+        const loadedTitleLine1b = typeof title1bResponse.value === 'string' && title1bResponse.value.length > 0
+          ? title1bResponse.value
+          : defaultRegulationTitleLine1b;
+        const loadedTitleLine2 = typeof title2Response.value === 'string' && title2Response.value.length > 0
+          ? title2Response.value
+          : defaultRegulationTitleLine2;
+        const loadedTitleLine3 = typeof title3Response.value === 'string' && title3Response.value.length > 0
+          ? title3Response.value
+          : defaultRegulationTitleLine3;
+        const loadedDirectoriaTitle = typeof directoriaTitleResponse.value === 'string' && directoriaTitleResponse.value.length > 0
+          ? directoriaTitleResponse.value
+          : defaultDirectoriaTitle;
+        const loadedEndingTitle = typeof endingTitleResponse.value === 'string' && endingTitleResponse.value.length > 0
+          ? endingTitleResponse.value
+          : defaultEndingTitle;
+        const loadedEndingSubtitle = typeof endingSubtitleResponse.value === 'string' && endingSubtitleResponse.value.length > 0
+          ? endingSubtitleResponse.value
+          : defaultEndingSubtitle;
+
+        if (!mounted) return;
+        setRegulationText(loadedRules);
+        setRegulationDraft(loadedRules);
+        setDirectoryMembersText(loadedMembers);
+        setDirectoryMembersDraft(loadedMembers);
+        setRegulationTitleLine1(loadedTitleLine1);
+        setRegulationTitleLine1Draft(loadedTitleLine1);
+        setRegulationTitleLine1b(loadedTitleLine1b);
+        setRegulationTitleLine1bDraft(loadedTitleLine1b);
+        setRegulationTitleLine2(loadedTitleLine2);
+        setRegulationTitleLine2Draft(loadedTitleLine2);
+        setRegulationTitleLine3(loadedTitleLine3);
+        setRegulationTitleLine3Draft(loadedTitleLine3);
+        setDirectoriaTitle(loadedDirectoriaTitle);
+        setDirectoriaTitleDraft(loadedDirectoriaTitle);
+        setEndingTitle(loadedEndingTitle);
+        setEndingTitleDraft(loadedEndingTitle);
+        setEndingSubtitle(loadedEndingSubtitle);
+        setEndingSubtitleDraft(loadedEndingSubtitle);
+      } catch {
+        if (!mounted) return;
+        setRegulationText(defaultRegulationText);
+        setRegulationDraft(defaultRegulationText);
+        setDirectoryMembersText(defaultDirectoryMembersText);
+        setDirectoryMembersDraft(defaultDirectoryMembersText);
+        setRegulationTitleLine1(defaultRegulationTitleLine1);
+        setRegulationTitleLine1Draft(defaultRegulationTitleLine1);
+        setRegulationTitleLine1b(defaultRegulationTitleLine1b);
+        setRegulationTitleLine1bDraft(defaultRegulationTitleLine1b);
+        setRegulationTitleLine2(defaultRegulationTitleLine2);
+        setRegulationTitleLine2Draft(defaultRegulationTitleLine2);
+        setRegulationTitleLine3(defaultRegulationTitleLine3);
+        setRegulationTitleLine3Draft(defaultRegulationTitleLine3);
+        setDirectoriaTitle(defaultDirectoriaTitle);
+        setDirectoriaTitleDraft(defaultDirectoriaTitle);
+        setEndingTitle(defaultEndingTitle);
+        setEndingTitleDraft(defaultEndingTitle);
+        setEndingSubtitle(defaultEndingSubtitle);
+        setEndingSubtitleDraft(defaultEndingSubtitle);
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+
+    loadContent();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const directoryMembers = directoryMembersText
+    .split('\n')
+    .map((member) => member.trim())
+    .filter(Boolean);
+
+  const handleStartEdit = () => {
+    setRegulationTitleLine1Draft(regulationTitleLine1);
+    setRegulationTitleLine1bDraft(regulationTitleLine1b);
+    setRegulationTitleLine2Draft(regulationTitleLine2);
+    setRegulationTitleLine3Draft(regulationTitleLine3);
+    setDirectoriaTitleDraft(directoriaTitle);
+    setEndingTitleDraft(endingTitle);
+    setEndingSubtitleDraft(endingSubtitle);
+    setRegulationDraft(regulationText);
+    setDirectoryMembersDraft(directoryMembersText);
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setRegulationTitleLine1Draft(regulationTitleLine1);
+    setRegulationTitleLine1bDraft(regulationTitleLine1b);
+    setRegulationTitleLine2Draft(regulationTitleLine2);
+    setRegulationTitleLine3Draft(regulationTitleLine3);
+    setDirectoriaTitleDraft(directoriaTitle);
+    setEndingTitleDraft(endingTitle);
+    setEndingSubtitleDraft(endingSubtitle);
+    setRegulationDraft(regulationText);
+    setDirectoryMembersDraft(directoryMembersText);
+    setIsEditing(false);
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await Promise.all([
+        ApiClient.put('/content/rules_title_line_1', { value: regulationTitleLine1Draft }),
+        ApiClient.put('/content/rules_title_line_1b', { value: regulationTitleLine1bDraft }),
+        ApiClient.put('/content/rules_title_line_2', { value: regulationTitleLine2Draft }),
+        ApiClient.put('/content/rules_title_line_3', { value: regulationTitleLine3Draft }),
+        ApiClient.put('/content/rules_directoria_title', { value: directoriaTitleDraft }),
+        ApiClient.put('/content/rules_ending_title', { value: endingTitleDraft }),
+        ApiClient.put('/content/rules_ending_subtitle', { value: endingSubtitleDraft }),
+        ApiClient.put('/content/rules_text', { value: regulationDraft }),
+        ApiClient.put('/content/rules_directory_members', { value: directoryMembersDraft }),
+      ]);
+
+      setRegulationTitleLine1(regulationTitleLine1Draft);
+      setRegulationTitleLine1b(regulationTitleLine1bDraft);
+      setRegulationTitleLine2(regulationTitleLine2Draft);
+      setRegulationTitleLine3(regulationTitleLine3Draft);
+      setDirectoriaTitle(directoriaTitleDraft);
+      setEndingTitle(endingTitleDraft);
+      setEndingSubtitle(endingSubtitleDraft);
+      setRegulationText(regulationDraft);
+      setDirectoryMembersText(directoryMembersDraft);
+      setIsEditing(false);
+      setFeedbackMessage('Regulamento atualizado com sucesso.');
+    } catch (error: any) {
+      setFeedbackMessage(error?.message || 'Não foi possível salvar o regulamento.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const renderRegulation = () => {
     const lines = regulationText.split('\n');
     return lines.map((line, index) => {
@@ -192,17 +391,36 @@ P. Único – Novos cargos poderão ser criados pelo Presidente em exercício, s
           backgroundColor: Colors.surface,
           flexDirection: 'row',
           alignItems: 'center',
+          justifyContent: 'space-between',
         }}>
-          <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
-            <Ionicons name="arrow-back" size={24} color={Colors.text} />
-          </TouchableOpacity>
-          <Text style={{
-            fontSize: 20,
-            fontWeight: 'bold',
-            color: Colors.text,
-          }}>
-            Regulamento
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+            <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 16 }}>
+              <Ionicons name="arrow-back" size={24} color={Colors.text} />
+            </TouchableOpacity>
+            <Text style={{
+              fontSize: 20,
+              fontWeight: 'bold',
+              color: Colors.text,
+            }}>
+              Regulamento
+            </Text>
+          </View>
+
+          {user?.isAdmin && !isEditing && (
+            <TouchableOpacity
+              onPress={handleStartEdit}
+              style={{
+                backgroundColor: Colors.primary,
+                borderRadius: 20,
+                width: 40,
+                height: 40,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="pencil" size={20} color={Colors.background} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <ScrollView
@@ -230,114 +448,379 @@ P. Único – Novos cargos poderão ser criados pelo Presidente em exercício, s
             </View>
           ) : (
             <Card style={{ marginBottom: 16 }}>
-              <Text style={{
-                fontSize: 20,
-                fontWeight: 'bold',
-                color: Colors.text,
-                textAlign: 'center',
-                marginBottom: 6,
-              }}>
-                {regulationTitleLine1}
-              </Text>
-
-              <Text style={{
-                fontSize: 16,
-                fontWeight: 'bold',
-                color: Colors.text,
-                textAlign: 'center',
-                marginBottom: 6,
-              }}>
-                {regulationTitleLine1b}
-              </Text>
-
-              <Text style={{
-                fontSize: 14,
-                fontWeight: '700',
-                color: Colors.primary,
-                textAlign: 'center',
-                marginBottom: 10,
-              }}>
-                {regulationTitleLine2}
-              </Text>
-
-              <Text style={{
-                fontSize: 18,
-                fontWeight: 'bold',
-                color: Colors.text,
-                textAlign: 'center',
-                marginBottom: 16,
-              }}>
-                {regulationTitleLine3}
-              </Text>
-
-              <Text style={{
-                fontSize: 14,
-                fontWeight: 'bold',
-                color: Colors.text,
-                marginBottom: 12,
-              }}>
-                {directoriaTitle}
-              </Text>
-
-              <View style={{ marginBottom: 16 }}>
-                {directoryMembers.map((member, index) => (
-                  <Text key={index} style={{
-                    fontSize: 13,
+              {!isEditing && (
+                <>
+                  <Text style={{
+                    fontSize: 20,
+                    fontWeight: 'bold',
                     color: Colors.text,
+                    textAlign: 'center',
                     marginBottom: 6,
                   }}>
-                    • {member}
+                    {regulationTitleLine1}
                   </Text>
-                ))}
-              </View>
 
-              <View>
-                {renderRegulation()}
-              </View>
-
-              <View style={{ marginTop: 24, marginBottom: 16 }}>
-                <Text style={{
-                  fontSize: 13,
-                  color: Colors.text,
-                  marginBottom: 12,
-                  fontStyle: 'italic',
-                }}>
-                  À comissão.
-                </Text>
-
-                {directoryMembers.map((member, index) => (
-                  <Text key={index} style={{
-                    fontSize: 13,
+                  <Text style={{
+                    fontSize: 16,
+                    fontWeight: 'bold',
                     color: Colors.text,
+                    textAlign: 'center',
                     marginBottom: 6,
                   }}>
-                    {member}
+                    {regulationTitleLine1b}
                   </Text>
-                ))}
-              </View>
 
-              <Text style={{
-                fontSize: 18,
-                fontWeight: 'bold',
-                color: Colors.text,
-                textAlign: 'center',
-                marginBottom: 6,
-              }}>
-                {endingTitle}
-              </Text>
+                  <Text style={{
+                    fontSize: 14,
+                    fontWeight: '700',
+                    color: Colors.primary,
+                    textAlign: 'center',
+                    marginBottom: 10,
+                  }}>
+                    {regulationTitleLine2}
+                  </Text>
 
-              <Text style={{
-                fontSize: 16,
-                fontWeight: 'bold',
-                color: Colors.text,
-                textAlign: 'center',
-              }}>
-                {endingSubtitle}
-              </Text>
+                  <Text style={{
+                    fontSize: 18,
+                    fontWeight: 'bold',
+                    color: Colors.text,
+                    textAlign: 'center',
+                    marginBottom: 16,
+                  }}>
+                    {regulationTitleLine3}
+                  </Text>
+
+                  <Text style={{
+                    fontSize: 14,
+                    fontWeight: 'bold',
+                    color: Colors.text,
+                    marginBottom: 12,
+                  }}>
+                    {directoriaTitle}
+                  </Text>
+                </>
+              )}
+
+              {isEditing ? (
+                <View>
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Título - linha 1
+                  </Text>
+                  <TextInput
+                    value={regulationTitleLine1Draft}
+                    onChangeText={setRegulationTitleLine1Draft}
+                    placeholder="Digite a linha 1"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Título - linha 2
+                  </Text>
+                  <TextInput
+                    value={regulationTitleLine1bDraft}
+                    onChangeText={setRegulationTitleLine1bDraft}
+                    placeholder="Digite a linha 2"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Subtítulo - linha 1
+                  </Text>
+                  <TextInput
+                    value={regulationTitleLine2Draft}
+                    onChangeText={setRegulationTitleLine2Draft}
+                    placeholder="Digite o subtítulo linha 1"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Subtítulo - linha 2
+                  </Text>
+                  <TextInput
+                    value={regulationTitleLine3Draft}
+                    onChangeText={setRegulationTitleLine3Draft}
+                    placeholder="Digite o subtítulo linha 2"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Título da diretoria
+                  </Text>
+                  <TextInput
+                    value={directoriaTitleDraft}
+                    onChangeText={setDirectoriaTitleDraft}
+                    placeholder="Digite o título da diretoria"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Diretoria (um membro por linha):
+                  </Text>
+                  <TextInput
+                    value={directoryMembersDraft}
+                    onChangeText={setDirectoryMembersDraft}
+                    multiline
+                    textAlignVertical="top"
+                    placeholder="Ex.: Nome (Cargo)"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      minHeight: 140,
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      lineHeight: 22,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Texto do regulamento:
+                  </Text>
+                  <TextInput
+                    value={regulationDraft}
+                    onChangeText={setRegulationDraft}
+                    multiline
+                    textAlignVertical="top"
+                    placeholder="Digite o regulamento"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      minHeight: 420,
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      lineHeight: 22,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Título final
+                  </Text>
+                  <TextInput
+                    value={endingTitleDraft}
+                    onChangeText={setEndingTitleDraft}
+                    placeholder="Digite o título final"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <Text style={{
+                    fontSize: 13,
+                    color: Colors.textSecondary,
+                    marginBottom: 8,
+                  }}>
+                    Subtítulo final
+                  </Text>
+                  <TextInput
+                    value={endingSubtitleDraft}
+                    onChangeText={setEndingSubtitleDraft}
+                    placeholder="Digite o subtítulo final"
+                    placeholderTextColor={Colors.textSecondary}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: Colors.border,
+                      borderRadius: 12,
+                      padding: 12,
+                      color: Colors.text,
+                      backgroundColor: Colors.surface,
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  />
+
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
+                    <Button
+                      title="Cancelar"
+                      variant="outline"
+                      onPress={handleCancelEdit}
+                      style={{ flex: 1 }}
+                      disabled={isSaving}
+                    />
+                    <Button
+                      title="Salvar"
+                      onPress={handleSave}
+                      style={{ flex: 1 }}
+                      loading={isSaving}
+                      disabled={isSaving}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <View style={{ marginBottom: 16 }}>
+                    {directoryMembers.map((member, index) => (
+                      <Text key={index} style={{
+                        fontSize: 13,
+                        color: Colors.text,
+                        marginBottom: 6,
+                      }}>
+                        • {member}
+                      </Text>
+                    ))}
+                  </View>
+
+                  <View>
+                    {renderRegulation()}
+                  </View>
+                </>
+              )}
+
+              {!isEditing && (
+                <>
+                  <View style={{ marginTop: 24, marginBottom: 16 }}>
+                    <Text style={{
+                      fontSize: 13,
+                      color: Colors.text,
+                      marginBottom: 12,
+                      fontStyle: 'italic',
+                    }}>
+                      À comissão.
+                    </Text>
+
+                    {directoryMembers.map((member, index) => (
+                      <Text key={index} style={{
+                        fontSize: 13,
+                        color: Colors.text,
+                        marginBottom: 6,
+                      }}>
+                        {member}
+                      </Text>
+                    ))}
+                  </View>
+
+                  <Text style={{
+                    fontSize: 18,
+                    fontWeight: 'bold',
+                    color: Colors.text,
+                    textAlign: 'center',
+                    marginBottom: 6,
+                  }}>
+                    {endingTitle}
+                  </Text>
+
+                  <Text style={{
+                    fontSize: 16,
+                    fontWeight: 'bold',
+                    color: Colors.text,
+                    textAlign: 'center',
+                  }}>
+                    {endingSubtitle}
+                  </Text>
+                </>
+              )}
             </Card>
           )}
         </ScrollView>
       </View>
+
+      <Dialog
+        visible={!!feedbackMessage}
+        title="Regulamento"
+        message={feedbackMessage ?? ''}
+        variant="info"
+        singleButton
+        onConfirm={() => setFeedbackMessage(null)}
+        onCancel={() => setFeedbackMessage(null)}
+      />
     </>
   );
 }

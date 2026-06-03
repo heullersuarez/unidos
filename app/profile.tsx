@@ -16,7 +16,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Dialog from '@/components/ui/Dialog';
 import { Skeleton, SkeletonCircle } from '@/components/Skeleton';
-import { unmaskDigits } from '@/utils/mask';
+import { isoToBrDate, parseIsoDateOnlyAsLocalDate, unmaskDigits } from '@/utils/mask';
 
 export default function ProfileScreen() {
   const { user, players, ranking, updatePlayer, trophies, playerTrophies } = useApp();
@@ -52,6 +52,7 @@ export default function ProfileScreen() {
     cpf: user?.cpf || '',
     fullName: user?.fullName || '',
     birthDate: new Date().toISOString(),
+    admissionDate: new Date().toISOString(),
     category: 'novos' as 'novos' | 'veteranos',
     jerseyNumber: 0,
     position: undefined,
@@ -247,8 +248,9 @@ export default function ProfileScreen() {
     );
   }
 
-  const age = differenceInYears(new Date(), parseISO(displayPlayer.birthDate));
-  const formattedBirthDate = format(parseISO(displayPlayer.birthDate), 'dd/MM/yyyy');
+  const parsedBirthDate = parseIsoDateOnlyAsLocalDate(displayPlayer.birthDate);
+  const age = parsedBirthDate ? differenceInYears(new Date(), parsedBirthDate) : 0;
+  const formattedBirthDate = isoToBrDate(displayPlayer.birthDate) || '--/--/----';
   const formattedPhoneNumber = useMemo(() => {
     const rawPhone = displayPlayer.phoneNumber?.trim();
     if (!rawPhone) return '';

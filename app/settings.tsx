@@ -12,7 +12,7 @@ import { useApp } from '@/contexts/AppContext';
 export default function SettingsScreen() {
   const { settings, updateSettings } = useApp();
   const [monthlyFeeAmount, setMonthlyFeeAmount] = useState<string>('30');
-  const [cardValues, setCardValues] = useState({ yellow: 2, secondYellow: 5, red: 10 });
+  const [cardValues, setCardValues] = useState({ yellow: 2, red: 10 });
   const [rankingPoints, setRankingPoints] = useState({
     presence: 3,
     victory: 3,
@@ -22,14 +22,13 @@ export default function SettingsScreen() {
     monthlyPayment: 5,
     quiz: 0,
     yellowCard: -1,
-    secondYellowCard: -3,
     redCard: -2,
     ownGoal: -1,
   });
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [editDialog, setEditDialog] = useState(false);
-  const [editCardDialog, setEditCardDialog] = useState<'yellow' | 'secondYellow' | 'red' | null>(null);
-  const [editRankingDialog, setEditRankingDialog] = useState<'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal' | null>(null);
+  const [editCardDialog, setEditCardDialog] = useState<'yellow' | 'red' | null>(null);
+  const [editRankingDialog, setEditRankingDialog] = useState<'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'redCard' | 'ownGoal' | null>(null);
   const [tempValue, setTempValue] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -86,7 +85,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleEditCardValue = (cardType: 'yellow' | 'secondYellow' | 'red') => {
+  const handleEditCardValue = (cardType: 'yellow' | 'red') => {
     setTempValue(cardValues[cardType].toString());
     setEditCardDialog(cardType);
   };
@@ -134,16 +133,15 @@ export default function SettingsScreen() {
     }
   };
 
-  const getCardTypeLabel = (cardType: 'yellow' | 'secondYellow' | 'red' | null) => {
+  const getCardTypeLabel = (cardType: 'yellow' | 'red' | null) => {
     switch (cardType) {
       case 'yellow': return 'Cartão amarelo';
-      case 'secondYellow': return 'Segundo cartão amarelo';
       case 'red': return 'Cartão vermelho direto';
       default: return '';
     }
   };
 
-  const handleEditRankingPoint = (pointType: 'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal') => {
+  const handleEditRankingPoint = (pointType: 'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'redCard' | 'ownGoal') => {
     setTempValue(rankingPoints[pointType].toString());
     setEditRankingDialog(pointType);
   };
@@ -191,7 +189,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const getRankingPointLabel = (pointType: 'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'secondYellowCard' | 'redCard' | 'ownGoal' | null) => {
+  const getRankingPointLabel = (pointType: 'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'redCard' | 'ownGoal' | null) => {
     switch (pointType) {
       case 'presence': return 'Presença em partida';
       case 'victory': return 'Vitória';
@@ -201,7 +199,6 @@ export default function SettingsScreen() {
       case 'monthlyPayment': return 'Mensalidade paga';
       case 'quiz': return 'Acerto no quiz';
       case 'yellowCard': return 'Cartão amarelo';
-      case 'secondYellowCard': return 'Expulsão por 2 amarelos';
       case 'redCard': return 'Cartão vermelho direto';
       case 'ownGoal': return 'Gol contra';
       default: return '';
@@ -394,52 +391,6 @@ export default function SettingsScreen() {
                   size={24}
                   color="#FDD835"
                   style={{ marginRight: 0 }}
-                />
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={Colors.textMuted}
-              />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 12,
-                borderBottomWidth: 1,
-                borderBottomColor: Colors.border,
-              }}
-              onPress={() => handleEditCardValue('secondYellow')}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={{
-                  fontSize: 16,
-                  fontWeight: '500',
-                  color: Colors.text,
-                  marginBottom: 4,
-                }}>
-                  Segundo amarelo
-                </Text>
-                <Text style={{
-                  fontSize: 14,
-                  color: Colors.textSecondary,
-                }}>
-                  R$ {cardValues.secondYellow.toFixed(2)}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', marginLeft: 16, alignItems: 'center' }}>
-                <Ionicons
-                  name="square"
-                  size={24}
-                  color="#FDD835"
-                  style={{ marginRight: 4 }}
-                />
-                <Ionicons
-                  name="square"
-                  size={24}
-                  color="#FDD835"
                 />
               </View>
               <Ionicons
@@ -762,40 +713,6 @@ export default function SettingsScreen() {
                   color: Colors.error,
                 }}>
                   {rankingPoints.yellowCard} {Math.abs(rankingPoints.yellowCard) === 1 ? 'ponto' : 'pontos'}
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={Colors.textMuted}
-              />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 12,
-                paddingLeft: 12,
-                borderBottomWidth: 1,
-                borderBottomColor: Colors.border,
-              }}
-              onPress={() => handleEditRankingPoint('secondYellowCard')}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={{
-                  fontSize: 16,
-                  fontWeight: '500',
-                  color: Colors.text,
-                  marginBottom: 4,
-                }}>
-                  Expulsão por segundo amarelo
-                </Text>
-                <Text style={{
-                  fontSize: 14,
-                  color: Colors.error,
-                }}>
-                  {rankingPoints.secondYellowCard} {Math.abs(rankingPoints.secondYellowCard) === 1 ? 'ponto' : 'pontos'}
                 </Text>
               </View>
               <Ionicons

@@ -1,7 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Use the host machine's LAN IP so physical devices on the same network can reach the API.
-export const BASE_URL = 'http://192.168.1.117:3000';
+type ApiEnv = 'local' | 'production';
+
+const DEFAULT_LOCAL_BASE_URL = 'http://localhost:3000';
+const DEFAULT_PRODUCTION_BASE_URL = 'https://unidos-api-production.up.railway.app';
+
+const normalizeBaseUrl = (url: string): string => url.replace(/\/+$/, '');
+
+const getApiEnvironment = (): ApiEnv => {
+  const raw = (process.env.EXPO_PUBLIC_API_ENV ?? '').toLowerCase();
+  if (raw === 'local' || raw === 'production') return raw;
+  return __DEV__ ? 'local' : 'production';
+};
+
+const apiEnv = getApiEnvironment();
+const localBaseUrl = normalizeBaseUrl(
+  process.env.EXPO_PUBLIC_API_BASE_URL_LOCAL ?? DEFAULT_LOCAL_BASE_URL,
+);
+const productionBaseUrl = normalizeBaseUrl(
+  process.env.EXPO_PUBLIC_API_BASE_URL_PRODUCTION ?? DEFAULT_PRODUCTION_BASE_URL,
+);
+
+export const BASE_URL = apiEnv === 'local' ? localBaseUrl : productionBaseUrl;
 const TOKEN_KEY = '@unidos_app:jwt_token';
 
 let _token: string | null = null;

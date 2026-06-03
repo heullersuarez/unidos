@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { ScrollView, View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, Image, Modal, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,8 +10,18 @@ import Colors from '@/constants/Colors';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { maskDateBR, brToIsoDate, validateDateBR, unmaskDigits } from '@/utils/mask';
-import { Picker } from '@react-native-picker/picker';
+import { fetchBrazilSeriesATeamsAndBTeams, BrazilianTeamOption } from '@/utils/brazilTeams';
 import Dialog from '@/components/ui/Dialog';
+
+const POSITION_OPTIONS = [
+  'Goleiro',
+  'Zagueiro',
+  'Lateral esquerdo',
+  'Lateral direito',
+  'Volante',
+  'Meio-campo',
+  'Atacante',
+];
 
 
 export default function AddPlayerScreen() {
@@ -23,15 +33,49 @@ export default function AddPlayerScreen() {
     fullName: '',
     nickname: '',
     birthDate: '',
+    admissionDate: '',
     category: '',
     jerseyNumber: '',
     position: '',
     phoneNumber: '',
-    isAdmin: false });
+    favoriteTeamName: '',
+    favoriteTeamBadgeUrl: '',
+    favoriteTeamLeague: '' as '' | 'serie_a' | 'serie_b',
+    isAdmin: false,
+    adminType: '' as '' | 'principal' | 'auxiliar' });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [teamsModalVisible, setTeamsModalVisible] = useState(false);
+  const [teamsLoading, setTeamsLoading] = useState(false);
+  const [teamsError, setTeamsError] = useState('');
+  const [teamOptions, setTeamOptions] = useState<BrazilianTeamOption[]>([]);
+  const [positionDialogVisible, setPositionDialogVisible] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadTeams = async () => {
+      setTeamsLoading(true);
+      setTeamsError('');
+      try {
+        const teams = await fetchBrazilSeriesATeamsAndBTeams();
+        if (isMounted) setTeamOptions(teams);
+      } catch (_error) {
+        if (isMounted) {
+          setTeamsError('Não foi possível carregar os times da Série A/B. Tente novamente.');
+        }
+      } finally {
+        if (isMounted) setTeamsLoading(false);
+      }
+    };
+
+    loadTeams();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
@@ -82,6 +126,12 @@ export default function AddPlayerScreen() {
       newErrors.category = 'Categoria é obrigatória';
     }
 
+    if (!formData.admissionDate.trim()) {
+      newErrors.admissionDate = 'Data de admissão é obrigatória';
+    } else if (!validateDateBR(formData.admissionDate)) {
+      newErrors.admissionDate = 'Data deve estar no formato dd/mm/aaaa';
+    }
+
     if (!formData.jerseyNumber.trim()) {
       newErrors.jerseyNumber = 'Número da camisa é obrigatório';
     } else {
@@ -95,6 +145,10 @@ export default function AddPlayerScreen() {
 
     if (!formData.position.trim()) {
       newErrors.position = 'Posição é obrigatória';
+    }
+
+    if (formData.isAdmin && !formData.adminType) {
+      newErrors.adminType = 'Selecione o tipo de administrador';
     }
 
     const phoneDigits = unmaskDigits(formData.phoneNumber);
@@ -117,18 +171,26 @@ export default function AddPlayerScreen() {
       const birthIso = /^\d{4}-\d{2}-\d{2}$/.test(formData.birthDate)
         ? formData.birthDate
         : brToIsoDate(formData.birthDate);
+      const admissionIso = /^\d{4}-\d{2}-\d{2}$/.test(formData.admissionDate)
+        ? formData.admissionDate
+        : brToIsoDate(formData.admissionDate);
 
       const playerPayload: CreatePlayerInput = {
         cpf: formData.cpf.replace(/[^\d]/g, ''),
         fullName: formData.fullName.trim(),
         nickname: formData.nickname.trim() || undefined,
         birthDate: birthIso,
+        admissionDate: admissionIso,
         category: formData.category as 'novos' | 'veteranos',
         jerseyNumber: parseInt(formData.jerseyNumber),
         position: formData.position.trim() || undefined,
         phoneNumber: formData.phoneNumber.trim() || undefined,
+        favoriteTeamName: formData.favoriteTeamName || undefined,
+        favoriteTeamBadgeUrl: formData.favoriteTeamBadgeUrl || undefined,
+        favoriteTeamLeague: formData.favoriteTeamLeague || undefined,
         password: '123456',
-        isAdmin: formData.isAdmin };
+        isAdmin: formData.isAdmin,
+        adminType: formData.isAdmin && formData.adminType ? formData.adminType : undefined };
 
       await addPlayer(playerPayload);
 
@@ -184,8 +246,23 @@ export default function AddPlayerScreen() {
     }
   };
 
-  // Track picker touch to show error if left empty after interaction
-  const [positionTouched, setPositionTouched] = useState(false);
+  const selectedTeam = formData.favoriteTeamName
+    ? {
+      name: formData.favoriteTeamName,
+      badgeUrl: formData.favoriteTeamBadgeUrl,
+      league: formData.favoriteTeamLeague,
+    }
+    : null;
+
+  const handleSelectTeam = (team: BrazilianTeamOption) => {
+    setFormData(prev => ({
+      ...prev,
+      favoriteTeamName: team.name,
+      favoriteTeamBadgeUrl: team.badgeUrl,
+      favoriteTeamLeague: team.league,
+    }));
+    setTeamsModalVisible(false);
+  };
 
   if (!user?.isAdmin) {
     return (
@@ -310,7 +387,7 @@ export default function AddPlayerScreen() {
                 setErrors(prev => ({ ...prev, nickname: '' }));
               }
             }}
-            placeholder="Digite o apelido (opcional)"
+            placeholder="Digite o apelido "
             leftIcon="reader-outline"
             error={errors.nickname}
             onBlur={() => {
@@ -340,6 +417,30 @@ export default function AddPlayerScreen() {
                 setErrors(prev => ({ ...prev, birthDate: 'Data de nascimento é obrigatória' }));
               } else if (!validateDateBR(formData.birthDate)) {
                 setErrors(prev => ({ ...prev, birthDate: 'Data deve estar no formato dd/mm/aaaa' }));
+              }
+            }}
+          />
+
+          <Input
+            label="Data de admissão *"
+            value={formData.admissionDate}
+            onChangeText={(text) => {
+              const masked = maskDateBR(text);
+              setFormData(prev => ({ ...prev, admissionDate: masked }));
+              if (errors.admissionDate && masked.length === 10 && validateDateBR(masked)) {
+                setErrors(prev => ({ ...prev, admissionDate: '' }));
+              }
+            }}
+            placeholder="dd/mm/aaaa"
+            keyboardType="numeric"
+            maxLength={10}
+            leftIcon="calendar-number-outline"
+            error={errors.admissionDate}
+            onBlur={() => {
+              if (!formData.admissionDate.trim()) {
+                setErrors(prev => ({ ...prev, admissionDate: 'Data de admissão é obrigatória' }));
+              } else if (!validateDateBR(formData.admissionDate)) {
+                setErrors(prev => ({ ...prev, admissionDate: 'Data deve estar no formato dd/mm/aaaa' }));
               }
             }}
           />
@@ -480,39 +581,23 @@ export default function AddPlayerScreen() {
               marginBottom: 8 }}>
               Posição *
             </Text>
-            <View style={{
+            <TouchableOpacity
+              onPress={() => setPositionDialogVisible(true)}
+              style={{
               backgroundColor: Colors.surface,
               borderRadius: 12,
               borderWidth: 1,
               borderColor: errors.position ? Colors.error : Colors.border,
-              overflow: 'hidden' }}>
-              <Picker
-                selectedValue={formData.position}
-                onValueChange={(itemValue: string) => {
-                  setFormData(prev => ({ ...prev, position: String(itemValue) }));
-                  if (errors.position && String(itemValue).trim()) {
-                    setErrors(prev => ({ ...prev, position: '' }));
-                  }
-                }}
-                dropdownIconColor={Colors.text}
-                style={{ color: Colors.text }}
-                onBlur={() => {
-                  setPositionTouched(true);
-                  if (!formData.position.trim()) {
-                    setErrors(prev => ({ ...prev, position: 'Posição é obrigatória' }));
-                  }
-                }}
-              >
-                <Picker.Item label="Selecione uma posição" value="" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Goleiro" value="Goleiro" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Zagueiro" value="Zagueiro" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Lateral esquerdo" value="Lateral esquerdo" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Lateral direito" value="Lateral direito" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Volante" value="Volante" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Meio-campo" value="Meio-campo" color={Platform.OS === 'android' ? '#000' : undefined} />
-                <Picker.Item label="Atacante" value="Atacante" color={Platform.OS === 'android' ? '#000' : undefined} />
-              </Picker>
-            </View>
+              paddingHorizontal: 12,
+              paddingVertical: 14,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between' }}>
+              <Text style={{ color: formData.position ? Colors.text : Colors.textSecondary, fontSize: 15 }}>
+                {formData.position || 'Selecione uma posição'}
+              </Text>
+              <Ionicons name="chevron-down" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
             {errors.position ? (
               <Text style={{ fontSize: 12, color: Colors.error, marginTop: 4, marginLeft: 4 }}>
                 {errors.position}
@@ -545,11 +630,60 @@ export default function AddPlayerScreen() {
               fontWeight: '500',
               color: Colors.text,
               marginBottom: 8 }}>
+              Time do coracão
+            </Text>
+            <TouchableOpacity
+              onPress={() => setTeamsModalVisible(true)}
+              style={{
+                backgroundColor: Colors.surface,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: Colors.border,
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                {selectedTeam?.badgeUrl ? (
+                  <Image
+                    source={{ uri: selectedTeam.badgeUrl }}
+                    style={{ width: 28, height: 28, marginRight: 10 }}
+                    resizeMode="contain"
+                  />
+                ) : null}
+                <Text style={{ color: selectedTeam ? Colors.text : Colors.textSecondary, fontSize: 15, flex: 1 }}>
+                  {selectedTeam ? selectedTeam.name : 'Selecionar time'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-down" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            {selectedTeam ? (
+              <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ fontSize: 12, color: Colors.textSecondary }}>
+                  {selectedTeam.league === 'serie_a' ? 'Serie A' : 'Serie B'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '500',
+              color: Colors.text,
+              marginBottom: 8 }}>
               Tipo de usuário
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
               <TouchableOpacity
-                onPress={() => setFormData(prev => ({ ...prev, isAdmin: false }))}
+                onPress={() => {
+                  setFormData(prev => ({ ...prev, isAdmin: false, adminType: '' }));
+                  if (errors.adminType) {
+                    setErrors(prev => ({ ...prev, adminType: '' }));
+                  }
+                }}
                 style={{
                   flex: 1,
                   paddingVertical: 16,
@@ -569,7 +703,12 @@ export default function AddPlayerScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() => setFormData(prev => ({ ...prev, isAdmin: true }))}
+                onPress={() => {
+                  setFormData(prev => ({ ...prev, isAdmin: true }));
+                  if (errors.adminType) {
+                    setErrors(prev => ({ ...prev, adminType: '' }));
+                  }
+                }}
                 style={{
                   flex: 1,
                   paddingVertical: 16,
@@ -590,6 +729,80 @@ export default function AddPlayerScreen() {
             </View>
           </View>
 
+          {formData.isAdmin && (
+            <View style={{ marginBottom: 16 }}>
+              <Text style={{
+                fontSize: 14,
+                fontWeight: '500',
+                color: Colors.text,
+                marginBottom: 8 }}>
+                Tipo de administrador *
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setFormData(prev => ({ ...prev, adminType: 'principal' }));
+                    if (errors.adminType) {
+                      setErrors(prev => ({ ...prev, adminType: '' }));
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 16,
+                    paddingHorizontal: 12,
+                    borderRadius: 8,
+                    borderWidth: 2,
+                    borderColor: formData.adminType === 'principal' ? Colors.warning : Colors.border,
+                    backgroundColor: formData.adminType === 'principal' ? `${Colors.warning}15` : Colors.surface,
+                    alignItems: 'center' }}
+                >
+                  <Text style={{
+                    fontSize: 16,
+                    fontWeight: '600',
+                    color: formData.adminType === 'principal' ? Colors.warning : Colors.text }}>
+                    Principal
+                  </Text>
+                  <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 4, textAlign: 'center' }}>
+                    Isento de mensalidade
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    setFormData(prev => ({ ...prev, adminType: 'auxiliar' }));
+                    if (errors.adminType) {
+                      setErrors(prev => ({ ...prev, adminType: '' }));
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 16,
+                    paddingHorizontal: 12,
+                    borderRadius: 8,
+                    borderWidth: 2,
+                    borderColor: formData.adminType === 'auxiliar' ? Colors.primary : Colors.border,
+                    backgroundColor: formData.adminType === 'auxiliar' ? `${Colors.primary}15` : Colors.surface,
+                    alignItems: 'center' }}
+                >
+                  <Text style={{
+                    fontSize: 16,
+                    fontWeight: '600',
+                    color: formData.adminType === 'auxiliar' ? Colors.primary : Colors.text }}>
+                    Auxiliar
+                  </Text>
+                  <Text style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 4, textAlign: 'center' }}>
+                    Paga mensalidade normal
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {errors.adminType ? (
+                <Text style={{ fontSize: 12, color: Colors.error, marginTop: 4, marginLeft: 4 }}>
+                  {errors.adminType}
+                </Text>
+              ) : null}
+            </View>
+          )}
+
           <Button
             title="Cadastrar jogador"
             onPress={handleSubmit}
@@ -608,6 +821,117 @@ export default function AddPlayerScreen() {
         onConfirm={() => setSuccessMessage(null)}
         onCancel={() => setSuccessMessage(null)}
       />
+
+      <Dialog
+        visible={positionDialogVisible}
+        title="Selecione a posição"
+        actions={[
+          ...POSITION_OPTIONS.map((position) => ({
+            label: position,
+            variant: formData.position === position ? ('info' as const) : undefined,
+            onPress: () => {
+              setFormData(prev => ({ ...prev, position }));
+              if (errors.position) {
+                setErrors(prev => ({ ...prev, position: '' }));
+              }
+              setPositionDialogVisible(false);
+            },
+          })),
+          {
+            label: 'Cancelar',
+            variant: 'warning' as const,
+            onPress: () => setPositionDialogVisible(false),
+          },
+        ]}
+      />
+
+      <Modal
+        visible={teamsModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setTeamsModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#00000066', justifyContent: 'flex-end' }}>
+          <View style={{
+            backgroundColor: Colors.surface,
+            borderTopLeftRadius: 16,
+            borderTopRightRadius: 16,
+            maxHeight: '75%',
+            paddingHorizontal: 16,
+            paddingTop: 16,
+            paddingBottom: 24,
+          }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: Colors.text }}>Selecione o time</Text>
+              <TouchableOpacity onPress={() => setTeamsModalVisible(false)}>
+                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {teamsLoading ? (
+              <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                <ActivityIndicator color={Colors.primary} />
+                <Text style={{ marginTop: 8, color: Colors.textSecondary }}>Carregando times...</Text>
+              </View>
+            ) : teamsError ? (
+              <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                <Text style={{ color: Colors.error, textAlign: 'center' }}>{teamsError}</Text>
+              </View>
+            ) : (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setFormData(prev => ({
+                      ...prev,
+                      favoriteTeamName: '',
+                      favoriteTeamBadgeUrl: '',
+                      favoriteTeamLeague: '',
+                    }));
+                    setTeamsModalVisible(false);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingVertical: 10,
+                    borderBottomWidth: 1,
+                    borderBottomColor: Colors.border,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '600' }}>Nenhum</Text>
+                    <Text style={{ color: Colors.textSecondary, fontSize: 12 }}>Sem time selecionado</Text>
+                  </View>
+                </TouchableOpacity>
+                {teamOptions.map((team) => (
+                  <TouchableOpacity
+                    key={`${team.league}-${team.id}`}
+                    onPress={() => handleSelectTeam(team)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingVertical: 10,
+                      borderBottomWidth: 1,
+                      borderBottomColor: Colors.border,
+                    }}
+                  >
+                    <Image
+                      source={{ uri: team.badgeUrl }}
+                      style={{ width: 28, height: 28, marginRight: 12 }}
+                      resizeMode="contain"
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '600' }}>{team.name}</Text>
+                      <Text style={{ color: Colors.textSecondary, fontSize: 12 }}>
+                        {team.league === 'serie_a' ? 'Serie A' : 'Serie B'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }

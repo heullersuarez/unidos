@@ -78,6 +78,29 @@ npm start
 
 4. Use o Expo Go para testar no dispositivo ou execute em emulador
 
+## 🔁 Alternar API Local/Produção
+
+O app agora escolhe a API por variáveis de ambiente do Expo.
+
+1. Crie o arquivo `.env` na raiz do app (`unidos/`) com base no `.env.example`.
+2. Defina o ambiente:
+```bash
+EXPO_PUBLIC_API_ENV=local
+```
+ou
+```bash
+EXPO_PUBLIC_API_ENV=production
+```
+3. Ajuste as URLs:
+```bash
+EXPO_PUBLIC_API_BASE_URL_LOCAL=http://SEU_IP_DA_REDE:3000
+EXPO_PUBLIC_API_BASE_URL_PRODUCTION=https://unidos-api-production.up.railway.app
+```
+
+Observações:
+- Em celular físico, `localhost` não funciona para acessar sua máquina. Use o IP da sua rede local.
+- Após mudar variáveis, reinicie o Expo (`npm start`).
+
 ## 📁 Estrutura do Projeto
 
 ```

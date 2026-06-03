@@ -281,6 +281,15 @@ export default function SuspensionsScreen() {
                         marginBottom: 2 }}>
                         {getReasonLabel(suspension.reason)}
                       </Text>
+                      {suspension.reasonDetails ? (
+                        <Text style={{
+                          fontSize: 13,
+                          color: Colors.textSecondary,
+                          marginBottom: 2,
+                          fontStyle: 'italic' }}>
+                          {suspension.reasonDetails}
+                        </Text>
+                      ) : null}
                       {/* Valor de débito removido do cadastro; não exibir */}
                       <Text style={{
                         fontSize: 12,

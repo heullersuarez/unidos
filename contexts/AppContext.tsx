@@ -7,13 +7,13 @@ import { getYear, parseISO } from 'date-fns';
 
 export interface Settings {
   monthlyFeeAmount: number;
-  cardValues: { yellow: number; secondYellow: number; red: number };
+  cardValues: { yellow: number; red: number };
   rankingPoints: RankingPointsConfig;
 }
 
 const DEFAULT_SETTINGS: Settings = {
   monthlyFeeAmount: 30,
-  cardValues: { yellow: 2, secondYellow: 5, red: 10 },
+  cardValues: { yellow: 2, red: 10 },
   rankingPoints: {
     presence: 3,
     victory: 3,
@@ -23,11 +23,27 @@ const DEFAULT_SETTINGS: Settings = {
     monthlyPayment: 5,
     quiz: 0,
     yellowCard: -1,
-    secondYellowCard: -3,
     redCard: -2,
     ownGoal: -1,
   },
 };
+
+function normalizeApiDateOnly(value: unknown): string {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
+    return trimmed;
+  }
+
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+
+  return '';
+}
 
 // ─── API response transformers ────────────────────────────────────────────────
 
@@ -37,6 +53,8 @@ function apiMatchToMatch(apiMatch: any): Match {
     id: apiMatch.id,
     date: apiMatch.date,
     opponents: '',
+    isFriendly: Boolean(apiMatch.isFriendly),
+    opponentName: apiMatch.opponentName ?? undefined,
     result: apiMatch.result,
     goalsFor: Number(apiMatch.goalsFor),
     goalsAgainst: Number(apiMatch.goalsAgainst),
@@ -51,7 +69,6 @@ function apiMatchToMatch(apiMatch: any): Match {
       goalScorers: mp.filter(p => Number(p.goals) > 0).map(p => ({ playerId: p.playerId, goals: Number(p.goals) })),
       ownGoals: mp.filter(p => Number(p.ownGoals) > 0).map(p => ({ playerId: p.playerId, goals: Number(p.ownGoals) })),
       yellowCards: mp.filter(p => p.yellowCard).map(p => p.playerId),
-      secondYellowCards: mp.filter(p => p.secondYellowCard).map(p => p.playerId),
       redCards: mp.filter(p => p.redCard).map(p => p.playerId),
       team1Starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map(p => p.playerId),
       team1Substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map(p => p.playerId),
@@ -78,7 +95,6 @@ function matchToApiPlayers(match: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>)
       goals: lineup.goalScorers.find(gs => gs.playerId === playerId)?.goals ?? 0,
       ownGoals: lineup.ownGoals?.find(og => og.playerId === playerId)?.goals ?? 0,
       yellowCard: lineup.yellowCards.includes(playerId),
-      secondYellowCard: lineup.secondYellowCards?.includes(playerId) ?? false,
       redCard: lineup.redCards.includes(playerId),
     }));
 
@@ -114,7 +130,6 @@ function apiSettingsToSettings(s: any): Settings {
     monthlyFeeAmount: Number(s.monthlyFeeAmount),
     cardValues: {
       yellow: Number(s.cardYellow),
-      secondYellow: Number(s.cardSecondYellow),
       red: Number(s.cardRed),
     },
     rankingPoints: {
@@ -126,7 +141,6 @@ function apiSettingsToSettings(s: any): Settings {
       monthlyPayment: s.pointsMonthlyPayment,
       quiz: s.pointsQuiz ?? 0,
       yellowCard: s.pointsYellowCard,
-      secondYellowCard: s.pointsSecondYellow,
       redCard: s.pointsRedCard,
       ownGoal: s.pointsOwnGoal,
       effectiveDate: s.rankingEffectiveDate ?? undefined,
@@ -139,7 +153,6 @@ function settingsToApiPayload(settings: Partial<Settings>): object {
   if (settings.monthlyFeeAmount !== undefined) payload.monthlyFeeAmount = settings.monthlyFeeAmount;
   if (settings.cardValues) {
     payload.cardYellow = settings.cardValues.yellow;
-    payload.cardSecondYellow = settings.cardValues.secondYellow;
     payload.cardRed = settings.cardValues.red;
   }
   if (settings.rankingPoints) {
@@ -152,7 +165,6 @@ function settingsToApiPayload(settings: Partial<Settings>): object {
     if (rp.monthlyPayment !== undefined) payload.pointsMonthlyPayment = rp.monthlyPayment;
     if (rp.quiz !== undefined) payload.pointsQuiz = rp.quiz;
     if (rp.yellowCard !== undefined) payload.pointsYellowCard = rp.yellowCard;
-    if (rp.secondYellowCard !== undefined) payload.pointsSecondYellow = rp.secondYellowCard;
     if (rp.redCard !== undefined) payload.pointsRedCard = rp.redCard;
     if (rp.ownGoal !== undefined) payload.pointsOwnGoal = rp.ownGoal;
     if (rp.effectiveDate !== undefined) payload.rankingEffectiveDate = rp.effectiveDate;
@@ -255,6 +267,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
 
       const mappedPlayers: Player[] = playersData.map(p => ({
         ...p,
+        birthDate: normalizeApiDateOnly(p.birthDate),
+        admissionDate: normalizeApiDateOnly(p.admissionDate),
         password: '',
         profilePhoto: p.profilePhoto
           ? p.profilePhoto.startsWith('http') || p.profilePhoto.startsWith('data:')
@@ -384,6 +398,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     const payload = {
       date: matchData.date,
       category: matchData.category,
+      isFriendly: matchData.isFriendly,
+      opponentName: matchData.opponentName,
       goalsFor: matchData.goalsFor,
       goalsAgainst: matchData.goalsAgainst,
       team1Color: matchData.team1Color,

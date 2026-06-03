@@ -5,14 +5,19 @@ export interface Player {
   /** opcional apelido/fan name */
   nickname?: string;
   birthDate: string;
+  admissionDate: string;
   category: 'novos' | 'veteranos';
   jerseyNumber: number;
   position?: string;
   phoneNumber?: string;
+  favoriteTeamName?: string;
+  favoriteTeamBadgeUrl?: string;
+  favoriteTeamLeague?: 'serie_a' | 'serie_b';
   profilePhoto?: string;
   password: string;
   mustChangePassword?: boolean;
   isAdmin: boolean;
+  adminType?: 'principal' | 'auxiliar';
   createdAt: string;
   updatedAt: string;
 }
@@ -23,6 +28,8 @@ export interface Match {
   id: string;
   date: string;
   opponents: string;
+  isFriendly?: boolean;
+  opponentName?: string;
   result: 'win' | 'draw' | 'loss';
   goalsFor: number;
   goalsAgainst: number;
@@ -52,7 +59,6 @@ export interface MatchLineup {
   substitutes: string[];
   goalScorers: PlayerGoal[];
   yellowCards: string[];
-  secondYellowCards?: string[];
   redCards: string[];
   ownGoals?: PlayerGoal[];
   team1Starters?: string[];
@@ -97,6 +103,7 @@ export interface Suspension {
   id: string;
   playerId: string;
   reason: 'permanente' | 'saida_sem_debitos' | 'saida_com_debitos' | 'machucado';
+  reasonDetails?: string;
   debtAmount?: number;
   createdAt: string;
   updatedAt: string;
@@ -127,7 +134,6 @@ export interface PointsBreakdown {
   draws: number;
   goals: number;
   yellowCards: number;
-  secondYellowCards: number;
   redCards: number;
   monthlyPayment: number;
   quiz: number;
@@ -144,8 +150,8 @@ export interface RankingEntry {
   draws: number;
   losses: number;
   goals: number;
+  ownGoals: number;
   yellowCards: number;
-  secondYellowCards: number;
   redCards: number;
   monthlyPayments: number;
   manOfTheMatchCount: number;

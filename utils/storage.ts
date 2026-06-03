@@ -260,17 +260,17 @@ export const StorageService = {
     }
   },
 
-  async getCardValues(): Promise<{ yellow: number; secondYellow: number; red: number }> {
+  async getCardValues(): Promise<{ yellow: number; red: number }> {
     try {
       const values = await AsyncStorage.getItem(STORAGE_KEYS.CARD_VALUES);
-      return values ? JSON.parse(values) : { yellow: 2, secondYellow: 5, red: 10 };
+      return values ? JSON.parse(values) : { yellow: 2, red: 10 };
     } catch (error) {
       console.error('Error getting card values:', error);
-      return { yellow: 2, secondYellow: 5, red: 10 };
+      return { yellow: 2, red: 10 };
     }
   },
 
-  async setCardValues(values: { yellow: number; secondYellow: number; red: number }): Promise<void> {
+  async setCardValues(values: { yellow: number; red: number }): Promise<void> {
     try {
       await AsyncStorage.setItem(STORAGE_KEYS.CARD_VALUES, JSON.stringify(values));
     } catch (error) {
@@ -286,7 +286,6 @@ export const StorageService = {
     manOfTheMatch: number;
     monthlyPayment: number;
     yellowCard: number;
-    secondYellowCard: number;
     redCard: number;
     ownGoal: number;
     effectiveDate?: string;
@@ -301,7 +300,6 @@ export const StorageService = {
         manOfTheMatch: 5,
         monthlyPayment: 5,
         yellowCard: -1,
-        secondYellowCard: -3,
         redCard: -2,
         ownGoal: -1,
       };
@@ -315,7 +313,6 @@ export const StorageService = {
         manOfTheMatch: 5,
         monthlyPayment: 5,
         yellowCard: -1,
-        secondYellowCard: -3,
         redCard: -2,
         ownGoal: -1,
       };
@@ -330,7 +327,6 @@ export const StorageService = {
     manOfTheMatch: number;
     monthlyPayment: number;
     yellowCard: number;
-    secondYellowCard: number;
     redCard: number;
     ownGoal: number;
     effectiveDate?: string;

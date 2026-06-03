@@ -46,7 +46,7 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
     if (!user) {
       const publicAuthScreens = new Set(['login']);
       if (!inAuthGroup || !publicAuthScreens.has(String(authScreen))) {
-        router.replace('/(auth)/login');
+        router.replace('/login');
       }
       return;
     }
@@ -59,7 +59,7 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
     if (mustChange) {
       // Usuário deve trocar senha
       if (!inAuthGroup || segments[1] !== 'change-password') {
-        router.replace('/(auth)/change-password');
+        router.replace('/change-password');
       }
     } else {
       // Usuário não precisa trocar senha
