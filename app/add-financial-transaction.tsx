@@ -89,9 +89,8 @@ export default function AddFinancialTransactionScreen() {
 
       await addFinancialTransaction(newTransaction);
       router.replace({
-        pathname: '/financial-transactions',
+        pathname: '/(tabs)/financial',
         params: {
-          type,
           success: `${isIncome ? 'Entrada' : 'Saída'} adicionada com sucesso!` } });
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível salvar a transação');

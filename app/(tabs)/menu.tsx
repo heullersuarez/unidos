@@ -44,11 +44,6 @@ export default function MenuScreen() {
             onPress: () => router.push('/players'),
           },
           {
-            title: 'Relatórios',
-            icon: 'stats-chart-outline' as const,
-            onPress: () => router.push('/reports'),
-          },
-          {
             title: 'Taças',
             icon: 'trophy-outline' as const,
             onPress: () => router.push('/trophies'),
@@ -66,6 +61,11 @@ export default function MenuScreen() {
             title: 'Desligamento',
             icon: 'code-download-outline' as const,
             onPress: () => router.push('/suspensions'),
+          },
+          {
+            title: 'Relatórios',
+            icon: 'stats-chart-outline' as const,
+            onPress: () => router.push('/reports'),
           },
         ]
       : []),

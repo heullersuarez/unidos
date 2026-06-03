@@ -71,13 +71,17 @@ export default function PlayersScreen() {
     if (!query) return true;
 
     const nameMatch = displayName(player).toLowerCase().includes(query);
+    const fullNameMatch = player.fullName.toLowerCase().includes(query);
     const positionMatch = player.position?.toLowerCase().includes(query);
     const queryDigits = query.replace(/\D+/g, '');
     const jerseyMatch = queryDigits
       ? String(player.jerseyNumber ?? '').includes(queryDigits)
       : false;
+    const cpfMatch = queryDigits
+      ? String(player.cpf ?? '').replace(/\D+/g, '').includes(queryDigits)
+      : false;
 
-    return nameMatch || positionMatch || jerseyMatch;
+    return nameMatch || fullNameMatch || positionMatch || jerseyMatch || cpfMatch;
   });
 
   // Ordenar jogadores por ordem alfabética (nome)
@@ -312,7 +316,7 @@ export default function PlayersScreen() {
           <Input
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Pesquisar por jogador"
+            placeholder="Pesquisar por nome ou CPF"
             leftIcon="search-outline"
             rightIcon={searchQuery ? "close-circle" : undefined}
             onRightIconPress={() => setSearchQuery('')}

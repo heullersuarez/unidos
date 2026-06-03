@@ -64,7 +64,7 @@ export default function AddPlayerScreen() {
         if (isMounted) setTeamOptions(teams);
       } catch (_error) {
         if (isMounted) {
-          setTeamsError('Nao foi possivel carregar os times da Serie A/B. Tente novamente.');
+          setTeamsError('Não foi possível carregar os times da Série A/B. Tente novamente.');
         }
       } finally {
         if (isMounted) setTeamsLoading(false);

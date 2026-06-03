@@ -133,9 +133,9 @@ export default function EditMatchScreen() {
       ...prev,
       team2Starters: [],
       team2Substitutes: [],
-      goalScorers: prev.goalScorers.filter(gs => !team2Ids.includes(gs.playerId)),
+      goalScorers: prev.goalScorers.filter((gs: { playerId: string; goals: number }) => !team2Ids.includes(gs.playerId)),
       yellowCards: prev.yellowCards.filter(id => !team2Ids.includes(id)),
-      ownGoals: prev.ownGoals.filter(gs => !team2Ids.includes(gs.playerId)),
+      ownGoals: prev.ownGoals.filter((gs: { playerId: string; goals: number }) => !team2Ids.includes(gs.playerId)),
       redCards: prev.redCards.filter(id => !team2Ids.includes(id)),
     }));
 

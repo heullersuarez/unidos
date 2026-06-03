@@ -70,7 +70,7 @@ export default function EditPlayerScreen() {
         if (isMounted) setTeamOptions(teams);
       } catch (_error) {
         if (isMounted) {
-          setTeamsError('Nao foi possivel carregar os times da Serie A/B. Tente novamente.');
+          setTeamsError('Não foi possível carregar os times da Série A/B. Tente novamente.');
         }
       } finally {
         if (isMounted) setTeamsLoading(false);
@@ -95,7 +95,7 @@ export default function EditPlayerScreen() {
     setFormData(prev => ({ ...prev, category }));
 
     setErrors(prev => {
-      const nextErrors = { ...prev, category: '' };
+      const nextErrors: Record<string, string> = { ...prev, category: '' };
       if (!formData.jerseyNumber) {
         return nextErrors;
       }
@@ -112,6 +112,17 @@ export default function EditPlayerScreen() {
       }
 
       return nextErrors;
+    });
+  };
+
+  const showLockWarning = () => {
+    setDialog({
+      visible: true,
+      title: 'Ação não permitida',
+      message: 'Você não pode alterar seu próprio tipo de usuário.',
+      variant: 'warning',
+      single: true,
+      onConfirm: () => setDialog({ visible: false, title: '' }),
     });
   };
 

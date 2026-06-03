@@ -150,6 +150,7 @@ export interface RankingEntry {
   draws: number;
   losses: number;
   goals: number;
+  ownGoals: number;
   yellowCards: number;
   redCards: number;
   monthlyPayments: number;

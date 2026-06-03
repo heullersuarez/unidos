@@ -586,7 +586,7 @@ export default function FinancialTransactionsScreen() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 16 }}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity onPress={() => router.replace('/(tabs)/financial')}>
             <Ionicons name="arrow-back" size={24} color={Colors.text} />
           </TouchableOpacity>
 
