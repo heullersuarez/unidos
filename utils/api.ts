@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 type ApiEnv = 'local' | 'production';
 
 const DEFAULT_LOCAL_BASE_URL = 'http://localhost:3000';
-const DEFAULT_PRODUCTION_BASE_URL = 'https://unidos-api-production.up.railway.app';
+const DEFAULT_PRODUCTION_BASE_URL = 'https://unidos-api-production-2d26.up.railway.app';
 
 const normalizeBaseUrl = (url: string): string => url.replace(/\/+$/, '');
 

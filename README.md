@@ -94,7 +94,7 @@ EXPO_PUBLIC_API_ENV=production
 3. Ajuste as URLs:
 ```bash
 EXPO_PUBLIC_API_BASE_URL_LOCAL=http://SEU_IP_DA_REDE:3000
-EXPO_PUBLIC_API_BASE_URL_PRODUCTION=https://unidos-api-production.up.railway.app
+EXPO_PUBLIC_API_BASE_URL_PRODUCTION=https://unidos-api-production-2d26.up.railway.app
 ```
 
 Observações:

@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "UFCA",
-    "slug": "unidos-app",
+    "slug": "unidos-main",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -38,8 +38,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "58678ffc-9ef6-4502-acaf-3e52af4a0118"
+        "projectId": "7b845719-8637-4e30-b293-0a8eb9465fa9"
       }
-    }
+    },
+    "owner": "heuller"
   }
 }
