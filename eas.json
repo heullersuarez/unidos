@@ -18,6 +18,11 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_ENV": "production",
+        "EXPO_PUBLIC_API_BASE_URL_LOCAL": "http://192.168.1.244:3000",
+        "EXPO_PUBLIC_API_BASE_URL_PRODUCTION": "https://unidos-api-production-2d26.up.railway.app"
       }
     }
   },
