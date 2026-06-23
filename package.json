@@ -40,7 +40,8 @@
     "react-native-svg": "^15.8.0",
     "react-native-web": "~0.20.0",
     "expo-print": "~14.1.4",
-    "expo-sharing": "~13.1.5"
+    "expo-sharing": "~13.1.5",
+    "expo-image-manipulator": "~13.1.7"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

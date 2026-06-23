@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { useApp } from '@/contexts/AppContext';
 import { AuthService } from '@/utils/auth';
 import { ApiError } from '@/utils/api';
@@ -188,19 +189,21 @@ export default function ProfileScreen() {
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             allowsEditing: true,
             aspect: [1, 1],
-            quality: 0.8,
-            base64: true })
+            quality: 1 })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             allowsEditing: true,
             aspect: [1, 1],
-            quality: 0.8,
-            base64: true });
+            quality: 1 });
 
       if (!result.canceled && player) {
         const asset = result.assets[0];
-        const mimeType = asset.mimeType ?? 'image/jpeg';
-        const dataUrl = `data:${mimeType};base64,${asset.base64}`;
+        const compressed = await ImageManipulator.manipulateAsync(
+          asset.uri,
+          [{ resize: { width: 800 } }],
+          { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+        );
+        const dataUrl = `data:image/jpeg;base64,${compressed.base64}`;
         await updatePlayer(player.id, {
           profilePhoto: dataUrl });
         setDialog({ visible: true, title: 'Sucesso', message: 'Foto de perfil atualizada!', variant: 'success', single: true, onConfirm: () => setDialog({ visible: false, title: '' }) });
