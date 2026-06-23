@@ -35,15 +35,28 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, method: string, body?: object): Promise<T> {
+const RETRY_STATUSES = new Set([502, 503, 504]);
+const RETRY_DELAY_MS = 2000;
+
+async function request<T>(path: string, method: string, body?: object, attempt = 0): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (_token) headers['Authorization'] = `Bearer ${_token}`;
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (networkError) {
+    // Network/connection error — retry once (e.g. server cold start on Railway)
+    if (attempt === 0) {
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+      return request<T>(path, method, body, 1);
+    }
+    throw networkError;
+  }
 
   let data: any = {};
   try {
@@ -51,6 +64,11 @@ async function request<T>(path: string, method: string, body?: object): Promise<
   } catch {}
 
   if (!res.ok) {
+    // Retry once on temporary server errors (502/503/504)
+    if (attempt === 0 && RETRY_STATUSES.has(res.status)) {
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+      return request<T>(path, method, body, 1);
+    }
     throw new ApiError(res.status, data?.error ?? 'Erro desconhecido');
   }
   return data as T;
