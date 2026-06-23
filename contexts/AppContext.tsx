@@ -347,11 +347,14 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       const result = await AuthService.login(cpf, password);
       if (result.user) {
         setUser(result.user);
-        await refreshData();
+        refreshData().catch(err => console.error('refreshData error after login:', err));
         return { success: true, mustChangePassword: result.user.mustChangePassword };
       }
       return { success: false, error: result.error };
     } catch (error) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 400)) {
+        return { success: false, error: (error as ApiError).message };
+      }
       console.error('Login error:', error);
       return { success: false };
     }
@@ -379,19 +382,20 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     const res = await ApiClient.post<any>('/players', playerData);
     const newPlayer: Player = { ...res, password: '' };
     setPlayers(prev => [...prev, newPlayer]);
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after addPlayer:', err));
   };
 
   const updatePlayer = async (id: string, updates: Partial<Player>): Promise<void> => {
     const { password, ...safeUpdates } = updates as any;
-    await ApiClient.put<any>(`/players/${id}`, safeUpdates);
-    await refreshData();
+    const updated = await ApiClient.put<any>(`/players/${id}`, safeUpdates);
+    setPlayers(prev => prev.map(p => p.id === id ? { ...p, ...safeUpdates, password: '' } : p));
+    refreshData().catch(err => console.error('refreshData error after updatePlayer:', err));
   };
 
   const deletePlayer = async (id: string): Promise<void> => {
     await ApiClient.del(`/players/${id}`);
     setPlayers(prev => prev.filter(p => p.id !== id));
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after deletePlayer:', err));
   };
 
   const addMatch = async (matchData: Omit<Match, 'id' | 'createdAt' | 'updatedAt'>): Promise<void> => {
@@ -410,7 +414,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     };
     const res = await ApiClient.post<any>('/matches', payload);
     setMatches(prev => [...prev, apiMatchToMatch(res)]);
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after addMatch:', err));
   };
 
   const updateMatch = async (id: string, updates: Partial<Match>): Promise<void> => {
@@ -424,13 +428,13 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     delete payload.updatedAt;
     delete payload.opponents;
     await ApiClient.put<any>(`/matches/${id}`, payload);
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after updateMatch:', err));
   };
 
   const deleteMatch = async (id: string): Promise<void> => {
     await ApiClient.del(`/matches/${id}`);
     setMatches(prev => prev.filter(m => m.id !== id));
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after deleteMatch:', err));
   };
 
   const addFinancialTransaction = async (
@@ -516,14 +520,14 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   const updateTrophy = async (id: string, updates: Partial<Trophy>): Promise<void> => {
     const res = await ApiClient.put<any>(`/trophies/${id}`, updates);
     setTrophies(prev => prev.map(t => (t.id === id ? res : t)));
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after updateTrophy:', err));
   };
 
   const deleteTrophy = async (id: string): Promise<void> => {
     await ApiClient.del(`/trophies/${id}`);
     setTrophies(prev => prev.filter(t => t.id !== id));
     setPlayerTrophies(prev => prev.filter(pt => pt.trophyId !== id));
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after deleteTrophy:', err));
   };
 
   const assignTrophy = async (trophyId: string, playerIds: string[]): Promise<void> => {
@@ -532,7 +536,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         ApiClient.put<any>('/player-trophies', { playerId, trophyId, quantity: 1 }),
       ),
     );
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after assignTrophy:', err));
   };
 
   const updatePlayerTrophyQuantity = async (
@@ -541,7 +545,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     quantity: number,
   ): Promise<void> => {
     await ApiClient.put<any>('/player-trophies', { playerId, trophyId, quantity });
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after updatePlayerTrophyQuantity:', err));
   };
 
   const removePlayerTrophy = async (id: string): Promise<void> => {
@@ -549,14 +553,14 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     if (!pt) return;
     await ApiClient.put<any>('/player-trophies', { playerId: pt.playerId, trophyId: pt.trophyId, quantity: 0 });
     setPlayerTrophies(prev => prev.filter(p => p.id !== id));
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after removePlayerTrophy:', err));
   };
 
   const updateSettings = async (updates: Partial<Settings>): Promise<void> => {
     const payload = settingsToApiPayload(updates);
     const res = await ApiClient.put<any>('/settings', payload);
     setSettings(apiSettingsToSettings(res));
-    await refreshData();
+    refreshData().catch(err => console.error('refreshData error after updateSettings:', err));
   };
 
   const value: AppContextType = {
