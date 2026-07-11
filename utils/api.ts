@@ -25,6 +25,7 @@ export const BASE_URL = apiEnv === 'local' ? localBaseUrl : productionBaseUrl;
 const TOKEN_KEY = '@unidos_app:jwt_token';
 
 let _token: string | null = null;
+let _onUnauthorized: (() => void) | null = null;
 
 export class ApiError extends Error {
   status: number;
@@ -69,6 +70,9 @@ async function request<T>(path: string, method: string, body?: object, attempt =
       await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
       return request<T>(path, method, body, 1);
     }
+    if (res.status === 401 && _onUnauthorized) {
+      _onUnauthorized();
+    }
     throw new ApiError(res.status, data?.error ?? 'Erro desconhecido');
   }
   return data as T;
@@ -94,6 +98,10 @@ export const ApiClient = {
 
   getToken(): string | null {
     return _token;
+  },
+
+  setOnUnauthorized(callback: (() => void) | null): void {
+    _onUnauthorized = callback;
   },
 
   get<T>(path: string): Promise<T> {

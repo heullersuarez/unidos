@@ -10,6 +10,7 @@ import Colors from '@/constants/Colors';
 import { displayName } from '@/helpers/player';
 import { isoToBrDate } from '@/helpers/mask';
 import Card from '@/components/ui/Card';
+import Dialog from '@/components/ui/Dialog';
 import { SkeletonMatchCard, Skeleton, SkeletonListItem } from '@/components/Skeleton';
 
 // Ordem das posições conforme o select
@@ -41,9 +42,11 @@ function buildLineupFromMatchPlayers(mp: any[]) {
 
 export default function MatchDetailsScreen() {
   const { id } = useLocalSearchParams();
-  const { matches, players, user } = useApp();
+  const { matches, players, user, deleteMatch } = useApp();
   const [isLoading, setIsLoading] = React.useState(true);
   const [fullMatch, setFullMatch] = React.useState<any>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [matchDialog, setMatchDialog] = useState<{ visible: boolean; type: 'confirm' | 'success' | 'error' }>({ visible: false, type: 'confirm' });
   
   const match = fullMatch ?? matches.find(m => m.id === id);
 
@@ -485,10 +488,73 @@ export default function MatchDetailsScreen() {
               )
             )}
           </Card>
+
+          {user?.isAdmin && (
+            <TouchableOpacity
+              disabled={deleteLoading}
+              onPress={() => setMatchDialog({ visible: true, type: 'confirm' })}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#FF3B30',
+                borderRadius: 8,
+                paddingVertical: 14,
+                marginBottom: 16,
+                opacity: deleteLoading ? 0.6 : 1,
+              }}
+            >
+              <Ionicons name="trash-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+              <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16 }}>Excluir súmula</Text>
+            </TouchableOpacity>
+          )}
           </>
           )}
         </ScrollView>
       </View>
+      <Dialog
+        visible={matchDialog.visible && matchDialog.type === 'confirm'}
+        title="Excluir súmula"
+        message="Tem certeza que deseja excluir esta súmula? Esta ação não pode ser desfeita."
+        variant="destructive"
+        confirmText="Excluir"
+        cancelText="Cancelar"
+        onCancel={() => setMatchDialog({ visible: false, type: 'confirm' })}
+        onConfirm={async () => {
+          setMatchDialog({ visible: false, type: 'confirm' });
+          setDeleteLoading(true);
+          try {
+            await deleteMatch(String(id));
+            setMatchDialog({ visible: true, type: 'success' });
+          } catch {
+            setMatchDialog({ visible: true, type: 'error' });
+          } finally {
+            setDeleteLoading(false);
+          }
+        }}
+      />
+      <Dialog
+        visible={matchDialog.visible && matchDialog.type === 'success'}
+        title="Sucesso"
+        message="Súmula excluída com sucesso."
+        variant="success"
+        singleButton
+        onConfirm={() => {
+          setMatchDialog({ visible: false, type: 'success' });
+          if (router.canGoBack()) router.back();
+          else router.replace('/(tabs)');
+        }}
+        onCancel={() => setMatchDialog({ visible: false, type: 'success' })}
+      />
+      <Dialog
+        visible={matchDialog.visible && matchDialog.type === 'error'}
+        title="Erro"
+        message="Não foi possível excluir a súmula."
+        variant="destructive"
+        singleButton
+        onConfirm={() => setMatchDialog({ visible: false, type: 'error' })}
+        onCancel={() => setMatchDialog({ visible: false, type: 'error' })}
+      />
     </>
   );
 }

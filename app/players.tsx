@@ -480,36 +480,6 @@ export default function PlayersScreen() {
                     </Text>
                   </View>
                 </TouchableOpacity>
-
-                <View style={{ flexDirection: 'row' }}>
-                  <TouchableOpacity
-                    onPress={() => router.push(`/edit-player?id=${player.id}`)}
-                    style={{
-                      backgroundColor: Colors.primary,
-                      borderRadius: 20,
-                      width: 36,
-                      height: 36,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginRight: 8 }}
-                  >
-                    <Ionicons name="pencil" size={18} color={Colors.background} />
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => openPasswordDialog(player)}
-                    style={{
-                      backgroundColor: Colors.surface,
-                      borderRadius: 20,
-                      width: 36,
-                      height: 36,
-                      alignItems: 'center',
-                      justifyContent: 'center' }}
-                  >
-                    <Ionicons name="lock-closed" size={18} color={Colors.primary} />
-                  </TouchableOpacity>
-
-                </View>
               </View>
               ))
             )}

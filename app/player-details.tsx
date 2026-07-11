@@ -10,13 +10,47 @@ import { displayName } from '@/helpers/player';
 import { isoToBrDate, parseIsoDateOnlyAsLocalDate, unmaskDigits } from '@/utils/mask';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
+import Input from '@/components/ui/Input';
+import { AuthService } from '@/utils/auth';
 import { SkeletonCircle, Skeleton } from '@/components/Skeleton';
 
 export default function PlayerDetailsScreen() {
   const { id, success: successParam } = useLocalSearchParams<{ id: string; success?: string }>();
-  const { players, user } = useApp();
+  const { players, user, deletePlayer } = useApp();
   const [isLoading, setIsLoading] = React.useState(true);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [dialog, setDialog] = useState<{ visible: boolean; type: 'confirm' | 'success' | 'error' }>({ visible: false, type: 'confirm' });
+  const [pwDialog, setPwDialog] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
+  const [pwError, setPwError] = useState('');
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwSuccess, setPwSuccess] = useState(false);
+
+  const openPwDialog = () => {
+    setNewPassword(''); setConfirmPassword('');
+    setShowNewPw(false); setShowConfirmPw(false);
+    setPwError(''); setPwLoading(false);
+    setPwDialog(true);
+  };
+
+  const handleChangePassword = async () => {
+    if (!player || pwLoading) return;
+    if (newPassword.trim().length < 6) { setPwError('A nova senha deve ter no mínimo 6 caracteres'); return; }
+    if (newPassword !== confirmPassword) { setPwError('As senhas não coincidem'); return; }
+    setPwLoading(true); setPwError('');
+    try {
+      await AuthService.changePlayerPasswordAsAdmin(player.id, newPassword);
+      setPwDialog(false);
+      setPwSuccess(true);
+    } catch (e: any) {
+      setPwError(e?.message || 'Não foi possível alterar a senha');
+      setPwLoading(false);
+    }
+  };
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
@@ -32,6 +66,16 @@ export default function PlayerDetailsScreen() {
       setIsLoading(false);
     }
   }, [players]);
+
+  // Hooks must be called before any early return
+  const formattedPhoneNumber = useMemo(() => {
+    const rawPhone = player?.phoneNumber?.trim();
+    if (!rawPhone) return '';
+    const digits = unmaskDigits(rawPhone).slice(0, 11);
+    if (digits.length === 11) return digits.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+    if (digits.length === 10) return digits.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+    return rawPhone;
+  }, [player?.phoneNumber]);
 
   if (!player) {
     return (
@@ -56,6 +100,28 @@ export default function PlayerDetailsScreen() {
             </Text>
           </View>
         </View>
+        <Dialog
+          visible={dialog.visible && dialog.type === 'success'}
+          title="Sucesso"
+          message="Jogador excluído com sucesso."
+          variant="success"
+          singleButton
+          onConfirm={() => {
+            setDialog({ visible: false, type: 'success' });
+            if (router.canGoBack()) router.back();
+            else router.replace('/players');
+          }}
+          onCancel={() => setDialog({ visible: false, type: 'success' })}
+        />
+        <Dialog
+          visible={dialog.visible && dialog.type === 'error'}
+          title="Erro"
+          message="Não foi possível excluir o jogador."
+          variant="destructive"
+          singleButton
+          onConfirm={() => setDialog({ visible: false, type: 'error' })}
+          onCancel={() => setDialog({ visible: false, type: 'error' })}
+        />
       </>
     );
   }
@@ -64,22 +130,6 @@ export default function PlayerDetailsScreen() {
   const age = parsedBirthDate ? differenceInYears(new Date(), parsedBirthDate) : 0;
   const formattedBirthDate = isoToBrDate(player.birthDate) || '--/--/----';
   const formattedAdmissionDate = isoToBrDate(player.admissionDate) || '--/--/----';
-  const formattedPhoneNumber = useMemo(() => {
-    const rawPhone = player.phoneNumber?.trim();
-    if (!rawPhone) return '';
-
-    const digits = unmaskDigits(rawPhone).slice(0, 11);
-
-    if (digits.length === 11) {
-      return digits.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
-    }
-
-    if (digits.length === 10) {
-      return digits.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
-    }
-
-    return rawPhone;
-  }, [player.phoneNumber]);
 
   const InfoItem = ({ icon, label, value }: { icon: string, label: string, value: React.ReactNode }) => (
     <View style={{
@@ -341,10 +391,93 @@ export default function PlayerDetailsScreen() {
               />
             )}
           </Card>
+
+          {user?.isAdmin && (
+            <>
+            <TouchableOpacity
+              onPress={openPwDialog}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: Colors.primary,
+                borderRadius: 8,
+                paddingVertical: 14,
+                marginBottom: 12,
+              }}
+            >
+              <Ionicons name="lock-closed-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+              <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16 }}>Alterar senha</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              disabled={deleteLoading}
+              onPress={() => setDialog({ visible: true, type: 'confirm' })}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#FF3B30',
+                borderRadius: 8,
+                paddingVertical: 14,
+                marginBottom: 16,
+                opacity: deleteLoading ? 0.6 : 1,
+              }}
+            >
+              <Ionicons name="trash-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+              <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16 }}>Excluir jogador</Text>
+            </TouchableOpacity>
+            </>
+          )}
           </>
           )}
         </ScrollView>
       </View>
+      <Dialog
+        visible={pwDialog}
+        title={`Alterar senha de ${player ? displayName(player) : ''}`}
+        message="Defina a nova senha do jogador."
+        variant="warning"
+        confirmText={pwLoading ? 'Salvando...' : 'Salvar senha'}
+        cancelText="Cancelar"
+        onConfirm={handleChangePassword}
+        onCancel={() => setPwDialog(false)}
+        content={
+          <>
+            <Input
+              label="Nova senha"
+              value={newPassword}
+              onChangeText={(t) => { setNewPassword(t); if (pwError) setPwError(''); }}
+              placeholder="Mínimo 6 caracteres"
+              secureTextEntry={!showNewPw}
+              leftIcon="lock-closed-outline"
+              rightIcon={showNewPw ? 'eye-off-outline' : 'eye-outline'}
+              onRightIconPress={() => setShowNewPw(!showNewPw)}
+              containerStyle={{ marginBottom: 8 }}
+            />
+            <Input
+              label="Confirmar nova senha"
+              value={confirmPassword}
+              onChangeText={(t) => { setConfirmPassword(t); if (pwError) setPwError(''); }}
+              placeholder="Repita a senha"
+              secureTextEntry={!showConfirmPw}
+              leftIcon="lock-closed-outline"
+              rightIcon={showConfirmPw ? 'eye-off-outline' : 'eye-outline'}
+              onRightIconPress={() => setShowConfirmPw(!showConfirmPw)}
+              containerStyle={{ marginBottom: 0 }}
+            />
+            {pwError ? <Text style={{ color: Colors.error, fontSize: 12 }}>{pwError}</Text> : null}
+          </>
+        }
+      />
+      <Dialog
+        visible={pwSuccess}
+        title="Senha alterada"
+        message={`Senha de ${player ? displayName(player) : 'jogador'} atualizada. O jogador deverá trocar no próximo acesso.`}
+        variant="success"
+        singleButton
+        onConfirm={() => setPwSuccess(false)}
+        onCancel={() => setPwSuccess(false)}
+      />
       <Dialog
         visible={!!successMessage}
         title="Sucesso"
@@ -353,6 +486,50 @@ export default function PlayerDetailsScreen() {
         singleButton
         onConfirm={() => setSuccessMessage(null)}
         onCancel={() => setSuccessMessage(null)}
+      />
+      <Dialog
+        visible={dialog.visible && dialog.type === 'confirm'}
+        title="Excluir jogador"
+        message={`Tem certeza que deseja excluir ${player ? displayName(player) : 'este jogador'}? Esta ação não pode ser desfeita.`}
+        variant="destructive"
+        confirmText="Excluir"
+        cancelText="Cancelar"
+        onCancel={() => setDialog({ visible: false, type: 'confirm' })}
+        onConfirm={async () => {
+          setDialog({ visible: false, type: 'confirm' });
+          if (!player) return;
+          setDeleteLoading(true);
+          try {
+            await deletePlayer(player.id);
+            setDialog({ visible: true, type: 'success' });
+          } catch {
+            setDialog({ visible: true, type: 'error' });
+          } finally {
+            setDeleteLoading(false);
+          }
+        }}
+      />
+      <Dialog
+        visible={dialog.visible && dialog.type === 'success'}
+        title="Sucesso"
+        message="Jogador excluído com sucesso."
+        variant="success"
+        singleButton
+        onConfirm={() => {
+          setDialog({ visible: false, type: 'success' });
+          if (router.canGoBack()) router.back();
+          else router.replace('/players');
+        }}
+        onCancel={() => setDialog({ visible: false, type: 'success' })}
+      />
+      <Dialog
+        visible={dialog.visible && dialog.type === 'error'}
+        title="Erro"
+        message="Não foi possível excluir o jogador."
+        variant="destructive"
+        singleButton
+        onConfirm={() => setDialog({ visible: false, type: 'error' })}
+        onCancel={() => setDialog({ visible: false, type: 'error' })}
       />
     </>
   );

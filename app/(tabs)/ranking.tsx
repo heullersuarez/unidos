@@ -406,6 +406,14 @@ export default function RankingScreen() {
               </Text>
             </View>
           )}
+          {entry.ownGoals > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ color: Colors.text, fontSize: 13 }}>Gol contra ({entry.ownGoals})</Text>
+              <Text style={{ color: '#FF6B6B', fontWeight: 'bold', fontSize: 13 }}>
+                {pointsBreakdown.ownGoals}
+              </Text>
+            </View>
+          )}
           {pointsBreakdown.yellowCards < 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ color: Colors.text, fontSize: 13 }}>Cartão amarelo ({entry.yellowCards})</Text>

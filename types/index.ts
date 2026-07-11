@@ -133,6 +133,7 @@ export interface PointsBreakdown {
   victories: number;
   draws: number;
   goals: number;
+  ownGoals: number;
   yellowCards: number;
   redCards: number;
   monthlyPayment: number;

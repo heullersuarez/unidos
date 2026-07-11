@@ -1,7 +1,17 @@
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { Alert } from 'react-native';
 import { AuthUser, CreatePlayerInput, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
 import { ApiClient, ApiError, BASE_URL } from '@/utils/api';
 import { AuthService } from '@/utils/auth';
+
+export interface SponsorsData {
+  master: string | null;
+  diamante: string | null;
+  platina: string | null;
+  ouro: string | null;
+  prata: string | null;
+  bronze: string | null;
+}
 import { calculatePlayerRanking, RankingPointsConfig } from '@/utils/ranking';
 import { getYear, parseISO } from 'date-fns';
 
@@ -211,6 +221,8 @@ interface AppContextType {
   updatePlayerTrophyQuantity: (playerId: string, trophyId: string, quantity: number) => Promise<void>;
   removePlayerTrophy: (id: string) => Promise<void>;
   updateSettings: (updates: Partial<Settings>) => Promise<void>;
+  sponsors: SponsorsData;
+  updateSponsor: (level: keyof SponsorsData, imageUri: string | null) => Promise<void>;
   refreshData: () => Promise<void>;
 }
 
@@ -240,6 +252,24 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   const [playerTrophies, setPlayerTrophies] = useState<PlayerTrophy[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
+  const [sponsors, setSponsors] = useState<SponsorsData>({
+    master: null, diamante: null, platina: null, ouro: null, prata: null, bronze: null,
+  });
+  const logoutRef = useRef<(() => Promise<void>) | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      ApiClient.setOnUnauthorized(() => {
+        Alert.alert(
+          'Sessão expirada',
+          'Sua sessão expirou. Faça login novamente.',
+          [{ text: 'OK', onPress: () => logoutRef.current?.() }],
+        );
+      });
+    } else {
+      ApiClient.setOnUnauthorized(null);
+    }
+  }, [user]);
 
   const refreshData = async () => {
     try {
@@ -253,6 +283,12 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         playerTrophiesData,
         quizzesData,
         settingsData,
+        sponsorMaster,
+        sponsorDiamante,
+        sponsorPlatina,
+        sponsorOuro,
+        sponsorPrata,
+        sponsorBronze,
       ] = await Promise.all([
         ApiClient.get<any[]>('/players'),
         ApiClient.get<any[]>('/matches'),
@@ -263,6 +299,12 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         ApiClient.get<any[]>('/player-trophies'),
         ApiClient.get<any[]>('/quizzes'),
         ApiClient.get<any>('/settings'),
+        ApiClient.get<any>('/content/sponsor_master'),
+        ApiClient.get<any>('/content/sponsor_diamante'),
+        ApiClient.get<any>('/content/sponsor_platina'),
+        ApiClient.get<any>('/content/sponsor_ouro'),
+        ApiClient.get<any>('/content/sponsor_prata'),
+        ApiClient.get<any>('/content/sponsor_bronze'),
       ]);
 
       const mappedPlayers: Player[] = playersData.map(p => ({
@@ -321,6 +363,14 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         mappedSuspensions,
       );
       setRanking(rankingData);
+      setSponsors({
+        master: sponsorMaster?.value ?? null,
+        diamante: sponsorDiamante?.value ?? null,
+        platina: sponsorPlatina?.value ?? null,
+        ouro: sponsorOuro?.value ?? null,
+        prata: sponsorPrata?.value ?? null,
+        bronze: sponsorBronze?.value ?? null,
+      });
     } catch (error) {
       console.error('Error refreshing data:', error);
     } finally {
@@ -377,6 +427,9 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     setPlayerTrophies([]);
     setSettings(DEFAULT_SETTINGS);
   };
+
+  logoutRef.current = logout;
+
 
   const addPlayer = async (playerData: CreatePlayerInput): Promise<void> => {
     const res = await ApiClient.post<any>('/players', playerData);
@@ -563,6 +616,12 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     refreshData().catch(err => console.error('refreshData error after updateSettings:', err));
   };
 
+  const updateSponsor = async (level: keyof SponsorsData, imageUri: string | null): Promise<void> => {
+    const key = `sponsor_${level}`;
+    await ApiClient.put<any>(`/content/${key}`, { value: imageUri ?? '' });
+    setSponsors(prev => ({ ...prev, [level]: imageUri }));
+  };
+
   const value: AppContextType = {
     user,
     players,
@@ -599,6 +658,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     updatePlayerTrophyQuantity,
     removePlayerTrophy,
     updateSettings,
+    sponsors,
+    updateSponsor,
     refreshData,
   };
 

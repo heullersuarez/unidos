@@ -25,7 +25,7 @@ export const unstable_settings = {
 ExpoSplashScreen.preventAutoHideAsync();
 
 function AuthWrapper({ children }: { children: React.ReactNode }) {
-  const { user, loading, players } = useApp();
+  const { user, loading, players, sponsors } = useApp();
   const segments = useSegments();
   const router = useRouter();
   const MIN_SPLASH_MS = SPLASH_ANIMATION_MS;
@@ -70,7 +70,7 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
   }, [user, segments, loading, minTimeDone, players]);
 
   if (loading || !minTimeDone) {
-    return <CustomSplashScreen />;
+    return <CustomSplashScreen sponsors={sponsors} />;
   }
 
   return <>{children}</>;

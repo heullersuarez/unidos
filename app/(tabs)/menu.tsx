@@ -44,6 +44,21 @@ export default function MenuScreen() {
             onPress: () => router.push('/players'),
           },
           {
+            title: 'Relatórios',
+            icon: 'stats-chart-outline' as const,
+            onPress: () => router.push('/reports'),
+          },
+          {
+            title: 'Patrocinadores',
+            icon: 'ribbon-outline' as const,
+            onPress: () => router.push('/sponsors'),
+          },
+          {
+            title: 'Desligamentos',
+            icon: 'code-download-outline' as const,
+            onPress: () => router.push('/suspensions'),
+          },
+          {
             title: 'Taças',
             icon: 'trophy-outline' as const,
             onPress: () => router.push('/trophies'),
@@ -51,24 +66,11 @@ export default function MenuScreen() {
         ]
       : []),
     {
-      title: 'Quiz',
+      title: 'Quizzes',
       icon: 'help-circle-outline' as const,
       onPress: () => router.push('/quiz'),
     },
-    ...(user?.isAdmin
-      ? [
-          {
-            title: 'Desligamento',
-            icon: 'code-download-outline' as const,
-            onPress: () => router.push('/suspensions'),
-          },
-          {
-            title: 'Relatórios',
-            icon: 'stats-chart-outline' as const,
-            onPress: () => router.push('/reports'),
-          },
-        ]
-      : []),
+
     {
       title: 'Regulamento',
       icon: 'document-text-outline' as const,

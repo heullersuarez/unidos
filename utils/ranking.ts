@@ -102,6 +102,7 @@ export const calculatePlayerRanking = async (
     let victoryPoints = 0;
     let drawPoints = 0;
     let goalsPoints = 0;
+    let ownGoalsPoints = 0;
     let yellowCardsPoints = 0;
     let redCardsPoints = 0;
     let manOfTheMatchPoints = 0;
@@ -169,8 +170,8 @@ export const calculatePlayerRanking = async (
         const playerOwnGoals = (match.lineup.ownGoals || []).find(og => og.playerId === player.id);
         if (playerOwnGoals && playerOwnGoals.goals > 0) {
           ownGoals += playerOwnGoals.goals;
+          ownGoalsPoints += playerOwnGoals.goals * rankingPoints.ownGoal;
           points += playerOwnGoals.goals * rankingPoints.ownGoal;
-          goalsPoints += playerOwnGoals.goals * rankingPoints.ownGoal;
         }
 
         if (match.lineup.yellowCards.includes(player.id)) {
@@ -238,6 +239,7 @@ export const calculatePlayerRanking = async (
         victories: victoryPoints,
         draws: drawPoints,
         goals: goalsPoints,
+        ownGoals: ownGoalsPoints,
         yellowCards: yellowCardsPoints,
         redCards: redCardsPoints,
         monthlyPayment: monthlyPaymentPoints,
