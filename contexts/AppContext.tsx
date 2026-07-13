@@ -386,17 +386,43 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   useEffect(() => {
     const init = async () => {
       await ApiClient.initToken();
+
+      // Load cached sponsors immediately (works from first use after first open)
       try {
         const cached = await AsyncStorage.getItem(SPONSORS_CACHE_KEY);
         if (cached) setSponsors(JSON.parse(cached));
       } catch {}
+
       const currentUser = await AuthService.getCurrentUser();
-      if (currentUser) {
-        setUser(currentUser);
-        await refreshData();
-      } else {
+      if (!currentUser) {
         setLoading(false);
+        return;
       }
+      setUser(currentUser);
+
+      // Fetch sponsors first so they appear during the splash screen
+      try {
+        const [sm, sd, sp, so, spr, sb] = await Promise.all([
+          ApiClient.get<any>('/content/sponsor_master'),
+          ApiClient.get<any>('/content/sponsor_diamante'),
+          ApiClient.get<any>('/content/sponsor_platina'),
+          ApiClient.get<any>('/content/sponsor_ouro'),
+          ApiClient.get<any>('/content/sponsor_prata'),
+          ApiClient.get<any>('/content/sponsor_bronze'),
+        ]);
+        const earlySponsors: SponsorsData = {
+          master: sm?.value ?? null,
+          diamante: sd?.value ?? null,
+          platina: sp?.value ?? null,
+          ouro: so?.value ?? null,
+          prata: spr?.value ?? null,
+          bronze: sb?.value ?? null,
+        };
+        setSponsors(earlySponsors);
+        AsyncStorage.setItem(SPONSORS_CACHE_KEY, JSON.stringify(earlySponsors)).catch(() => {});
+      } catch {}
+
+      await refreshData();
     };
     init();
   }, []);
