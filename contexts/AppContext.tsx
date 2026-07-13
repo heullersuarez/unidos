@@ -1,8 +1,11 @@
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthUser, CreatePlayerInput, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
 import { ApiClient, ApiError, BASE_URL } from '@/utils/api';
 import { AuthService } from '@/utils/auth';
+
+const SPONSORS_CACHE_KEY = '@unidos_app:sponsors_cache';
 
 export interface SponsorsData {
   master: string | null;
@@ -363,14 +366,16 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         mappedSuspensions,
       );
       setRanking(rankingData);
-      setSponsors({
+      const freshSponsors: SponsorsData = {
         master: sponsorMaster?.value ?? null,
         diamante: sponsorDiamante?.value ?? null,
         platina: sponsorPlatina?.value ?? null,
         ouro: sponsorOuro?.value ?? null,
         prata: sponsorPrata?.value ?? null,
         bronze: sponsorBronze?.value ?? null,
-      });
+      };
+      setSponsors(freshSponsors);
+      AsyncStorage.setItem(SPONSORS_CACHE_KEY, JSON.stringify(freshSponsors)).catch(() => {});
     } catch (error) {
       console.error('Error refreshing data:', error);
     } finally {
@@ -381,6 +386,10 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   useEffect(() => {
     const init = async () => {
       await ApiClient.initToken();
+      try {
+        const cached = await AsyncStorage.getItem(SPONSORS_CACHE_KEY);
+        if (cached) setSponsors(JSON.parse(cached));
+      } catch {}
       const currentUser = await AuthService.getCurrentUser();
       if (currentUser) {
         setUser(currentUser);
@@ -619,7 +628,11 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   const updateSponsor = async (level: keyof SponsorsData, imageUri: string | null): Promise<void> => {
     const key = `sponsor_${level}`;
     await ApiClient.put<any>(`/content/${key}`, { value: imageUri ?? '' });
-    setSponsors(prev => ({ ...prev, [level]: imageUri }));
+    setSponsors(prev => {
+      const updated = { ...prev, [level]: imageUri };
+      AsyncStorage.setItem(SPONSORS_CACHE_KEY, JSON.stringify(updated)).catch(() => {});
+      return updated;
+    });
   };
 
   const value: AppContextType = {
