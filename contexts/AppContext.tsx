@@ -274,6 +274,31 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     }
   }, [user]);
 
+  const fetchSponsors = async (): Promise<void> => {
+    try {
+      const [sm, sd, sp, so, spr, sb] = await Promise.all([
+        ApiClient.get<any>('/content/sponsor_master'),
+        ApiClient.get<any>('/content/sponsor_diamante'),
+        ApiClient.get<any>('/content/sponsor_platina'),
+        ApiClient.get<any>('/content/sponsor_ouro'),
+        ApiClient.get<any>('/content/sponsor_prata'),
+        ApiClient.get<any>('/content/sponsor_bronze'),
+      ]);
+      const freshSponsors: SponsorsData = {
+        master: sm?.value ?? null,
+        diamante: sd?.value ?? null,
+        platina: sp?.value ?? null,
+        ouro: so?.value ?? null,
+        prata: spr?.value ?? null,
+        bronze: sb?.value ?? null,
+      };
+      setSponsors(freshSponsors);
+      AsyncStorage.setItem(SPONSORS_CACHE_KEY, JSON.stringify(freshSponsors)).catch(() => {});
+    } catch (err) {
+      console.warn('[AppContext] Falha ao buscar patrocínios:', err);
+    }
+  };
+
   const refreshData = async () => {
     try {
       const [
@@ -286,12 +311,6 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         playerTrophiesData,
         quizzesData,
         settingsData,
-        sponsorMaster,
-        sponsorDiamante,
-        sponsorPlatina,
-        sponsorOuro,
-        sponsorPrata,
-        sponsorBronze,
       ] = await Promise.all([
         ApiClient.get<any[]>('/players'),
         ApiClient.get<any[]>('/matches'),
@@ -302,12 +321,6 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         ApiClient.get<any[]>('/player-trophies'),
         ApiClient.get<any[]>('/quizzes'),
         ApiClient.get<any>('/settings'),
-        ApiClient.get<any>('/content/sponsor_master'),
-        ApiClient.get<any>('/content/sponsor_diamante'),
-        ApiClient.get<any>('/content/sponsor_platina'),
-        ApiClient.get<any>('/content/sponsor_ouro'),
-        ApiClient.get<any>('/content/sponsor_prata'),
-        ApiClient.get<any>('/content/sponsor_bronze'),
       ]);
 
       const mappedPlayers: Player[] = playersData.map(p => ({
@@ -366,21 +379,13 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         mappedSuspensions,
       );
       setRanking(rankingData);
-      const freshSponsors: SponsorsData = {
-        master: sponsorMaster?.value ?? null,
-        diamante: sponsorDiamante?.value ?? null,
-        platina: sponsorPlatina?.value ?? null,
-        ouro: sponsorOuro?.value ?? null,
-        prata: sponsorPrata?.value ?? null,
-        bronze: sponsorBronze?.value ?? null,
-      };
-      setSponsors(freshSponsors);
-      AsyncStorage.setItem(SPONSORS_CACHE_KEY, JSON.stringify(freshSponsors)).catch(() => {});
     } catch (error) {
       console.error('Error refreshing data:', error);
     } finally {
       setLoading(false);
     }
+    // Fetch sponsors independently so a failure here doesn't block other data
+    fetchSponsors();
   };
 
   useEffect(() => {
@@ -400,27 +405,8 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       }
       setUser(currentUser);
 
-      // Fetch sponsors first so they appear during the splash screen
-      try {
-        const [sm, sd, sp, so, spr, sb] = await Promise.all([
-          ApiClient.get<any>('/content/sponsor_master'),
-          ApiClient.get<any>('/content/sponsor_diamante'),
-          ApiClient.get<any>('/content/sponsor_platina'),
-          ApiClient.get<any>('/content/sponsor_ouro'),
-          ApiClient.get<any>('/content/sponsor_prata'),
-          ApiClient.get<any>('/content/sponsor_bronze'),
-        ]);
-        const earlySponsors: SponsorsData = {
-          master: sm?.value ?? null,
-          diamante: sd?.value ?? null,
-          platina: sp?.value ?? null,
-          ouro: so?.value ?? null,
-          prata: spr?.value ?? null,
-          bronze: sb?.value ?? null,
-        };
-        setSponsors(earlySponsors);
-        AsyncStorage.setItem(SPONSORS_CACHE_KEY, JSON.stringify(earlySponsors)).catch(() => {});
-      } catch {}
+      // Fetch sponsors independently so they appear during the splash screen
+      fetchSponsors();
 
       await refreshData();
     };

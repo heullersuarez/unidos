@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, FlatList, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, FlatList } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/contexts/AppContext';
@@ -61,6 +61,7 @@ export default function FinancialTransactionsScreen() {
   const [selectedPendingTransaction, setSelectedPendingTransaction] = useState<Transaction | null>(null);
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set());
   const [pendingTxDialogVisible, setPendingTxDialogVisible] = useState(false);
+  const [deleteTransactionDialog, setDeleteTransactionDialog] = useState<{ visible: boolean; transaction: Transaction | null }>({ visible: false, transaction: null });
   const [isLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -169,6 +170,31 @@ export default function FinancialTransactionsScreen() {
     </View>
   );
 
+  const handleDeleteTransaction = (transaction: Transaction) => {
+    setDeleteTransactionDialog({ visible: true, transaction });
+  };
+
+  const handleConfirmDeleteTransaction = async () => {
+    const transaction = deleteTransactionDialog.transaction;
+    if (!transaction) return;
+    const isMonthlyFee = isIncome && transaction.category === 'monthly_fee';
+    const relatedPayment = isMonthlyFee
+      ? monthlyPayments.find((p: any) => p.financialTransactionId === transaction.id)
+      : undefined;
+    setDeleteTransactionDialog({ visible: false, transaction: null });
+    try {
+      if (isMonthlyFee && relatedPayment) {
+        await updateMonthlyPayment((relatedPayment as any).id, { paid: false });
+      } else {
+        await deleteFinancialTransaction(transaction.id);
+      }
+      await refreshData();
+      showSuccess(isMonthlyFee ? 'Mensalidade revertida para pendente!' : `${isIncome ? 'Entrada' : 'Saída'} excluída!`);
+    } catch (e) {
+      console.error('Erro ao excluir transação', e);
+    }
+  };
+
   const renderAllTransactions = () => (
     <View style={{
       backgroundColor: Colors.surface,
@@ -269,6 +295,16 @@ export default function FinancialTransactionsScreen() {
               color: amountColor }}>
               {formatCurrency(transaction.amount)}
             </Text>
+
+            {!isPending && (
+              <TouchableOpacity
+                onPress={() => handleDeleteTransaction(transaction)}
+                style={{ marginLeft: 12, padding: 4 }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons name="trash-outline" size={18} color={Colors.error} />
+              </TouchableOpacity>
+            )}
           </TouchableOpacity>
         );
       })}
@@ -784,6 +820,21 @@ export default function FinancialTransactionsScreen() {
         singleButton
         onConfirm={() => setSuccessMessage(null)}
         onCancel={() => setSuccessMessage(null)}
+      />
+
+      <Dialog
+        visible={deleteTransactionDialog.visible}
+        title="Excluir"
+        message={
+          deleteTransactionDialog.transaction?.category === 'monthly_fee'
+            ? 'Excluir esta entrada irá reverter a mensalidade para pendente.'
+            : `Deseja excluir esta ${isIncome ? 'entrada' : 'saída'}?`
+        }
+        variant="destructive"
+        confirmText="Excluir"
+        cancelText="Cancelar"
+        onConfirm={handleConfirmDeleteTransaction}
+        onCancel={() => setDeleteTransactionDialog({ visible: false, transaction: null })}
       />
       </View>
     </>
