@@ -39,22 +39,43 @@ export class ApiError extends Error {
 const RETRY_STATUSES = new Set([502, 503, 504]);
 const RETRY_DELAY_MS = 2000;
 
-async function request<T>(path: string, method: string, body?: object, attempt = 0): Promise<T> {
+// Identificador único de operação lógica. É incluído no corpo das requisições
+// de escrita e reutilizado em retries, permitindo que o servidor deduplique
+// POSTs duplicados (mesmo requestId = mesma operação).
+const generateRequestId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+
+async function request<T>(path: string, method: string, body?: object, attempt = 0, payload?: object): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (_token) headers['Authorization'] = `Bearer ${_token}`;
+
+  // requestId é gerado uma única vez (primeira tentativa) e reutilizado nos retries,
+  // assim o servidor reconhece a retry como a mesma operação.
+  const finalBody =
+    payload !== undefined
+      ? payload
+      : body !== undefined && method !== 'GET'
+        ? { ...body, requestId: body.requestId ?? generateRequestId() }
+        : body;
+
+  // Only GET is safe to retry. Non-idempotent methods (POST/PUT/PATCH/DELETE)
+  // must not be retried, otherwise the server can process the request twice
+  // (e.g. response lost on Railway cold start) and create duplicate records.
+  // The server-side idempotency layer deduplicates POSTs via requestId.
+  const safeToRetry = method === 'GET';
 
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: finalBody !== undefined ? JSON.stringify(finalBody) : undefined,
     });
   } catch (networkError) {
     // Network/connection error — retry once (e.g. server cold start on Railway)
-    if (attempt === 0) {
+    if (attempt === 0 && safeToRetry) {
       await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
-      return request<T>(path, method, body, 1);
+      return request<T>(path, method, body, 1, finalBody);
     }
     throw networkError;
   }
@@ -65,10 +86,10 @@ async function request<T>(path: string, method: string, body?: object, attempt =
   } catch {}
 
   if (!res.ok) {
-    // Retry once on temporary server errors (502/503/504)
-    if (attempt === 0 && RETRY_STATUSES.has(res.status)) {
+    // Retry once on temporary server errors (502/503/504) — GET only
+    if (attempt === 0 && safeToRetry && RETRY_STATUSES.has(res.status)) {
       await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
-      return request<T>(path, method, body, 1);
+      return request<T>(path, method, body, 1, finalBody);
     }
     if (res.status === 401 && _onUnauthorized) {
       _onUnauthorized();

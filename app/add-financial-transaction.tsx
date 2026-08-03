@@ -26,6 +26,7 @@ export default function AddFinancialTransactionScreen() {
   };
   const [date, setDate] = useState(formatDateBR(new Date()));
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
@@ -46,6 +47,8 @@ export default function AddFinancialTransactionScreen() {
   const isIncome = type === 'income';
 
   const handleSave = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     // Reset errors
     setErrors({
       description: '',
@@ -73,6 +76,7 @@ export default function AddFinancialTransactionScreen() {
 
     if (hasError) {
       setErrors(newErrors);
+      savingRef.current = false;
       return;
     }
 
@@ -95,6 +99,8 @@ export default function AddFinancialTransactionScreen() {
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível salvar a transação');
       console.error('Error saving transaction:', error);
+    } finally {
+      savingRef.current = false;
     }
   };
 
