@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
-import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthUser, CreatePlayerInput, Player, Match, FinancialTransaction, MonthlyPayment, RankingEntry, Suspension, Trophy, PlayerTrophy } from '@/types';
 import { ApiClient, ApiError, BASE_URL } from '@/utils/api';
 import { AuthService } from '@/utils/auth';
+import Dialog from '@/components/ui/Dialog';
 
 const SPONSORS_CACHE_KEY = '@unidos_app:sponsors_cache';
 
@@ -259,20 +259,23 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     master: null, diamante: null, platina: null, ouro: null, prata: null, bronze: null,
   });
   const logoutRef = useRef<(() => Promise<void>) | null>(null);
+  const [sessionExpiredVisible, setSessionExpiredVisible] = useState(false);
 
   useEffect(() => {
     if (user) {
       ApiClient.setOnUnauthorized(() => {
-        Alert.alert(
-          'Sessão expirada',
-          'Sua sessão expirou. Faça login novamente.',
-          [{ text: 'OK', onPress: () => logoutRef.current?.() }],
-        );
+        setSessionExpiredVisible(true);
       });
     } else {
       ApiClient.setOnUnauthorized(null);
+      setSessionExpiredVisible(false);
     }
   }, [user]);
+
+  const handleSessionExpiredConfirm = () => {
+    setSessionExpiredVisible(false);
+    logoutRef.current?.();
+  };
 
   const fetchSponsors = async (): Promise<void> => {
     try {
@@ -688,5 +691,19 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     refreshData,
   };
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={value}>
+      {children}
+      <Dialog
+        visible={sessionExpiredVisible}
+        title="Sessão expirada"
+        message="Sua sessão expirou. Faça login novamente."
+        variant="warning"
+        singleButton
+        confirmText="OK"
+        onConfirm={handleSessionExpiredConfirm}
+        onCancel={handleSessionExpiredConfirm}
+      />
+    </AppContext.Provider>
+  );
 };

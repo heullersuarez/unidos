@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -19,6 +19,7 @@ export default function AddTrophyScreen() {
   const [points, setPoints] = useState('');
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [errors, setErrors] = useState({
     name: '',
@@ -38,7 +39,7 @@ export default function AddTrophyScreen() {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     
     if (permissionResult.granted === false) {
-      Alert.alert('Permissão', 'É necessária permissão para acessar a galeria de fotos.');
+      setErrorMessage('É necessária permissão para acessar a galeria de fotos.');
       return;
     }
 
@@ -101,7 +102,7 @@ export default function AddTrophyScreen() {
       
       router.replace({ pathname: '/trophies', params: { success: 'Taça adicionada com sucesso!' } });
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível adicionar a taça.');
+      setErrorMessage('Não foi possível adicionar a taça.');
     } finally {
       setLoading(false);
     }
@@ -279,6 +280,16 @@ export default function AddTrophyScreen() {
           />
         </ScrollView>
       </View>
+
+      <Dialog
+        visible={!!errorMessage}
+        title="Erro"
+        message={errorMessage ?? ''}
+        variant="destructive"
+        singleButton
+        onConfirm={() => setErrorMessage(null)}
+        onCancel={() => setErrorMessage(null)}
+      />
 
       <Dialog
         visible={!!successMessage}

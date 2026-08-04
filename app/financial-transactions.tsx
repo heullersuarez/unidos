@@ -64,10 +64,19 @@ export default function FinancialTransactionsScreen() {
   const [deleteTransactionDialog, setDeleteTransactionDialog] = useState<{ visible: boolean; transaction: Transaction | null }>({ visible: false, transaction: null });
   const [isLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const deletingRef = useRef(false);
 
   const showSuccess = (message: string, onDone?: () => void) => {
-    setSuccessMessage(message);
-    onDone?.();
+    // Evita conflito de Modal no Android (fechar um e abrir outro no mesmo tick)
+    setTimeout(() => {
+      setSuccessMessage(message);
+      onDone?.();
+    }, 300);
+  };
+
+  const showError = (message: string) => {
+    setTimeout(() => setErrorMessage(message), 300);
   };
 
   useEffect(() => { if (params.success) showSuccess(params.success as string); }, [params.success]);
@@ -176,7 +185,8 @@ export default function FinancialTransactionsScreen() {
 
   const handleConfirmDeleteTransaction = async () => {
     const transaction = deleteTransactionDialog.transaction;
-    if (!transaction) return;
+    if (!transaction || deletingRef.current) return;
+    deletingRef.current = true;
     const isMonthlyFee = isIncome && transaction.category === 'monthly_fee';
     const relatedPayment = isMonthlyFee
       ? monthlyPayments.find((p: any) => p.financialTransactionId === transaction.id)
@@ -190,8 +200,11 @@ export default function FinancialTransactionsScreen() {
       }
       await refreshData();
       showSuccess(isMonthlyFee ? 'Mensalidade revertida para pendente!' : `${isIncome ? 'Entrada' : 'Saída'} excluída!`);
-    } catch (e) {
+    } catch (e: any) {
       console.error('Erro ao excluir transação', e);
+      showError(e?.message || `Não foi possível excluir a ${isIncome ? 'entrada' : 'saída'}. Tente novamente.`);
+    } finally {
+      deletingRef.current = false;
     }
   };
 
@@ -769,20 +782,23 @@ export default function FinancialTransactionsScreen() {
                 label: 'Confirmar',
                 onPress: async () => {
                   try {
-                    if (!selectedPendingTransaction) return;
+                    if (!selectedPendingTransaction || deletingRef.current) return;
+                    deletingRef.current = true;
                     const transaction = selectedPendingTransaction;
+                    setPendingTxDialogVisible(false);
+                    setSelectedPendingTransaction(null);
                     await updateFinancialTransaction(transaction.id, { status: 'finished' });
                     await refreshData();
                     if (transaction.type === 'income') {
                       showSuccess('Entrada pendente marcada como paga!');
                     } else {
-                      showSuccess('Saida pendente confirmada!');
+                      showSuccess('Saída pendente confirmada!');
                     }
-                  } catch (e) {
+                  } catch (e: any) {
                     console.error('Erro ao confirmar transação pendente', e);
+                    showError(e?.message || 'Não foi possível confirmar. Tente novamente.');
                   } finally {
-                    setPendingTxDialogVisible(false);
-                    setSelectedPendingTransaction(null);
+                    deletingRef.current = false;
                   }
                 },
                 variant: 'success' },
@@ -790,20 +806,23 @@ export default function FinancialTransactionsScreen() {
                 label: 'Remover',
                 onPress: async () => {
                   try {
-                    if (!selectedPendingTransaction) return;
+                    if (!selectedPendingTransaction || deletingRef.current) return;
+                    deletingRef.current = true;
                     const transaction = selectedPendingTransaction;
+                    setPendingTxDialogVisible(false);
+                    setSelectedPendingTransaction(null);
                     await deleteFinancialTransaction(transaction.id);
                     await refreshData();
                     if (transaction.type === 'income') {
                       showSuccess('Entrada pendente removida!');
                     } else {
-                      showSuccess('Saida pendente removida!');
+                      showSuccess('Saída pendente removida!');
                     }
-                  } catch (e) {
+                  } catch (e: any) {
                     console.error('Erro ao remover transação pendente', e);
+                    showError(e?.message || 'Não foi possível remover. Tente novamente.');
                   } finally {
-                    setPendingTxDialogVisible(false);
-                    setSelectedPendingTransaction(null);
+                    deletingRef.current = false;
                   }
                 },
                 variant: 'destructive' }
@@ -811,7 +830,6 @@ export default function FinancialTransactionsScreen() {
           />
         )}
 
-        {/* Success Toast */}
       <Dialog
         visible={!!successMessage}
         title="Sucesso"
@@ -820,6 +838,16 @@ export default function FinancialTransactionsScreen() {
         singleButton
         onConfirm={() => setSuccessMessage(null)}
         onCancel={() => setSuccessMessage(null)}
+      />
+
+      <Dialog
+        visible={!!errorMessage}
+        title="Erro"
+        message={errorMessage ?? ''}
+        variant="destructive"
+        singleButton
+        onConfirm={() => setErrorMessage(null)}
+        onCancel={() => setErrorMessage(null)}
       />
 
       <Dialog

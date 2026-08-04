@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, Alert, Platform, Modal } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image, Platform, Modal } from 'react-native';
+import Dialog from '@/components/ui/Dialog';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -120,6 +121,8 @@ export default function ReportsScreen() {
   const [dateError, setDateError] = useState('');
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const [showExportColumnsModal, setShowExportColumnsModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoDialog, setInfoDialog] = useState<{ title: string; message: string } | null>(null);
   const [selectedExportColumns, setSelectedExportColumns] = useState<Record<ExportColumnKey, boolean>>({
     fullName: true,
     category: true,
@@ -334,7 +337,7 @@ export default function ReportsScreen() {
 
   const handleExportPdf = async () => {
     if (resolvedRows.length === 0) {
-      Alert.alert('Exportar PDF', 'Não há resultados para exportar.');
+      setInfoDialog({ title: 'Exportar PDF', message: 'Não há resultados para exportar.' });
       return;
     }
 
@@ -344,7 +347,7 @@ export default function ReportsScreen() {
   const handleConfirmExportPdf = async () => {
     const activeColumns = EXPORT_COLUMN_OPTIONS.filter((column) => selectedExportColumns[column.key]);
     if (activeColumns.length === 0) {
-      Alert.alert('Exportar PDF', 'Selecione ao menos uma coluna para exportar.');
+      setInfoDialog({ title: 'Exportar PDF', message: 'Selecione ao menos uma coluna para exportar.' });
       return;
     }
 
@@ -415,7 +418,7 @@ export default function ReportsScreen() {
       const result = await Print.printToFileAsync({ html, base64: false });
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
-        Alert.alert('PDF gerado', `Arquivo salvo em: ${result.uri}`);
+        setInfoDialog({ title: 'PDF gerado', message: `Arquivo salvo em: ${result.uri}` });
         setShowExportColumnsModal(false);
         return;
       }
@@ -426,7 +429,7 @@ export default function ReportsScreen() {
       });
       setShowExportColumnsModal(false);
     } catch (_error) {
-      Alert.alert('Erro', 'Não foi possível exportar o PDF do relatório.');
+      setErrorMessage('Não foi possível exportar o PDF do relatório.');
     }
   };
 
@@ -1004,6 +1007,26 @@ export default function ReportsScreen() {
             </View>
           </View>
         </Modal>
+
+        <Dialog
+          visible={!!errorMessage}
+          title="Erro"
+          message={errorMessage ?? ''}
+          variant="destructive"
+          singleButton
+          onConfirm={() => setErrorMessage(null)}
+          onCancel={() => setErrorMessage(null)}
+        />
+
+        <Dialog
+          visible={!!infoDialog}
+          title={infoDialog?.title ?? ''}
+          message={infoDialog?.message ?? ''}
+          variant="info"
+          singleButton
+          onConfirm={() => setInfoDialog(null)}
+          onCancel={() => setInfoDialog(null)}
+        />
       </View>
     </>
   );

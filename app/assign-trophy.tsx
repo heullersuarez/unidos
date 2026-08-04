@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, Alert, TextInput } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,6 +21,8 @@ export default function AssignTrophyScreen() {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [quantityInput, setQuantityInput] = useState('1');
   const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   if (!user?.isAdmin || !trophyId) {
     return (
@@ -104,7 +106,7 @@ export default function AssignTrophyScreen() {
 
     const quantity = parseInt(quantityInput) || 0;
     if (quantity < 0) {
-      Alert.alert('Erro', 'A quantidade não pode ser negativa.');
+      setErrorMessage('A quantidade não pode ser negativa.');
       return;
     }
 
@@ -116,7 +118,7 @@ export default function AssignTrophyScreen() {
 
   const handleSaveChanges = async () => {
     if (!hasChanges) {
-      Alert.alert('Sem alterações', 'Nenhuma alteração para salvar.');
+      setInfoMessage('Nenhuma alteração para salvar.');
       return;
     }
 
@@ -138,7 +140,7 @@ export default function AssignTrophyScreen() {
         params: { success: 'Alterações salvas com sucesso!' },
       });
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível salvar as alterações.');
+      setErrorMessage('Não foi possível salvar as alterações.');
     } finally {
       setIsSaving(false);
     }
@@ -448,6 +450,26 @@ export default function AssignTrophyScreen() {
                 />
               </View>
             }
+          />
+
+          <Dialog
+            visible={!!errorMessage}
+            title="Erro"
+            message={errorMessage ?? ''}
+            variant="destructive"
+            singleButton
+            onConfirm={() => setErrorMessage(null)}
+            onCancel={() => setErrorMessage(null)}
+          />
+
+          <Dialog
+            visible={!!infoMessage}
+            title="Sem alterações"
+            message={infoMessage ?? ''}
+            variant="info"
+            singleButton
+            onConfirm={() => setInfoMessage(null)}
+            onCancel={() => setInfoMessage(null)}
           />
         </ScrollView>
       </View>

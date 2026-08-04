@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Dimensions, Alert, Platform, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Dimensions, Platform, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons, Octicons } from '@expo/vector-icons';
 import * as Print from 'expo-print';
@@ -96,6 +96,8 @@ export default function FinancialScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [processingKey, setProcessingKey] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoDialog, setInfoDialog] = useState<{ title: string; message: string } | null>(null);
   const [paidSearchQuery, setPaidSearchQuery] = useState('');
   const [selectedPaidPlayerId, setSelectedPaidPlayerId] = useState<string | null>(null);
   const [recordsSearchQuery, setRecordsSearchQuery] = useState('');
@@ -146,7 +148,7 @@ export default function FinancialScreen() {
       await refreshData();
       showSuccess('Pagamento confirmado com sucesso!');
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível confirmar o pagamento.');
+      setErrorMessage('Não foi possível confirmar o pagamento.');
     } finally {
       setProcessingKey(null);
     }
@@ -172,7 +174,7 @@ export default function FinancialScreen() {
       await refreshData();
       showSuccess('Pagamento confirmado com sucesso!');
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível confirmar o pagamento da mensalidade.');
+      setErrorMessage('Não foi possível confirmar o pagamento da mensalidade.');
     } finally {
       setProcessingKey(null);
     }
@@ -630,7 +632,10 @@ export default function FinancialScreen() {
 
   const handleExportFinancialHistoryPdf = async () => {
     if (filteredFinancialHistoryRecords.length === 0) {
-      Alert.alert('Exportar PDF', 'Não há registros para exportar com os filtros atuais.');
+      setInfoDialog({
+        title: 'Exportar PDF',
+        message: 'Não há registros para exportar com os filtros atuais.',
+      });
       return;
     }
 
@@ -729,7 +734,7 @@ export default function FinancialScreen() {
       const result = await Print.printToFileAsync({ html, base64: false });
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
-        Alert.alert('PDF gerado', `Arquivo salvo em: ${result.uri}`);
+        setInfoDialog({ title: 'PDF gerado', message: `Arquivo salvo em: ${result.uri}` });
         return;
       }
 
@@ -738,7 +743,7 @@ export default function FinancialScreen() {
         mimeType: 'application/pdf',
       });
     } catch (_error) {
-      Alert.alert('Erro', 'Não foi possível exportar o PDF.');
+      setErrorMessage('Não foi possível exportar o PDF.');
     }
   };
 
@@ -1650,6 +1655,26 @@ export default function FinancialScreen() {
           singleButton
           onConfirm={() => setSuccessMessage(null)}
           onCancel={() => setSuccessMessage(null)}
+        />
+
+        <Dialog
+          visible={!!errorMessage}
+          title="Erro"
+          message={errorMessage ?? ''}
+          variant="destructive"
+          singleButton
+          onConfirm={() => setErrorMessage(null)}
+          onCancel={() => setErrorMessage(null)}
+        />
+
+        <Dialog
+          visible={!!infoDialog}
+          title={infoDialog?.title ?? ''}
+          message={infoDialog?.message ?? ''}
+          variant="info"
+          singleButton
+          onConfirm={() => setInfoDialog(null)}
+          onCancel={() => setInfoDialog(null)}
         />
       </View>
     </>

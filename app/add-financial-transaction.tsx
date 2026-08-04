@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,6 +8,7 @@ import { FinancialTransaction } from '@/types';
 import Colors from '@/constants/Colors';
 import { applyMoneyMask, removeMask, maskDateBR, validateDateBR, brToIsoDate, isoToBrDate } from '@/helpers/mask';
 import Dialog from '@/components/ui/Dialog';
+import { ApiError, generateRequestId } from '@/utils/api';
 
 export default function AddFinancialTransactionScreen() {
   const params = useLocalSearchParams();
@@ -26,7 +27,9 @@ export default function AddFinancialTransactionScreen() {
   };
   const [date, setDate] = useState(formatDateBR(new Date()));
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const savingRef = useRef(false);
+  const requestIdRef = useRef<string | null>(null);
 
   const showSuccess = (message: string, onDone?: () => void) => {
     setSuccessMessage(message);
@@ -82,22 +85,33 @@ export default function AddFinancialTransactionScreen() {
 
     try {
       const numericAmount = parseFloat(removeMask(amount));
+      // requestId estável por tentativa de save (retries/re-tap usam o mesmo id)
+      if (!requestIdRef.current) {
+        requestIdRef.current = generateRequestId();
+      }
       const newTransaction = {
         type,
         category: transactionKind as FinancialTransaction['category'],
         amount: numericAmount,
         description: description.trim(),
         status: transactionStatus,
-        // Data/hora sempre atuais com horário salvo no banco
-        date: new Date().toISOString() };
+        // Data/hora fixa nesta tentativa (não muda em retry)
+        date: new Date().toISOString(),
+        requestId: requestIdRef.current,
+      } as Omit<FinancialTransaction, 'id' | 'createdAt' | 'updatedAt'> & { requestId: string };
 
       await addFinancialTransaction(newTransaction);
+      requestIdRef.current = null;
       router.replace({
         pathname: '/(tabs)/financial',
         params: {
           success: `${isIncome ? 'Entrada' : 'Saída'} adicionada com sucesso!` } });
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível salvar a transação');
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : 'Não foi possível salvar a transação. Verifique a conexão e tente novamente.';
+      setErrorMessage(message);
       console.error('Error saving transaction:', error);
     } finally {
       savingRef.current = false;
@@ -105,6 +119,8 @@ export default function AddFinancialTransactionScreen() {
   };
 
   const handleAmountChange = (text: string) => {
+    // Mudança de campos = nova operação lógica
+    requestIdRef.current = null;
     const masked = applyMoneyMask(text);
     setAmount(masked);
     // Clear amount error when user types valid number
@@ -167,6 +183,7 @@ export default function AddFinancialTransactionScreen() {
               <TextInput
                 value={description}
                 onChangeText={(text) => {
+                  requestIdRef.current = null;
                   setDescription(text);
                   // Clear description error when user types
                   if (errors.description && text.trim()) {
@@ -379,7 +396,16 @@ export default function AddFinancialTransactionScreen() {
         </ScrollView>
       </View>
 
-      {/* Success Toast */}
+      <Dialog
+        visible={!!errorMessage}
+        title="Erro"
+        message={errorMessage ?? ''}
+        variant="destructive"
+        singleButton
+        onConfirm={() => setErrorMessage(null)}
+        onCancel={() => setErrorMessage(null)}
+      />
+
       <Dialog
         visible={!!successMessage}
         title="Sucesso"

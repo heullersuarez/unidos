@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,6 +21,7 @@ export default function EditTrophyScreen() {
   const [loading, setLoading] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [errors, setErrors] = useState({
     name: '',
@@ -51,7 +52,7 @@ export default function EditTrophyScreen() {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     
     if (permissionResult.granted === false) {
-      Alert.alert('Permissão', 'É necessária permissão para acessar a galeria de fotos.');
+      setErrorMessage('É necessária permissão para acessar a galeria de fotos.');
       return;
     }
 
@@ -114,7 +115,7 @@ export default function EditTrophyScreen() {
       
       router.replace({ pathname: '/trophies', params: { success: 'Taça atualizada com sucesso!' } });
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível atualizar a taça.');
+      setErrorMessage('Não foi possível atualizar a taça.');
     } finally {
       setLoading(false);
     }
@@ -292,6 +293,16 @@ export default function EditTrophyScreen() {
           />
         </ScrollView>
       </View>
+
+      <Dialog
+        visible={!!errorMessage}
+        title="Erro"
+        message={errorMessage ?? ''}
+        variant="destructive"
+        singleButton
+        onConfirm={() => setErrorMessage(null)}
+        onCancel={() => setErrorMessage(null)}
+      />
 
       <Dialog
         visible={!!successMessage}

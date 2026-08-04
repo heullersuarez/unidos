@@ -38,31 +38,43 @@ export class ApiError extends Error {
 
 const RETRY_STATUSES = new Set([502, 503, 504]);
 const RETRY_DELAY_MS = 2000;
+const IDEMPOTENT_RETRY_DELAY_MS = 1500;
 
-// Identificador único de operação lógica. É incluído no corpo das requisições
-// de escrita e reutilizado em retries, permitindo que o servidor deduplique
-// POSTs duplicados (mesmo requestId = mesma operação).
-const generateRequestId = () =>
+export const generateRequestId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
 
-async function request<T>(path: string, method: string, body?: object, attempt = 0, payload?: object): Promise<T> {
+type RequestBody = Record<string, unknown> & { requestId?: string };
+
+async function request<T>(
+  path: string,
+  method: string,
+  body?: object,
+  attempt = 0,
+  payload?: RequestBody,
+): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (_token) headers['Authorization'] = `Bearer ${_token}`;
 
-  // requestId é gerado uma única vez (primeira tentativa) e reutilizado nos retries,
-  // assim o servidor reconhece a retry como a mesma operação.
-  const finalBody =
+  // requestId gerado uma vez e reutilizado em retries da mesma operação lógica.
+  const finalBody: RequestBody | undefined =
     payload !== undefined
       ? payload
       : body !== undefined && method !== 'GET'
-        ? { ...body, requestId: body.requestId ?? generateRequestId() }
-        : body;
+        ? {
+            ...(body as RequestBody),
+            requestId: (body as RequestBody).requestId ?? generateRequestId(),
+          }
+        : undefined;
 
-  // Only GET is safe to retry. Non-idempotent methods (POST/PUT/PATCH/DELETE)
-  // must not be retried, otherwise the server can process the request twice
-  // (e.g. response lost on Railway cold start) and create duplicate records.
-  // The server-side idempotency layer deduplicates POSTs via requestId.
-  const safeToRetry = method === 'GET';
+  const requestId = finalBody?.requestId;
+  if (requestId) {
+    headers['Idempotency-Key'] = String(requestId);
+  }
+
+  // GET sempre pode retentar. POST/PUT/PATCH/DELETE só retentam se houver
+  // requestId (servidor deduplica via Idempotency-Key / body.requestId).
+  const safeToRetry =
+    method === 'GET' || (method !== 'GET' && Boolean(requestId));
 
   let res: Response;
   try {
@@ -72,7 +84,6 @@ async function request<T>(path: string, method: string, body?: object, attempt =
       body: finalBody !== undefined ? JSON.stringify(finalBody) : undefined,
     });
   } catch (networkError) {
-    // Network/connection error — retry once (e.g. server cold start on Railway)
     if (attempt === 0 && safeToRetry) {
       await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
       return request<T>(path, method, body, 1, finalBody);
@@ -86,11 +97,17 @@ async function request<T>(path: string, method: string, body?: object, attempt =
   } catch {}
 
   if (!res.ok) {
-    // Retry once on temporary server errors (502/503/504) — GET only
+    // 409 em andamento: espera e tenta de novo com o mesmo requestId (pega cache)
+    if (attempt === 0 && safeToRetry && res.status === 409 && requestId) {
+      await new Promise(resolve => setTimeout(resolve, IDEMPOTENT_RETRY_DELAY_MS));
+      return request<T>(path, method, body, 1, finalBody);
+    }
+
     if (attempt === 0 && safeToRetry && RETRY_STATUSES.has(res.status)) {
       await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
       return request<T>(path, method, body, 1, finalBody);
     }
+
     if (res.status === 401 && _onUnauthorized) {
       _onUnauthorized();
     }
@@ -141,7 +158,7 @@ export const ApiClient = {
     return request<T>(path, 'PATCH', body);
   },
 
-  del<T>(path: string): Promise<T> {
-    return request<T>(path, 'DELETE');
+  del<T>(path: string, body?: object): Promise<T> {
+    return request<T>(path, 'DELETE', body);
   },
 };
