@@ -66,6 +66,8 @@ export default function FinancialTransactionsScreen() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const deletingRef = useRef(false);
+  const ALL_TRANSACTIONS_PAGE_SIZE = 10;
+  const [allTransactionsPage, setAllTransactionsPage] = useState(1);
 
   const showSuccess = (message: string, onDone?: () => void) => {
     // Evita conflito de Modal no Android (fechar um e abrir outro no mesmo tick)
@@ -91,6 +93,17 @@ export default function FinancialTransactionsScreen() {
       .filter(t => t.type === transactionType)
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [financialTransactions, transactionType]);
+
+  const allTransactionsTotalPages = Math.max(1, Math.ceil(transactions.length / ALL_TRANSACTIONS_PAGE_SIZE));
+  const allTransactionsSafePage = Math.min(allTransactionsPage, allTransactionsTotalPages);
+  const paginatedTransactions = transactions.slice(
+    (allTransactionsSafePage - 1) * ALL_TRANSACTIONS_PAGE_SIZE,
+    allTransactionsSafePage * ALL_TRANSACTIONS_PAGE_SIZE,
+  );
+
+  useEffect(() => {
+    setAllTransactionsPage(1);
+  }, [transactionType, financialTransactions]);
 
 
 
@@ -214,7 +227,7 @@ export default function FinancialTransactionsScreen() {
       borderRadius: 16,
       padding: 16,
       marginBottom: 16 }}>
-      {transactions.map((transaction) => {
+      {paginatedTransactions.map((transaction) => {
         const isMonthlyFee = isIncome && transaction.category === 'monthly_fee';
         const relatedPayment = isMonthlyFee
           ? monthlyPayments.find(p => p.financialTransactionId === transaction.id)
@@ -331,6 +344,30 @@ export default function FinancialTransactionsScreen() {
           Nenhuma {isIncome ? 'entrada' : 'saída'} registrada
         </Text>
       )}
+
+      {transactions.length > ALL_TRANSACTIONS_PAGE_SIZE && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
+          <TouchableOpacity
+            onPress={() => setAllTransactionsPage(p => Math.max(1, p - 1))}
+            disabled={allTransactionsSafePage <= 1}
+            style={{ padding: 8, opacity: allTransactionsSafePage <= 1 ? 0.4 : 1 }}
+          >
+            <Ionicons name="chevron-back" size={20} color={Colors.text} />
+          </TouchableOpacity>
+
+          <Text style={{ fontSize: 13, color: Colors.textSecondary }}>
+            Página {allTransactionsSafePage} de {allTransactionsTotalPages}
+          </Text>
+
+          <TouchableOpacity
+            onPress={() => setAllTransactionsPage(p => Math.min(allTransactionsTotalPages, p + 1))}
+            disabled={allTransactionsSafePage >= allTransactionsTotalPages}
+            style={{ padding: 8, opacity: allTransactionsSafePage >= allTransactionsTotalPages ? 0.4 : 1 }}
+          >
+            <Ionicons name="chevron-forward" size={20} color={Colors.text} />
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 
@@ -391,6 +428,12 @@ export default function FinancialTransactionsScreen() {
         const existingPayment = paymentsMap.get(key);
         const isPrincipalAdmin = player.isAdmin && player.adminType === 'principal';
         const isAdminPendingFromCurrentMonth = isPrincipalAdmin;
+
+        // Jogador não deve mensalidade de meses anteriores à sua admissão.
+        const admissionDate = new Date(player.admissionDate);
+        const isBeforeAdmission = year < admissionDate.getFullYear()
+          || (year === admissionDate.getFullYear() && parseInt(month) < admissionDate.getMonth() + 1);
+        if (isBeforeAdmission && !existingPayment) return null;
 
         if (isAdminPendingFromCurrentMonth) {
           // Keep historical paid records, but stop charging principal admins from the current month onward.

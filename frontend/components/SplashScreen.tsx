@@ -70,7 +70,7 @@ export default function SplashScreen({ sponsors = {} }: SplashScreenProps) {
         {sponsors.master ? (
           <Image
             source={{ uri: sponsors.master }}
-            style={{ width: 220, height: 90 }}
+            style={{ width: 300, height: 130 }}
             resizeMode="contain"
           />
         ) : null}

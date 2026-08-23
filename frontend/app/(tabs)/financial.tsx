@@ -263,8 +263,8 @@ export default function FinancialScreen() {
     // Calcular mensalidades pendentes (inclui atrasados) para todos os jogadores ativos
     let pendingMonthly = 0;
     activePlayers.forEach(player => {
-      // Considera meses desde a entrada do jogador no ano atual ate o mes corrente.
-      const joinedAt = new Date(player.createdAt);
+      // Considera meses desde a admissao do jogador no ano atual ate o mes corrente.
+      const joinedAt = new Date(player.admissionDate);
       const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
 
       for (let m = startMonth; m <= currentMonth; m++) {
@@ -389,8 +389,8 @@ export default function FinancialScreen() {
     }> = [];
     
     activePlayers.forEach(player => {
-      // Considera meses desde a entrada do jogador no ano atual ate o mes corrente.
-      const joinedAt = new Date(player.createdAt);
+      // Considera meses desde a admissao do jogador no ano atual ate o mes corrente.
+      const joinedAt = new Date(player.admissionDate);
       const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
 
       for (let m = startMonth; m <= currentMonth; m++) {
