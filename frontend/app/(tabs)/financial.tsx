@@ -51,6 +51,8 @@ interface ConfirmDialogState {
 type RecordCategoryFilter = 'all' | 'novos' | 'veteranos';
 type RecordTypeFilter = 'all' | 'income' | 'expense';
 
+const FIRST_MONTH_WITH_MONTHLY_FEES = 6;
+
 const RECORD_CATEGORY_OPTIONS: Array<{ key: RecordCategoryFilter; label: string }> = [
   { key: 'all', label: 'Todas' },
   { key: 'novos', label: '+Novos' },
@@ -198,11 +200,12 @@ export default function FinancialScreen() {
   };
 
   // Helper para detectar tipo de cartão pela descrição
-  const getCardTypeFromDescription = (description: string): 'yellow' | 'red' | null => {
+  const getCardTypeFromDescription = (description: string): 'yellow' | 'red' | 'blue' | null => {
     if (typeof description !== 'string') return null;
     const desc = description.toLowerCase();
     if (desc.includes('cartão amarelo')) return 'yellow';
     if (desc.includes('cartão vermelho')) return 'red';
+    if (desc.includes('cartão azul')) return 'blue';
     return null;
   };
 
@@ -265,7 +268,10 @@ export default function FinancialScreen() {
     activePlayers.forEach(player => {
       // Considera meses desde a admissao do jogador no ano atual ate o mes corrente.
       const joinedAt = new Date(player.admissionDate);
-      const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
+      const startMonth = Math.max(
+        joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1,
+        FIRST_MONTH_WITH_MONTHLY_FEES,
+      );
 
       for (let m = startMonth; m <= currentMonth; m++) {
         const isPrincipalAdmin = player.isAdmin && player.adminType === 'principal';
@@ -391,7 +397,10 @@ export default function FinancialScreen() {
     activePlayers.forEach(player => {
       // Considera meses desde a admissao do jogador no ano atual ate o mes corrente.
       const joinedAt = new Date(player.admissionDate);
-      const startMonth = joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1;
+      const startMonth = Math.max(
+        joinedAt.getFullYear() === currentYear ? joinedAt.getMonth() + 1 : 1,
+        FIRST_MONTH_WITH_MONTHLY_FEES,
+      );
 
       for (let m = startMonth; m <= currentMonth; m++) {
         const isPrincipalAdmin = player.isAdmin && player.adminType === 'principal';
@@ -416,8 +425,14 @@ export default function FinancialScreen() {
       }
     });
     
+    // Keep old records from appearing as new overdue monthly fees.
+    const visiblePendingMonthlyPayments = pendingMonthlyPayments.filter(
+      payment => payment.year > currentYear
+        || (payment.year === currentYear && parseInt(payment.month, 10) >= FIRST_MONTH_WITH_MONTHLY_FEES),
+    );
+
     // Ordenar por mês/ano e depois por nome
-    pendingMonthlyPayments.sort((a, b) => {
+    visiblePendingMonthlyPayments.sort((a, b) => {
       const dateA = new Date(a.year, parseInt(a.month) - 1);
       const dateB = new Date(b.year, parseInt(b.month) - 1);
       if (dateA.getTime() !== dateB.getTime()) {
@@ -431,7 +446,7 @@ export default function FinancialScreen() {
       overdueIncomeTransactions,
       pendingExpenseTransactions,
       overdueExpenseTransactions,
-      pendingMonthlyPayments };
+      pendingMonthlyPayments: visiblePendingMonthlyPayments };
   }, [financialTransactions, monthlyPayments, players, suspensions, monthlyFeeAmount]);
 
   const searchedPlayers = useMemo(() => {

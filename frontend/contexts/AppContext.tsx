@@ -20,13 +20,13 @@ import { getYear, parseISO } from 'date-fns';
 
 export interface Settings {
   monthlyFeeAmount: number;
-  cardValues: { yellow: number; red: number };
+  cardValues: { yellow: number; red: number; blue: number };
   rankingPoints: RankingPointsConfig;
 }
 
 const DEFAULT_SETTINGS: Settings = {
   monthlyFeeAmount: 30,
-  cardValues: { yellow: 2, red: 10 },
+  cardValues: { yellow: 2, red: 10, blue: 20 },
   rankingPoints: {
     presence: 3,
     victory: 3,
@@ -83,6 +83,7 @@ function apiMatchToMatch(apiMatch: any): Match {
       ownGoals: mp.filter(p => Number(p.ownGoals) > 0).map(p => ({ playerId: p.playerId, goals: Number(p.ownGoals) })),
       yellowCards: mp.filter(p => p.yellowCard).map(p => p.playerId),
       redCards: mp.filter(p => p.redCard).map(p => p.playerId),
+      blueCards: (apiMatch.blueCards || []).map((card: any) => card.playerId),
       team1Starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map(p => p.playerId),
       team1Substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map(p => p.playerId),
       team2Starters: mp.filter(p => p.team === 'team2' && p.role === 'starter').map(p => p.playerId),
@@ -144,6 +145,7 @@ function apiSettingsToSettings(s: any): Settings {
     cardValues: {
       yellow: Number(s.cardYellow),
       red: Number(s.cardRed),
+      blue: Number(s.cardBlue ?? 20),
     },
     rankingPoints: {
       presence: s.pointsPresence,
@@ -167,6 +169,7 @@ function settingsToApiPayload(settings: Partial<Settings>): object {
   if (settings.cardValues) {
     payload.cardYellow = settings.cardValues.yellow;
     payload.cardRed = settings.cardValues.red;
+    payload.cardBlue = settings.cardValues.blue;
   }
   if (settings.rankingPoints) {
     const rp = settings.rankingPoints;
@@ -488,6 +491,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       manOfTheMatchId: matchData.manOfTheMatchId,
       observations: matchData.observations,
       players: matchToApiPlayers(matchData),
+      blueCardPlayerIds: matchData.lineup.blueCards,
     };
     const res = await ApiClient.post<any>('/matches', payload);
     setMatches(prev => [...prev, apiMatchToMatch(res)]);
@@ -498,6 +502,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     const payload: any = { ...updates };
     if (updates.lineup) {
       payload.players = matchToApiPlayers(updates as any);
+      payload.blueCardPlayerIds = updates.lineup.blueCards;
       delete payload.lineup;
     }
     delete payload.id;

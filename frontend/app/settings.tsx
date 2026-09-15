@@ -12,7 +12,7 @@ import { useApp } from '@/contexts/AppContext';
 export default function SettingsScreen() {
   const { settings, updateSettings } = useApp();
   const [monthlyFeeAmount, setMonthlyFeeAmount] = useState<string>('30');
-  const [cardValues, setCardValues] = useState({ yellow: 2, red: 10 });
+  const [cardValues, setCardValues] = useState({ yellow: 2, red: 10, blue: 20 });
   const [rankingPoints, setRankingPoints] = useState({
     presence: 3,
     victory: 3,
@@ -27,7 +27,7 @@ export default function SettingsScreen() {
   });
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message?: string; variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'; onConfirm?: () => void; single?: boolean }>({ visible: false, title: '' });
   const [editDialog, setEditDialog] = useState(false);
-  const [editCardDialog, setEditCardDialog] = useState<'yellow' | 'red' | null>(null);
+  const [editCardDialog, setEditCardDialog] = useState<'yellow' | 'red' | 'blue' | null>(null);
   const [editRankingDialog, setEditRankingDialog] = useState<'presence' | 'victory' | 'draw' | 'goal' | 'manOfTheMatch' | 'monthlyPayment' | 'quiz' | 'yellowCard' | 'redCard' | 'ownGoal' | null>(null);
   const [tempValue, setTempValue] = useState('');
   const [loading, setLoading] = useState(false);
@@ -85,7 +85,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleEditCardValue = (cardType: 'yellow' | 'red') => {
+  const handleEditCardValue = (cardType: 'yellow' | 'red' | 'blue') => {
     setTempValue(cardValues[cardType].toString());
     setEditCardDialog(cardType);
   };
@@ -133,10 +133,11 @@ export default function SettingsScreen() {
     }
   };
 
-  const getCardTypeLabel = (cardType: 'yellow' | 'red' | null) => {
+  const getCardTypeLabel = (cardType: 'yellow' | 'red' | 'blue' | null) => {
     switch (cardType) {
       case 'yellow': return 'Cartão amarelo';
       case 'red': return 'Cartão vermelho direto';
+      case 'blue': return 'Cartão azul';
       default: return '';
     }
   };
@@ -437,6 +438,28 @@ export default function SettingsScreen() {
                 size={20}
                 color={Colors.textMuted}
               />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 12,
+              }}
+              onPress={() => handleEditCardValue('blue')}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 16, fontWeight: '500', color: Colors.text, marginBottom: 4 }}>
+                  Azul
+                </Text>
+                <Text style={{ fontSize: 14, color: Colors.textSecondary }}>
+                  R$ {cardValues.blue.toFixed(2)}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', marginLeft: 16, alignItems: 'center' }}>
+                <Ionicons name="square" size={24} color="#2196F3" />
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
             </TouchableOpacity>
           </Card>
 

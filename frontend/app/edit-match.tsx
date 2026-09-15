@@ -65,6 +65,7 @@ export default function EditMatchScreen() {
     yellowCards: match?.lineup.yellowCards || [],
     ownGoals: (match?.lineup as any)?.ownGoals || [] as { playerId: string; goals: number }[],
     redCards: match?.lineup.redCards || [],
+    blueCards: match?.lineup.blueCards || [],
     team1Starters: match?.lineup.team1Starters || match?.lineup.starters || [],
     team1Substitutes: match?.lineup.team1Substitutes || match?.lineup.substitutes || [],
     team2Starters: match?.lineup.team2Starters || [],
@@ -137,6 +138,7 @@ export default function EditMatchScreen() {
       yellowCards: prev.yellowCards.filter(id => !team2Ids.includes(id)),
       ownGoals: prev.ownGoals.filter((gs: { playerId: string; goals: number }) => !team2Ids.includes(gs.playerId)),
       redCards: prev.redCards.filter(id => !team2Ids.includes(id)),
+      blueCards: prev.blueCards.filter(id => !team2Ids.includes(id)),
     }));
 
     if (ManOfTheMatchId && team2Ids.includes(ManOfTheMatchId)) {
@@ -157,6 +159,7 @@ export default function EditMatchScreen() {
           yellowCards: mp.filter(p => p.yellowCard).map((p: any) => p.playerId),
           ownGoals: mp.filter(p => Number(p.ownGoals) > 0).map((p: any) => ({ playerId: p.playerId, goals: Number(p.ownGoals) })),
           redCards: mp.filter(p => p.redCard).map((p: any) => p.playerId),
+          blueCards: (data.blueCards || []).map((card: any) => card.playerId),
           team1Starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map((p: any) => p.playerId),
           team1Substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map((p: any) => p.playerId),
           team2Starters: mp.filter(p => p.team === 'team2' && p.role === 'starter').map((p: any) => p.playerId),
@@ -347,6 +350,12 @@ export default function EditMatchScreen() {
     });
   };
 
+  const toggleBlue = (playerId: string) => {
+    setLineup(prev => prev.blueCards.includes(playerId)
+      ? { ...prev, blueCards: prev.blueCards.filter(id => id !== playerId) }
+      : { ...prev, blueCards: [...prev.blueCards, playerId] });
+  };
+
   const updateGoalScorer = (playerId: string, goals: number) => {
     setLineup(prev => {
       const existingIndex = prev.goalScorers.findIndex(gs => gs.playerId === playerId);
@@ -517,6 +526,7 @@ export default function EditMatchScreen() {
           yellowCards: lineup.yellowCards,
           ownGoals: lineup.ownGoals,
           redCards: lineup.redCards,
+          blueCards: lineup.blueCards,
           team1Starters: lineup.team1Starters,
           team1Substitutes: lineup.team1Substitutes,
           team2Starters: isFriendly ? [] : lineup.team2Starters,

@@ -102,7 +102,8 @@ export default function AddMatchScreen() {
     goalScorers: [] as { playerId: string; goals: number }[],
     yellowCards: [] as string[],
     ownGoals: [] as { playerId: string; goals: number }[],
-    redCards: [] as string[] });
+    redCards: [] as string[],
+    blueCards: [] as string[] });
 
   // team color selection
   const COLOR_OPTIONS = ['green','orange','yellow','blue','red','white','black','pink'] as const;
@@ -173,6 +174,7 @@ export default function AddMatchScreen() {
       yellowCards: prev.yellowCards.filter(id => !team2Ids.includes(id)),
       ownGoals: prev.ownGoals.filter(gs => !team2Ids.includes(gs.playerId)),
       redCards: prev.redCards.filter(id => !team2Ids.includes(id)),
+      blueCards: prev.blueCards.filter(id => !team2Ids.includes(id)),
     }));
 
     if (ManOfTheMatchId && team2Ids.includes(ManOfTheMatchId)) {
@@ -252,12 +254,14 @@ export default function AddMatchScreen() {
   const relatedPlayers = players.filter(p =>
     (!!category ? p.category === category : true) &&
     !allAssigned.has(p.id) &&
+    !lineup.blueCards.includes(p.id) &&
     !suspendedIds.has(p.id)
   );
 
   const externalCandidates = searchedQuery.trim() === '' ? [] : players.filter(p =>
     category && p.category !== category && // only opposite category
     !allAssigned.has(p.id) &&
+    !lineup.blueCards.includes(p.id) &&
     !suspendedIds.has(p.id) &&
     (displayName(p).toLowerCase().includes(searchedQuery.toLowerCase()) || p.fullName.toLowerCase().includes(searchedQuery.toLowerCase()))
   );
@@ -467,6 +471,7 @@ export default function AddMatchScreen() {
           yellowCards: lineup.yellowCards,
           ownGoals: lineup.ownGoals,
           redCards: lineup.redCards,
+          blueCards: lineup.blueCards,
           team1Starters: team1.starters,
           team1Substitutes: team1.subs,
           team2Starters: isFriendly ? [] : team2.starters,
@@ -517,6 +522,12 @@ export default function AddMatchScreen() {
       }
       return { ...prev, redCards: [...prev.redCards, playerId] };
     });
+  };
+
+  const toggleBlue = (playerId: string) => {
+    setLineup(prev => prev.blueCards.includes(playerId)
+      ? { ...prev, blueCards: prev.blueCards.filter(id => id !== playerId) }
+      : { ...prev, blueCards: [...prev.blueCards, playerId] });
   };
 
   const updateGoalScorer = (playerId: string, goals: number) => {
@@ -669,7 +680,8 @@ export default function AddMatchScreen() {
                     goalScorers: [],
                     yellowCards: [],
                     ownGoals: [],
-                    redCards: [] });
+                    redCards: [],
+                    blueCards: [] });
                 }}
                 style={{
                   flex: 1,
@@ -703,7 +715,8 @@ export default function AddMatchScreen() {
                     goalScorers: [],
                     yellowCards: [],
                     ownGoals: [],
-                    redCards: [] });
+                    redCards: [],
+                    blueCards: [] });
                 }}
                 style={{
                   flex: 1,
@@ -1025,6 +1038,12 @@ export default function AddMatchScreen() {
                           </TouchableOpacity>
                         ) : (
                           <>
+                            <TouchableOpacity
+                              onPress={() => toggleBlue(player.id)}
+                              style={{ width: 30, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}
+                            >
+                              <View style={{ width: 12, height: 16, backgroundColor: '#2196F3', borderRadius: 2, opacity: 0.3 }} />
+                            </TouchableOpacity>
                             <TouchableOpacity onPress={() => assignTo('team1', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team1Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
                             <TouchableOpacity onPress={() => assignTo('team2', 'starters', player.id)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colorMap[team2Color], borderWidth: 1, borderColor: Colors.border, marginHorizontal: 6 }} />
                           </>
@@ -1356,6 +1375,35 @@ export default function AddMatchScreen() {
               </View>
             )}
           </Card>
+
+          {/* Cartão azul - jogadores que receberam o cartão */}
+          {lineup.blueCards.length > 0 && (
+            <Card style={{ marginBottom: 16 }}>
+              <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#2196F3', marginBottom: 4 }}>
+                Cartão azul
+              </Text>
+              <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 12 }}>
+                {lineup.blueCards.length} jogador{lineup.blueCards.length === 1 ? '' : 'es'}
+              </Text>
+              <View style={{ gap: 8 }}>
+                {lineup.blueCards.map(playerId => {
+                  const player = players.find(p => p.id === playerId);
+                  if (!player) return null;
+                  return (
+                    <View key={playerId} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+                      <View>
+                        <Text style={{ fontSize: 14, color: Colors.text, fontWeight: '500' }}>{displayName(player)}</Text>
+                        <Text style={{ fontSize: 12, color: Colors.textSecondary }}>{player.position || 'Sem posição'}</Text>
+                      </View>
+                      <TouchableOpacity onPress={() => toggleBlue(playerId)} style={{ paddingHorizontal: 10, paddingVertical: 6 }}>
+                        <Ionicons name="close" size={18} color={Colors.textSecondary} />
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+            </Card>
+          )}
 
           {/* Faltas - Jogadores que faltaram */}
           <Card style={{ marginBottom: 16 }}>

@@ -25,7 +25,7 @@ const sortPlayersByPosition = (players: any[], matchCategory?: string) => {
   });
 };
 
-function buildLineupFromMatchPlayers(mp: any[]) {
+function buildLineupFromMatchPlayers(mp: any[], blueCards: any[] = []) {
   return {
     team1Starters: mp.filter(p => p.team === 'team1' && p.role === 'starter').map(p => p.playerId),
     team1Substitutes: mp.filter(p => p.team === 'team1' && p.role === 'substitute').map(p => p.playerId),
@@ -37,6 +37,7 @@ function buildLineupFromMatchPlayers(mp: any[]) {
     ownGoals: mp.filter(p => Number(p.ownGoals) > 0).map(p => ({ playerId: p.playerId, goals: Number(p.ownGoals) })),
     yellowCards: mp.filter(p => p.yellowCard).map(p => p.playerId),
     redCards: mp.filter(p => p.redCard).map(p => p.playerId),
+    blueCards: blueCards.map(card => card.playerId),
   };
 }
 
@@ -65,7 +66,7 @@ export default function MatchDetailsScreen() {
           ...data,
           goalsFor: Number(data.goalsFor),
           goalsAgainst: Number(data.goalsAgainst),
-          lineup: buildLineupFromMatchPlayers(mp),
+          lineup: buildLineupFromMatchPlayers(mp, data.blueCards),
         });
       })
       .catch(() => {})
