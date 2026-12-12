@@ -11,13 +11,13 @@ It aims to improve team organisation, provide transparency in financial operatio
 ## Application Screenshots
 
 <p align="center">
-  <img src="./frontend/assets/images/Screenshot_20250829_182508_Expo Go.jpg" width="30%" alt="Unidos FC - Main Dashboard" />
+  <img src="./frontend/assets/images/Screenshot_20250829_182358_Expo Go.jpg" width="30%" alt="Unidos FC - Main Dashboard" />
   <img src="./frontend/assets/images/Screenshot_20250829_182430_Expo Go.jpg" width="30%" alt="Unidos FC - Player Ranking" />
   <img src="./frontend/assets/images/Screenshot_20250829_182508_Expo Go.jpg" width="30%" alt="Unidos FC - Financial Management" />
 </p>
 
 <p align="center">
-  <em>Main Dashboard · Player Ranking · Financial Management</em>
+  <em>Authentication · Main Dashboard · Matches</em>
 </p>
 
 ## Application Overview
