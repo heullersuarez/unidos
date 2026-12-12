@@ -362,6 +362,10 @@ The project combines sports management, financial organisation and player engage
 
 It demonstrates practical experience with React Native, TypeScript, Expo, REST API integration, state management, data transformation and mobile application architecture.
 
+## Related Repositories
+
+- **Backend API:** [Unidos API](https://github.com/heullersuarez/unidos-api) — REST API responsible for the backend services, business logic and data management used by the Unidos FC mobile application.
+
 ## Author
 
 **Heuller Soares**
